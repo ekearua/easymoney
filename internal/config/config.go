@@ -57,6 +57,7 @@ type Config struct {
 	InterswitchMerchantCode          string
 	InterswitchPayItemID             string
 	InterswitchBaseURL               string // API/requery host (gettransaction.json)
+	InterswitchVirtualAccountBaseURL string // optional DVA create/status API host (defaults per mode)
 	InterswitchMerchantWalletBaseURL string // Merchant Wallet API base URL (defaults to the hosted merchant-wallet service)
 	InterswitchWalletsEnabled        bool   // provisions Interswitch customer wallets during browser onboarding
 	InterswitchTokenURL              string // optional; OAuth token issuer (derived from BaseURL/passport host by default)
@@ -68,6 +69,9 @@ type Config struct {
 	InterswitchSenderPhone           string // optional; sender phone on the transfer
 	InterswitchSenderEmail           string // optional; sender email on the transfer
 	InterswitchInitiatingEntityCode  string // optional; initiatingEntityCode on v5 TransferFunds (defaults to "PBL")
+	InterswitchPayoutsBaseURL        string // optional; Interswitch Payouts API host (defaults per mode when set)
+	InterswitchPayoutsWalletID       string // prefunded wallet ID used by the Interswitch Payouts API
+	InterswitchPayoutsWalletPIN      string // prefunded wallet PIN used by the Interswitch Payouts API; never log/persist
 	InterswitchHostedFieldsSDKURL    string // optional; SDK script override for the Hosted Fields card page (defaults per mode)
 	InterswitchWebhookSecret         string
 	InterswitchTerminalID            string // fallback TerminalId for Quickteller v5 calls
@@ -148,13 +152,16 @@ type Config struct {
 	SMSAPIBase       string
 	SMSAPIKey        string
 
-	DataProvider        string
-	VTPassBaseURL       string
-	VTPassAPIKey        string
-	VTPassPublicKey     string
-	VTPassSecretKey     string
-	VTPassWebhookSecret string
-	VTPassTimeout       time.Duration
+	DataProvider                  string
+	InterswitchVTUReferencePrefix string
+	InterswitchVTUServiceIDs      string
+	InterswitchVTUItemAmountUnit  string
+	VTPassBaseURL                 string
+	VTPassAPIKey                  string
+	VTPassPublicKey               string
+	VTPassSecretKey               string
+	VTPassWebhookSecret           string
+	VTPassTimeout                 time.Duration
 
 	IdentityProvider    string
 	NINBVNPortalKey     string
@@ -564,6 +571,7 @@ func Load() (Config, error) {
 		InterswitchMerchantCode:          strings.TrimSpace(os.Getenv("INTERSWITCH_MERCHANT_CODE")),
 		InterswitchPayItemID:             strings.TrimSpace(os.Getenv("INTERSWITCH_PAY_ITEM_ID")),
 		InterswitchBaseURL:               strings.TrimRight(env("INTERSWITCH_BASE_URL", "https://sandbox.interswitchng.com"), "/"),
+		InterswitchVirtualAccountBaseURL: strings.TrimRight(os.Getenv("INTERSWITCH_VIRTUAL_ACCOUNT_BASE_URL"), "/"),
 		InterswitchMerchantWalletBaseURL: strings.TrimRight(env("INTERSWITCH_MERCHANT_WALLET_BASE_URL", "https://merchant-wallet.k8.isw.la/merchant-wallet"), "/"),
 		InterswitchWalletsEnabled:        envBool("INTERSWITCH_WALLETS_ENABLED", false),
 		InterswitchTokenURL:              strings.TrimRight(os.Getenv("INTERSWITCH_TOKEN_URL"), "/"),
@@ -575,9 +583,15 @@ func Load() (Config, error) {
 		InterswitchSenderPhone:           strings.TrimSpace(os.Getenv("INTERSWITCH_SENDER_PHONE")),
 		InterswitchSenderEmail:           strings.TrimSpace(os.Getenv("INTERSWITCH_SENDER_EMAIL")),
 		InterswitchInitiatingEntityCode:  strings.TrimSpace(os.Getenv("INTERSWITCH_INITIATING_ENTITY_CODE")),
+		InterswitchPayoutsBaseURL:        strings.TrimRight(os.Getenv("INTERSWITCH_PAYOUTS_BASE_URL"), "/"),
+		InterswitchPayoutsWalletID:       strings.TrimSpace(os.Getenv("INTERSWITCH_PAYOUTS_WALLET_ID")),
+		InterswitchPayoutsWalletPIN:      os.Getenv("INTERSWITCH_PAYOUTS_WALLET_PIN"),
 		InterswitchHostedFieldsSDKURL:    strings.TrimSpace(os.Getenv("INTERSWITCH_HOSTED_FIELDS_SDK_URL")),
 		InterswitchWebhookSecret:         os.Getenv("INTERSWITCH_WEBHOOK_SECRET"),
 		InterswitchTerminalID:            strings.TrimSpace(os.Getenv("INTERSWITCH_TERMINAL_ID")),
+		InterswitchVTUReferencePrefix:    strings.TrimSpace(os.Getenv("INTERSWITCH_VTU_REFERENCE_PREFIX")),
+		InterswitchVTUServiceIDs:         strings.TrimSpace(os.Getenv("INTERSWITCH_VTU_SERVICE_IDS")),
+		InterswitchVTUItemAmountUnit:     strings.ToLower(strings.TrimSpace(os.Getenv("INTERSWITCH_VTU_ITEM_AMOUNT_UNIT"))),
 		InterswitchCheckoutRender:        strings.ToLower(env("INTERSWITCH_CHECKOUT_RENDER", "hosted_fields")),
 		BankTransferMode:                 strings.ToLower(env("BANK_TRANSFER_MODE", "interswitch")),
 		PayoutProvider:                   strings.ToLower(env("PAYOUT_PROVIDER", "interswitch")),
@@ -890,6 +904,20 @@ func Load() (Config, error) {
 	default:
 		return Config{}, fmt.Errorf("DATA_PROVIDER must be \"vtpass\" or \"interswitch\", got %q", cfg.DataProvider)
 	}
+	if prefix := cfg.InterswitchVTUReferencePrefix; prefix != "" {
+		validPrefix := len(prefix) == 4
+		for _, digit := range prefix {
+			validPrefix = validPrefix && digit >= '0' && digit <= '9'
+		}
+		if !validPrefix {
+			return Config{}, errors.New("INTERSWITCH_VTU_REFERENCE_PREFIX must be exactly four digits")
+		}
+	}
+	switch cfg.InterswitchVTUItemAmountUnit {
+	case "", "minor", "major":
+	default:
+		return Config{}, errors.New("INTERSWITCH_VTU_ITEM_AMOUNT_UNIT must be minor or major")
+	}
 	switch cfg.IdentityProvider {
 	case "", "ninbvnportal", "interswitch":
 	default:
@@ -1153,6 +1181,12 @@ func Load() (Config, error) {
 // to be a live, fully-credentialed integration. It is only valid for the real
 // rails supported by the platform and is always enforced in APP_ENV=production.
 func validateProductionRails(cfg Config) error {
+	if cfg.DataProvider == "interswitch" && cfg.InterswitchVTUReferencePrefix == "" {
+		return errors.New("INTERSWITCH_VTU_REFERENCE_PREFIX is required when DATA_PROVIDER=interswitch in production")
+	}
+	if cfg.DataProvider == "interswitch" && cfg.InterswitchVTUItemAmountUnit == "" {
+		return errors.New("INTERSWITCH_VTU_ITEM_AMOUNT_UNIT is required when DATA_PROVIDER=interswitch in production")
+	}
 	if strings.EqualFold(cfg.PaymentProvider, "interswitch") && cfg.InterswitchCheckoutMode != "LIVE" {
 		return errors.New("INTERSWITCH_CHECKOUT_MODE=LIVE is required in production")
 	}

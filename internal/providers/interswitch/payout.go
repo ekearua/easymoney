@@ -106,9 +106,14 @@ type transferResponse struct {
 	ResponseCodeGrouping string `json:"ResponseCodeGrouping"`
 }
 
-// Payout pushes funds out through the Quickteller Send Money v5 single
-// transfer (NIP) rail. Request.Reference is the idempotency key (transferCode).
+// Payout pushes funds out through the configured Interswitch payout rail.
+// When Payouts API wallet credentials are configured, it uses the Payouts API;
+// otherwise it falls back to the Quickteller Send Money v5 TransferFunds rail.
+// Request.Reference is the idempotency key.
 func (c *Client) Payout(ctx context.Context, request ports.PayoutRequest) (ports.PayoutResult, error) {
+	if c.payoutsWalletConfigured() {
+		return c.PayoutViaPayoutsAPI(ctx, request)
+	}
 	accountNumber := strings.TrimSpace(request.AccountNumber)
 	bankCode := strings.TrimSpace(request.BankCode)
 	transferCode := strings.TrimSpace(request.Reference)
@@ -180,8 +185,32 @@ func (c *Client) Payout(ctx context.Context, request ports.PayoutRequest) (ports
 }
 
 // NameEnquiry validates the destination account and returns the account name.
-// Uses Quickteller v5 DoAccountNameInquiry (POST) with TerminalID/accountid/bankcode.
+// When Payouts API wallet credentials are configured, it uses Payouts customer
+// lookup; otherwise it uses Quickteller v5 DoAccountNameInquiry.
 func (c *Client) NameEnquiry(ctx context.Context, accountNumber, bankCode string) (string, error) {
+	if c.payoutsWalletConfigured() {
+		ref := fmt.Sprintf("lookup-%d", time.Now().UnixNano())
+		resp, err := c.LookupPayoutRecipient(ctx, PayoutsLookupRequest{
+			PayoutChannel:        payoutChannelBankTransfer,
+			TransactionReference: ref,
+			Recipient: PayoutsRecipient{
+				RecipientAccount: strings.TrimSpace(accountNumber),
+				RecipientBank:    strings.TrimSpace(bankCode),
+				CurrencyCode:     payoutCurrencyNGN,
+			},
+		})
+		if err != nil {
+			return "", err
+		}
+		if code := strings.TrimSpace(resp.ResponseCode); code != "" && code != "00" {
+			return "", &nameEnquiryError{ResponseCode: code, Description: strings.TrimSpace(resp.ResponseMessage)}
+		}
+		name := strings.TrimSpace(resp.RecipientName)
+		if name == "" {
+			return "", &nameEnquiryError{ResponseCode: "empty"}
+		}
+		return name, nil
+	}
 	token, err := c.token.AccessToken(ctx)
 	if err != nil {
 		return "", err
@@ -243,9 +272,13 @@ func (e *nameEnquiryError) Error() string {
 	return "interswitch name enquiry failed (code " + e.ResponseCode + ")"
 }
 
-// ReconcilePayout reports what the v5 rail says actually happened to the
-// transfer identified by reference (requestRef/transferCode).
+// ReconcilePayout reports what the payout rail says actually happened to the
+// transfer identified by reference. It uses the Payouts API when wallet
+// credentials are configured, otherwise the Quickteller v5 query endpoint.
 func (c *Client) ReconcilePayout(ctx context.Context, reference string) (ports.PayoutReconciliation, error) {
+	if c.payoutsWalletConfigured() {
+		return c.ReconcilePayoutViaPayoutsAPI(ctx, reference)
+	}
 	transferCode := strings.TrimSpace(reference)
 	if transferCode == "" {
 		return ports.PayoutReconciliation{}, errors.New("interswitch: a transfer reference is required for reconciliation")

@@ -166,23 +166,27 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	// legacy redirect form), bank-transfer DVA collection, NIP payouts,
 	// refunds, and VTU data all ride on the same client.
 	interswitchClient := interswitchprovider.New(interswitchprovider.Options{
-		ClientID:             cfg.InterswitchClientID,
-		ClientSecret:         cfg.InterswitchClientSecret,
-		WebhookSecret:        cfg.InterswitchWebhookSecret,
-		MerchantCode:         cfg.InterswitchMerchantCode,
-		PayItemID:            cfg.InterswitchPayItemID,
-		BaseURL:              cfg.InterswitchBaseURL,
-		WalletBaseURL:        cfg.InterswitchMerchantWalletBaseURL,
-		TokenURL:             cfg.InterswitchTokenURL,
-		CheckoutBaseURL:      cfg.InterswitchCheckoutBaseURL,
-		Mode:                 cfg.InterswitchCheckoutMode,
-		TerminalID:           cfg.InterswitchTerminalID,
-		HostedFieldsSDKURL:   cfg.InterswitchHostedFieldsSDKURL,
-		TransferBaseURL:      cfg.InterswitchTransferBaseURL,
-		SenderName:           cfg.InterswitchSenderName,
-		SenderPhone:          cfg.InterswitchSenderPhone,
-		SenderEmail:          cfg.InterswitchSenderEmail,
-		InitiatingEntityCode: cfg.InterswitchInitiatingEntityCode,
+		ClientID:              cfg.InterswitchClientID,
+		ClientSecret:          cfg.InterswitchClientSecret,
+		WebhookSecret:         cfg.InterswitchWebhookSecret,
+		MerchantCode:          cfg.InterswitchMerchantCode,
+		PayItemID:             cfg.InterswitchPayItemID,
+		BaseURL:               cfg.InterswitchBaseURL,
+		VirtualAccountBaseURL: cfg.InterswitchVirtualAccountBaseURL,
+		WalletBaseURL:         cfg.InterswitchMerchantWalletBaseURL,
+		TokenURL:              cfg.InterswitchTokenURL,
+		CheckoutBaseURL:       cfg.InterswitchCheckoutBaseURL,
+		Mode:                  cfg.InterswitchCheckoutMode,
+		TerminalID:            cfg.InterswitchTerminalID,
+		HostedFieldsSDKURL:    cfg.InterswitchHostedFieldsSDKURL,
+		TransferBaseURL:       cfg.InterswitchTransferBaseURL,
+		PayoutsBaseURL:        cfg.InterswitchPayoutsBaseURL,
+		PayoutsWalletID:       cfg.InterswitchPayoutsWalletID,
+		PayoutsWalletPIN:      cfg.InterswitchPayoutsWalletPIN,
+		SenderName:            cfg.InterswitchSenderName,
+		SenderPhone:           cfg.InterswitchSenderPhone,
+		SenderEmail:           cfg.InterswitchSenderEmail,
+		InitiatingEntityCode:  cfg.InterswitchInitiatingEntityCode,
 	})
 	// Build the payment gateway registry. Interswitch is always registered so
 	// card checkout resolves even in the backlog demo where no secret is set.
@@ -235,6 +239,14 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		return nil, fmt.Errorf("unsupported DATA_PROVIDER %q", cfg.DataProvider)
 	}
 	dataService := service.NewDataService(repository, paymentService, dataProvider)
+	dataProviderName := strings.ToLower(strings.TrimSpace(cfg.DataProvider))
+	if dataProviderName == "" {
+		dataProviderName = "vtpass"
+	}
+	dataService.SetProviderName(dataProviderName)
+	if dataProviderName == "interswitch" {
+		dataService.SetInterswitchReferencePrefix(cfg.InterswitchVTUReferencePrefix)
+	}
 	var identityVerifier ports.IdentityVerifier
 	identityProviderName := "ninbvnportal"
 	switch strings.ToLower(cfg.IdentityProvider) {

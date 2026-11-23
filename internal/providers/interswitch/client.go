@@ -58,6 +58,21 @@ const (
 	liveTransferHost = "https://interswitchng.com/quicktellerservice/api/v5"
 )
 
+// Interswitch Payouts API hosts. This is the newer payouts service (lookup,
+// single-call/create, get-by-reference) backed by a prefunded wallet, distinct
+// from the Quickteller v5 Send Money transfer rail.
+const (
+	testPayoutsHost = "https://payouts-sandbox.interswitchng.com/api/v1/payouts"
+	livePayoutsHost = "https://payouts.interswitchng.com/api/v1/payouts"
+)
+
+// Dynamic virtual-account collection has a distinct host from the general
+// transaction requery API and Quickteller v5 transfer host.
+const (
+	testVirtualAccountHost = "https://sandbox.interswitchng.com"
+	liveVirtualAccountHost = "https://api.interswitchng.com"
+)
+
 // OAuth token (Passport) hosts. The legacy sandbox API host refuses Basic
 // credentials on /passport/oauth/token with 401 Bad credentials, so sandbox
 // direct-API calls (virtual accounts, transfers, refunds, VTU) must mint
@@ -75,46 +90,54 @@ const (
 // an OAuth TokenManager so direct API endpoints (virtual accounts, transfer,
 // refunds, VTU) can use a Bearer token.
 type Client struct {
-	clientID             string
-	clientSecret         string
-	webhookSecret        string
-	merchantCode         string
-	payItemID            string
-	baseURL              string
-	walletBaseURL        string
-	checkoutBaseURL      string
-	transferBaseURL      string
-	mode                 string
-	configuredTerminalID string
-	hostedFieldsSDKURL   string
-	senderLastname       string
-	senderOthernames     string
-	senderPhone          string
-	senderEmail          string
-	initiatingEntityCode string
-	token                *TokenManager
-	http                 *http.Client
+	clientID              string
+	clientSecret          string
+	webhookSecret         string
+	merchantCode          string
+	payItemID             string
+	baseURL               string
+	virtualAccountBaseURL string
+	walletBaseURL         string
+	checkoutBaseURL       string
+	transferBaseURL       string
+	payoutsBaseURL        string
+	payoutsWalletID       string
+	payoutsWalletPIN      string
+	mode                  string
+	configuredTerminalID  string
+	hostedFieldsSDKURL    string
+	senderLastname        string
+	senderOthernames      string
+	senderPhone           string
+	senderEmail           string
+	initiatingEntityCode  string
+	token                 *TokenManager
+	http                  *http.Client
 }
 
 // Options configures an Interswitch Web Checkout client.
 type Options struct {
-	ClientID             string
-	ClientSecret         string
-	WebhookSecret        string
-	MerchantCode         string
-	PayItemID            string
-	BaseURL              string // API/requery host (gettransaction.json)
-	WalletBaseURL        string // Merchant Wallet API base URL
-	CheckoutBaseURL      string // optional; host that renders the payment page
-	TransferBaseURL      string // optional; Quickteller Send Money v5 host (payout/name-enquiry/query)
-	Mode                 string // "TEST" or "LIVE"
-	TokenURL             string // optional; defaults to BaseURL + /passport/oauth/token
-	TerminalID           string // optional; terminal id used when the token response omits one
-	HostedFieldsSDKURL   string // optional; overrides the SDK script loaded by the Hosted Fields page
-	SenderName           string // optional; transfer sender name (defaults to "Xego")
-	SenderPhone          string // optional; transfer sender phone
-	SenderEmail          string // optional; transfer sender email
-	InitiatingEntityCode string // optional; v5 TransferFunds initiatingEntityCode (defaults to "PBL")
+	ClientID              string
+	ClientSecret          string
+	WebhookSecret         string
+	MerchantCode          string
+	PayItemID             string
+	BaseURL               string // API/requery host (gettransaction.json)
+	VirtualAccountBaseURL string // optional; dynamic virtual-account create/status host
+	WalletBaseURL         string // Merchant Wallet API base URL
+	CheckoutBaseURL       string // optional; host that renders the payment page
+	TransferBaseURL       string // optional; Quickteller Send Money v5 host (payout/name-enquiry/query)
+	PayoutsBaseURL        string // optional; Interswitch Payouts API host
+	PayoutsWalletID       string // prefunded wallet ID for Interswitch Payouts API
+	PayoutsWalletPIN      string // prefunded wallet PIN for Interswitch Payouts API; never log/persist
+	Mode                  string // "TEST" or "LIVE"
+	TokenURL              string // optional; defaults to BaseURL + /passport/oauth/token
+	TerminalID            string // optional; terminal id used when the token response omits one
+	HostedFieldsSDKURL    string // optional; overrides the SDK script loaded by the Hosted Fields page
+	SenderName            string // optional; transfer sender name (defaults to "Xego")
+	SenderPhone           string // optional; transfer sender phone
+	SenderEmail           string // optional; transfer sender email
+	InitiatingEntityCode  string // optional; v5 TransferFunds initiatingEntityCode (defaults to "PBL")
 }
 
 // New creates an Interswitch Web Checkout client with strict request timeouts.
@@ -142,7 +165,23 @@ func New(o Options) *Client {
 			transferBase = testTransferHost
 		}
 	}
+	payoutsBase := strings.TrimRight(o.PayoutsBaseURL, "/")
+	if payoutsBase == "" {
+		if mode == "LIVE" {
+			payoutsBase = livePayoutsHost
+		} else {
+			payoutsBase = testPayoutsHost
+		}
+	}
 	baseURL := strings.TrimRight(o.BaseURL, "/")
+	virtualAccountBaseURL := strings.TrimRight(strings.TrimSpace(o.VirtualAccountBaseURL), "/")
+	if virtualAccountBaseURL == "" {
+		if mode == "LIVE" {
+			virtualAccountBaseURL = liveVirtualAccountHost
+		} else {
+			virtualAccountBaseURL = testVirtualAccountHost
+		}
+	}
 	walletBaseURL := strings.TrimRight(strings.TrimSpace(o.WalletBaseURL), "/")
 	if walletBaseURL == "" {
 		walletBaseURL = merchantWalletHost
@@ -158,19 +197,23 @@ func New(o Options) *Client {
 		}
 	}
 	c := &Client{
-		clientID:             o.ClientID,
-		clientSecret:         o.ClientSecret,
-		webhookSecret:        o.WebhookSecret,
-		merchantCode:         o.MerchantCode,
-		payItemID:            o.PayItemID,
-		baseURL:              baseURL,
-		walletBaseURL:        walletBaseURL,
-		checkoutBaseURL:      checkoutBase,
-		transferBaseURL:      transferBase,
-		mode:                 mode,
-		configuredTerminalID: strings.TrimSpace(o.TerminalID),
-		hostedFieldsSDKURL:   strings.TrimSpace(o.HostedFieldsSDKURL),
-		http:                 &http.Client{Timeout: 15 * time.Second},
+		clientID:              o.ClientID,
+		clientSecret:          o.ClientSecret,
+		webhookSecret:         o.WebhookSecret,
+		merchantCode:          o.MerchantCode,
+		payItemID:             o.PayItemID,
+		baseURL:               baseURL,
+		virtualAccountBaseURL: virtualAccountBaseURL,
+		walletBaseURL:         walletBaseURL,
+		checkoutBaseURL:       checkoutBase,
+		transferBaseURL:       transferBase,
+		payoutsBaseURL:        payoutsBase,
+		payoutsWalletID:       strings.TrimSpace(o.PayoutsWalletID),
+		payoutsWalletPIN:      o.PayoutsWalletPIN,
+		mode:                  mode,
+		configuredTerminalID:  strings.TrimSpace(o.TerminalID),
+		hostedFieldsSDKURL:    strings.TrimSpace(o.HostedFieldsSDKURL),
+		http:                  &http.Client{Timeout: 15 * time.Second},
 	}
 	senderLast, senderOther := splitName(strings.TrimSpace(o.SenderName))
 	if senderLast == "" {
