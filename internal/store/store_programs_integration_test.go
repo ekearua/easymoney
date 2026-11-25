@@ -75,6 +75,13 @@ func TestProgramPurseLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	enrolled, err := repository.HasActiveProgramEnrollment(ctx, beneficiary.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if enrolled {
+		t.Fatal("new beneficiary should not have an active program enrollment")
+	}
 
 	// Enrollment is the precondition for holding program money.
 	if _, err := repository.EnsureProgramPurse(ctx, program.ID, beneficiary.ID); !errors.Is(err, ErrProgramNotEnrolled) {
@@ -82,6 +89,13 @@ func TestProgramPurseLifecycle(t *testing.T) {
 	}
 	if _, err := repository.EnrollUser(ctx, program.ID, beneficiary.ID, uuid.Nil); err != nil {
 		t.Fatal(err)
+	}
+	enrolled, err = repository.HasActiveProgramEnrollment(ctx, beneficiary.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !enrolled {
+		t.Fatal("active beneficiary enrollment should be discoverable without a funded purse")
 	}
 
 	// The internal system merchants are inactive, which is what keeps program
@@ -349,6 +363,16 @@ func TestProgramPurseLifecycle(t *testing.T) {
 		t.Fatal(err)
 	} else if sponsorAfter != 1_000_000+lateRefund {
 		t.Fatalf("sponsor should hold the late refund too, got %d", sponsorAfter)
+	}
+	if err := repository.RemoveEnrollment(ctx, program.ID, beneficiary.ID); err != nil {
+		t.Fatal(err)
+	}
+	enrolled, err = repository.HasActiveProgramEnrollment(ctx, beneficiary.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if enrolled {
+		t.Fatal("removed beneficiary must no longer have an active enrollment")
 	}
 }
 

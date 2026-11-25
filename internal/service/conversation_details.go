@@ -109,11 +109,10 @@ func (s *ConversationService) MyDetailsSummaryOf(ctx context.Context, user store
 		}
 	}
 	summary.Note = s.standingAccountNote(ctx, user.ID, summary.Tier)
-	// Restricted programme balances: one line per live purse with balance,
-	// expiry and the spendable merchant count, then one history line per
-	// returned grant. Degraded independently like every other section, and
-	// absent entirely when the customer holds no programme money.
-	if s.programPurses != nil {
+	// Restricted programme balances are only shown while at least one active
+	// enrollment exists; otherwise the details page exposes no purse history.
+	hasEnrollment, enrollmentErr := s.store.HasActiveProgramEnrollment(ctx, user.ID)
+	if enrollmentErr == nil && hasEnrollment && s.programPurses != nil {
 		if summaries, err := s.programPurses.PurseSummariesForUser(ctx, user.ID); err == nil {
 			summary.Purses = programPurseDetailLines(summaries)
 		}

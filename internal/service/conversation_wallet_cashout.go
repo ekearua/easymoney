@@ -38,11 +38,11 @@ func (s *ConversationService) sendWalletMenu(ctx context.Context, channel, recip
 	}
 	return s.sendInteractive(ctx, channel, ports.InteractiveMessage{
 		To:   recipient,
-		Body: fmt.Sprintf("My wallet\n\nBalance: %s\nStatus: %s\n\nChoose an action.", domain.FormatNGN(balance), status),
+		Body: fmt.Sprintf("Wallet · Balance: %s · Status: %s", domain.FormatNGN(balance), status),
 		Buttons: []ports.InteractiveButton{
 			{ID: "wallet_add_money", Title: "Add money"},
-			{ID: "wallet_cash_out", Title: "Cash out to bank"},
-			{ID: "menu_main", Title: "Back to menu"},
+			{ID: "wallet_cash_out", Title: "Cash out"},
+			{ID: "menu_main", Title: "Main menu"},
 		},
 	})
 }

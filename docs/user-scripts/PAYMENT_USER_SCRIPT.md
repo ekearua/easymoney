@@ -45,15 +45,23 @@ Ada taps the code from her email, then sends her details **in one message**:
 
 The menu is home base:
 
-> **Faya:** Welcome back to Faya. What would you like to do? [ Open menu ]
-> ▸ Make payment — Pay a merchant securely
-> ▸ Pay an individual — Send money to someone's bank
-> ▸ Fund wallet — Add money to your Faya wallet
-> ▸ Buy Data — MTN, Airtel, Glo, 9mobile
-> ▸ Merchant services · Thrift contributions · My details · Ask Faya · Help
+> **Faya:** What would you like to do? [ Menu ]
+> ▸ Pay — A merchant
+> ▸ Send money — To a person
+> ▸ Wallet — Add or withdraw
+> ▸ Buy data
+> ▸ Merchant tools — Register, invoices
+> ▸ Thrift — Groups and contributions
+> ▸ Programme funds — shown only when you're enrolled in a programme
+> ▸ My account — History and limits
+> ▸ Ask Faya — Assistant
+> ▸ Help — Commands and tips
 
-Typing `menu` returns here from anywhere; `cancel` stops whatever is in
-progress; `status` replays the latest payment; `help` prints every command.
+Programme funds only appear while Ada has an active programme enrollment.
+Complete profile or Link accounts may take the My account slot when relevant.
+Typing `MENU` returns to the main menu, `BACK` goes to the previous step or
+menu where available, `CANCEL` stops the current flow, and `HELP` shows the
+short command guide.
 
 ---
 

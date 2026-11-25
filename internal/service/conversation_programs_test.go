@@ -143,8 +143,11 @@ func TestFormatProgramFunds(t *testing.T) {
 // mid-session switch prompt does not swallow it.
 func TestProgrammeFundsCommandAliasesRouteToTheListing(t *testing.T) {
 	t.Parallel()
-	if !containsRowID(t, mainMenuRows(), "menu_programs") {
-		t.Fatal("the main menu must offer the programme-funds row")
+	if containsRowID(t, menuRowsFor(store.User{}, false), "menu_programs") {
+		t.Fatal("the main menu must hide programme funds without active enrollment")
+	}
+	if !containsRowID(t, menuRowsFor(store.User{}, true), "menu_programs") {
+		t.Fatal("the main menu must offer programme funds to an actively enrolled user")
 	}
 	if !menuRowCovers("menu_programs") {
 		t.Fatal("menu_programs must be matched by an explicit handleMenu case")

@@ -72,10 +72,10 @@ func (s *ConversationService) handleSessionSwitchConfirm(ctx context.Context, ch
 	default:
 		return s.sendInteractive(ctx, channel, ports.InteractiveMessage{
 			To:   recipient,
-			Body: "Choose Switch to change what you're doing, or Continue current to stay on your current payment.",
+			Body: "Switch tasks or stay with what you're doing?",
 			Buttons: []ports.InteractiveButton{
 				{ID: "switch_yes", Title: "Switch"},
-				{ID: "switch_no", Title: "Continue current"},
+				{ID: "switch_no", Title: "Stay"},
 			},
 		})
 	}
@@ -438,7 +438,7 @@ func serviceSwitchIntent(input string) (string, string) {
 		return "individual_pay", ""
 	case "fund wallet", "top up", "wallet top up", "add money", "wallet_add_money":
 		return "topup", ""
-	case "my wallet", "menu_fund_wallet":
+	case "my wallet", "wallet", "menu_fund_wallet":
 		return "wallet", ""
 	case "cash out", "cashout", "withdraw", "withdraw to bank", "send to bank", "bank withdrawal", "wallet_cash_out", "menu_withdraw":
 		return "withdraw", ""
@@ -448,37 +448,37 @@ func serviceSwitchIntent(input string) (string, string) {
 		return "card_status", ""
 	case "buy data", "data", "menu_buy_data":
 		return "data", ""
-	case "register merchant", "merchant registration", "menu_register_merchant":
+	case "register merchant", "register business", "merchant registration", "menu_register_merchant":
 		return "merchant_register", ""
 	case "generate invoice", "create invoice", "menu_generate_invoice":
 		return "invoice_create", ""
 	case "become individual", "individual", "menu_become_individual", "verify id":
 		return "individual_upgrade", ""
-	case "create thrift", "menu_create_thrift":
+	case "create thrift", "create group", "menu_create_thrift":
 		return "thrift_create", ""
-	case "join thrift", "menu_join_thrift":
+	case "join thrift", "join group", "menu_join_thrift":
 		return "thrift_join", ""
-	case "thrift dashboard", "menu_thrift_dashboard":
+	case "thrift dashboard", "my groups", "menu_thrift_dashboard":
 		return "thrift_dashboard", ""
-	case "thrift contributions", "menu_thrift_services":
+	case "thrift", "thrift contributions", "menu_thrift_services":
 		return "thrift_contributions", ""
 	case "programme funds", "program funds", "my programme funds", "menu_programs":
 		return "program_funds", ""
-	case "edit thrift", "menu_edit_thrift":
+	case "edit thrift", "edit group", "menu_edit_thrift":
 		return "thrift_edit", ""
-	case "merchant services", "menu_merchant_services":
+	case "merchant services", "merchant tools", "menu_merchant_services":
 		return "merchant_services", ""
-	case "merchant dashboard", "menu_merchant_dashboard":
+	case "merchant dashboard", "dashboard", "menu_merchant_dashboard":
 		return "merchant_dashboard", ""
 	case "kyb status", "menu_kyb_status":
 		return "kyb_status", ""
 	case "request kyb upgrade", "request upgrade", "menu_kyb_request":
 		return "kyb_request", ""
-	case "history", "recent transactions", "my details", "menu_history", "menu_my_details", "my limits", "limits", "menu_my_limits":
+	case "history", "recent transactions", "my details", "my account", "menu_history", "menu_my_details", "my limits", "limits", "menu_my_limits":
 		return "my_details", ""
 	case "link accounts", "connect accounts", "menu_link_accounts", "link":
 		return "link_accounts", ""
-	case "ask xego", "ai", "assistant", "menu_ai":
+	case "ask faya", "ask xego", "ai", "assistant", "menu_ai":
 		return "ai", ""
 	case "complete profile", "profile", "menu_profile":
 		return "profile", ""

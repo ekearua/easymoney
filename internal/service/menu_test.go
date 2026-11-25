@@ -14,7 +14,8 @@ func TestMenuRowsStayWithinWhatsAppLimit(t *testing.T) {
 		rows []ports.InteractiveRow
 	}{
 		{name: "main menu (complete profile)", rows: mainMenuRows()},
-		{name: "main menu (profile incomplete)", rows: menuRowsFor(store.User{})},
+		{name: "main menu (profile incomplete)", rows: menuRowsFor(store.User{}, false)},
+		{name: "main menu (active programme enrollment)", rows: menuRowsFor(store.User{}, true)},
 		{name: "merchant services", rows: merchantServicesRows()},
 		{name: "thrift menu", rows: thriftMenuRows()},
 	}
@@ -31,7 +32,7 @@ func TestMenuRowsStayWithinWhatsAppLimit(t *testing.T) {
 func TestMenuProfileRowShownOnlyWhenProfileIncomplete(t *testing.T) {
 	t.Parallel()
 	incomplete := store.User{}
-	rows := menuRowsFor(incomplete)
+	rows := menuRowsFor(incomplete, false)
 	if !containsRowID(t, rows, "menu_profile") {
 		t.Fatalf("expected 'Complete profile' row when name/email missing, got %#v", rows)
 	}
@@ -40,12 +41,30 @@ func TestMenuProfileRowShownOnlyWhenProfileIncomplete(t *testing.T) {
 	}
 
 	complete := store.User{DisplayName: "Ada", Email: "ada@example.com"}
-	rows = menuRowsFor(complete)
+	rows = menuRowsFor(complete, false)
 	if !containsRowID(t, rows, "menu_my_details") {
 		t.Fatalf("expected 'My details' row when the profile is complete, got %#v", rows)
 	}
 	if containsRowID(t, rows, "menu_profile") {
 		t.Fatalf("'Complete profile' must not displace 'My details' for a complete profile")
+	}
+}
+
+func TestProgrammeFundsMenuRowRequiresActiveEnrollment(t *testing.T) {
+	t.Parallel()
+	user := store.User{DisplayName: "Ada", Email: "ada@example.com"}
+
+	rows := menuRowsFor(user, false)
+	if containsRowID(t, rows, "menu_programs") {
+		t.Fatal("programme funds must be hidden when the user has no active enrollment")
+	}
+
+	rows = menuRowsFor(user, true)
+	if !containsRowID(t, rows, "menu_programs") {
+		t.Fatal("programme funds should be available to an actively enrolled user")
+	}
+	if len(rows) > 10 {
+		t.Fatalf("enrolled main menu has %d rows; WhatsApp allows at most 10", len(rows))
 	}
 }
 
@@ -90,7 +109,8 @@ func TestMenuRowIDsCoveredByDispatch(t *testing.T) {
 	t.Parallel()
 	var all []ports.InteractiveRow
 	all = append(all, mainMenuRows()...)
-	all = append(all, menuRowsFor(store.User{})...)
+	all = append(all, menuRowsFor(store.User{}, false)...)
+	all = append(all, menuRowsFor(store.User{}, true)...)
 	all = append(all, merchantServicesRows()...)
 	all = append(all, thriftMenuRows()...)
 
@@ -113,6 +133,21 @@ func TestMenuRowIDsCoveredByDispatch(t *testing.T) {
 	}
 }
 
+func TestVisibleMenuLabelsAreRoutableAsText(t *testing.T) {
+	t.Parallel()
+	rows := append([]ports.InteractiveRow{}, mainMenuRows()...)
+	rows = append(rows, menuRowsFor(store.User{}, false)...)
+	rows = append(rows, menuRowsFor(store.User{}, true)...)
+	rows = append(rows, merchantServicesRows()...)
+	rows = append(rows, thriftMenuRows()...)
+
+	for _, row := range rows {
+		if intent, _ := serviceSwitchIntent(row.Title); intent == "" {
+			t.Errorf("menu label %q does not route when typed", row.Title)
+		}
+	}
+}
+
 // TestInteractiveSelectionsWouldBeMisclassifiedByAI regresses the root cause
 // of the double menu: a naive substring classifier (the retired simulated AI)
 // matches every menu_* row id as a concrete intent. The interactive gate
@@ -124,6 +159,7 @@ func TestInteractiveSelectionsWouldBeMisclassifiedByAI(t *testing.T) {
 	sim := stubChatAI{}
 	var all []ports.InteractiveRow
 	all = append(all, mainMenuRows()...)
+	all = append(all, menuRowsFor(store.User{}, true)...)
 	all = append(all, merchantServicesRows()...)
 	all = append(all, thriftMenuRows()...)
 	for _, row := range all {

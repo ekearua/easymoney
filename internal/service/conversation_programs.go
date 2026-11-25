@@ -20,6 +20,13 @@ import (
 // any idle state, and it reads the same purse rows the spend gate reads, so it
 // cannot promise a merchant the gate would refuse.
 func (s *ConversationService) sendProgramFunds(ctx context.Context, channel, recipient string, user store.User) error {
+	hasEnrollment, err := s.store.HasActiveProgramEnrollment(ctx, user.ID)
+	if err != nil {
+		return err
+	}
+	if !hasEnrollment {
+		return s.sendText(ctx, channel, recipient, "No active programme access is linked to your profile.")
+	}
 	if s.programPurses == nil {
 		return s.sendText(ctx, channel, recipient,
 			"Programme funds aren't available right now. Type MENU to see your other options.")

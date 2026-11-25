@@ -33,7 +33,8 @@ func TestServiceSwitchIntentRecognizesEveryMenuRow(t *testing.T) {
 	t.Parallel()
 	var all []ports.InteractiveRow
 	all = append(all, mainMenuRows()...)
-	all = append(all, menuRowsFor(store.User{})...)
+	all = append(all, menuRowsFor(store.User{}, false)...)
+	all = append(all, menuRowsFor(store.User{}, true)...)
 	all = append(all, merchantServicesRows()...)
 	all = append(all, thriftMenuRows()...)
 	for _, row := range all {
@@ -59,13 +60,22 @@ func TestServiceSwitchIntentCommands(t *testing.T) {
 		{input: "cash out", want: "withdraw"},
 		{input: "withdraw to bank", want: "withdraw"},
 		{input: "wallet_cash_out", want: "withdraw"},
+		{input: "wallet", want: "wallet"},
 		{input: "send money", want: "individual_pay"},
 		{input: "request card", want: "card_request"},
 		{input: "physical card", want: "card_request"},
 		{input: "my card", want: "card_status"},
 		{input: "register merchant", want: "merchant_register"},
+		{input: "register business", want: "merchant_register"},
 		{input: "create invoice", want: "invoice_create"},
+		{input: "create group", want: "thrift_create"},
 		{input: "join thrift", want: "thrift_join"},
+		{input: "join group", want: "thrift_join"},
+		{input: "edit group", want: "thrift_edit"},
+		{input: "my groups", want: "thrift_dashboard"},
+		{input: "thrift", want: "thrift_contributions"},
+		{input: "merchant tools", want: "merchant_services"},
+		{input: "dashboard", want: "merchant_dashboard"},
 		{input: "CONTRIBUTE Office Pool", want: "thrift_contribution"},
 		{input: "JOIN Savings Circle", want: "thrift_join"},
 		{input: "ACTIVATE Office Pool", want: "thrift_activate"},
@@ -74,12 +84,14 @@ func TestServiceSwitchIntentCommands(t *testing.T) {
 		{input: "my limits", want: "my_details"},
 		{input: "menu_my_limits", want: "my_details"},
 		{input: "my details", want: "my_details"},
+		{input: "my account", want: "my_details"},
 		{input: "menu_my_details", want: "my_details"},
 		{input: "history", want: "my_details"},
 		{input: "recent transactions", want: "my_details"},
 		{input: "link accounts", want: "link_accounts"},
 		{input: "menu_link_accounts", want: "link_accounts"},
 		{input: "ask xego", want: "ai"},
+		{input: "ask faya", want: "ai"},
 		{input: "complete profile", want: "profile"},
 		{input: "back", want: "menu"},
 		{input: "menu_main", want: "menu"},

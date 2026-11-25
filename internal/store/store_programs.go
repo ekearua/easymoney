@@ -520,6 +520,18 @@ func (s *Store) EnrollmentForUser(ctx context.Context, programID, userID uuid.UU
 	return e, err
 }
 
+// HasActiveProgramEnrollment reports whether the customer is currently enrolled
+// in at least one sponsored program, regardless of whether a purse was funded.
+func (s *Store) HasActiveProgramEnrollment(ctx context.Context, userID uuid.UUID) (bool, error) {
+	var enrolled bool
+	err := s.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM program_enrollments
+			WHERE user_id=$1 AND status='active'
+		)`, userID).Scan(&enrolled)
+	return enrolled, err
+}
+
 // RemoveEnrollment marks an enrollment removed. Existing purse money is
 // deliberately untouched: revoking membership is not a clawback.
 func (s *Store) RemoveEnrollment(ctx context.Context, programID, userID uuid.UUID) error {

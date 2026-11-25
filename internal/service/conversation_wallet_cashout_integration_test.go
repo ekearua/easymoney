@@ -99,7 +99,7 @@ func TestWalletCashOutChat(t *testing.T) {
 	}
 
 	send("my wallet")
-	if body := lastInteractive(); !strings.Contains(body, "My wallet") || !strings.Contains(body, "Balance") {
+	if body := lastInteractive(); !strings.Contains(body, "Wallet") || !strings.Contains(body, "Balance:") {
 		t.Fatalf("wallet menu = %q", body)
 	}
 

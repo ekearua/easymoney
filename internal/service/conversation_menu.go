@@ -113,7 +113,7 @@ func (s *ConversationService) handleMenu(ctx context.Context, channel, recipient
 			return err
 		}
 		return s.sendDataNetworks(ctx, channel, recipient)
-	case "register merchant", "merchant registration", "menu_register_merchant":
+	case "register merchant", "register business", "merchant registration", "menu_register_merchant":
 		if !s.cfg.EmailConfirmationEnabled {
 			return s.sendText(ctx, channel, recipient, "Merchant registration is not accepting email-verified requests right now. Please try again later.")
 		}
@@ -135,19 +135,21 @@ func (s *ConversationService) handleMenu(ctx context.Context, channel, recipient
 			return err
 		}
 		return s.startEmailConfirmation(ctx, channel, recipient, user.ID, email)
-	case "merchant services", "menu_merchant_services":
+	case "merchant services", "merchant tools", "menu_merchant_services":
 		return s.sendMerchantServicesMenu(ctx, channel, recipient)
 	case "become individual", "individual", "menu_become_individual":
 		if s.WebFlowEnabled(channel, WebFlowIndividualUpgrade) && user.AccountLevel != "merchant" {
 			return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowIndividualUpgrade, "", "", nil)
 		}
 		return s.startIndividualUpgrade(ctx, channel, recipient, user, session)
-	case "create thrift", "menu_create_thrift", "thrift":
+	case "thrift", "thrift contributions", "menu_thrift_services":
+		return s.sendThriftMenu(ctx, channel, recipient)
+	case "create thrift", "create group", "menu_create_thrift":
 		if s.WebFlowEnabled(channel, WebFlowThriftCreate) {
 			return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowThriftCreate, "", "", nil)
 		}
 		return s.startThriftCreation(ctx, channel, recipient, user, session)
-	case "join thrift", "menu_join_thrift":
+	case "join thrift", "join group", "menu_join_thrift":
 		if s.WebFlowEnabled(channel, WebFlowThriftJoin) {
 			return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowThriftJoin, "", "", nil)
 		}
@@ -158,11 +160,9 @@ func (s *ConversationService) handleMenu(ctx context.Context, channel, recipient
 		return s.sendText(ctx, channel, recipient, "Send the thrift group name to join. Example: JOIN Office Pool")
 	case "programme funds", "program funds", "my programme funds", "menu_programs":
 		return s.sendProgramFunds(ctx, channel, recipient, user)
-	case "thrift dashboard", "menu_thrift_dashboard":
+	case "thrift dashboard", "my groups", "menu_thrift_dashboard":
 		return s.sendThriftDashboard(ctx, channel, recipient, user)
-	case "thrift contributions", "menu_thrift_services":
-		return s.sendThriftMenu(ctx, channel, recipient)
-	case "edit thrift", "menu_edit_thrift":
+	case "edit thrift", "edit group", "menu_edit_thrift":
 		return s.startThriftEdit(ctx, channel, recipient, user, session)
 	case "generate invoice", "menu_generate_invoice", "invoice":
 		if s.WebFlowEnabled(channel, WebFlowInvoiceCreate) {
@@ -176,11 +176,11 @@ func (s *ConversationService) handleMenu(ctx context.Context, channel, recipient
 			return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowKYBRequest, "", "", nil)
 		}
 		return s.startKYBUpgradeRequest(ctx, channel, recipient, user, session)
-	case "merchant dashboard", "menu_merchant_dashboard":
+	case "merchant dashboard", "dashboard", "menu_merchant_dashboard":
 		return s.sendMerchantDashboard(ctx, channel, recipient, user)
 	case "status", "menu_status", "check payment status":
 		return s.sendLatestStatus(ctx, channel, recipient, user)
-	case "history", "menu_history", "recent transactions", "my details", "menu_my_details", "my limits", "menu_my_limits", "limits":
+	case "history", "menu_history", "recent transactions", "my details", "my account", "menu_my_details", "my limits", "menu_my_limits", "limits":
 		return s.handleMyDetails(ctx, channel, recipient, user, session)
 	case "forget saved methods", "forget saved payment methods", "stop remembering me", "menu_forget_saved_methods":
 		return s.forgetSavedMethods(ctx, channel, recipient, user)
@@ -190,7 +190,7 @@ func (s *ConversationService) handleMenu(ctx context.Context, channel, recipient
 		return s.startProfileCompletion(ctx, channel, recipient, user, session)
 	case "help", "menu_help":
 		return s.sendHelp(ctx, channel, recipient)
-	case "ask xego", "menu_ai", "ai", "assistant":
+	case "ask faya", "ask xego", "menu_ai", "ai", "assistant":
 		if s.chatAI == nil || !s.cfg.AIEnabled {
 			return s.sendText(ctx, channel, recipient, "AI assistant is not available right now. Type MENU to see your options.")
 		}
@@ -204,12 +204,15 @@ func (s *ConversationService) handleMenu(ctx context.Context, channel, recipient
 	}
 }
 
-// sendMenu shows the main menu. When the user's profile still needs a name or
-// email, the "Complete profile" row is surfaced in place of the rarely-used
-// "My details" item (WhatsApp list messages cap at 10 rows), so a brand-new
-// user onboards through the menu instead of a blocking first-contact gate.
+// sendMenu shows the concise main menu. Programme funds appears only for users
+// with an active enrollment; incomplete profiles and account linking reuse the
+// My account slot to stay within WhatsApp's ten-row limit.
 func (s *ConversationService) sendMenu(ctx context.Context, channel, recipient string, user store.User) error {
-	rows := menuRowsFor(user)
+	hasProgramEnrollment, err := s.store.HasActiveProgramEnrollment(ctx, user.ID)
+	if err != nil {
+		return err
+	}
+	rows := menuRowsFor(user, hasProgramEnrollment)
 	if link := linkAccountsRowFor(s.cfg.LinkAccountsEnabled); link != nil {
 		for i, row := range rows {
 			if row.ID == "menu_my_details" {
@@ -220,17 +223,30 @@ func (s *ConversationService) sendMenu(ctx context.Context, channel, recipient s
 	}
 	return s.sendInteractive(ctx, channel, ports.InteractiveMessage{
 		To:          recipient,
-		Body:        "Welcome back to Faya. What would you like to do?",
-		ButtonLabel: "Open menu",
+		Body:        "What would you like to do?",
+		ButtonLabel: "Menu",
 		Sections: []ports.InteractiveSection{{
-			Title: "Xego",
+			Title: "Faya",
 			Rows:  rows,
 		}},
 	})
 }
 
-func menuRowsFor(user store.User) []ports.InteractiveRow {
+func menuRowsFor(user store.User, hasProgramEnrollment bool) []ports.InteractiveRow {
 	rows := mainMenuRows()
+	if hasProgramEnrollment {
+		for i, row := range rows {
+			if row.ID == "menu_my_details" {
+				rows = append(rows, ports.InteractiveRow{})
+				copy(rows[i+1:], rows[i:])
+				rows[i] = ports.InteractiveRow{
+					ID:    "menu_programs",
+					Title: "Programme funds",
+				}
+				break
+			}
+		}
+	}
 	// Optional rows swap into a fixed slot so WhatsApp's 10-row cap is
 	// preserved: "Complete profile" replaces "My details" until profile is
 	// done; "Link accounts" replaces it once linked channels can be merged
@@ -238,7 +254,7 @@ func menuRowsFor(user store.User) []ports.InteractiveRow {
 	if user.DisplayName == "" || user.Email == "" {
 		for i, row := range rows {
 			if row.ID == "menu_my_details" {
-				rows[i] = ports.InteractiveRow{ID: "menu_profile", Title: "Complete profile", Description: "Set your name and email for receipts"}
+				rows[i] = ports.InteractiveRow{ID: "menu_profile", Title: "Complete profile"}
 				break
 			}
 		}
@@ -253,14 +269,14 @@ func linkAccountsRowFor(enabled bool) *ports.InteractiveRow {
 	if !enabled {
 		return nil
 	}
-	return &ports.InteractiveRow{ID: "menu_link_accounts", Title: "Link accounts", Description: "Connect WhatsApp, Instagram, and more"}
+	return &ports.InteractiveRow{ID: "menu_link_accounts", Title: "Link accounts"}
 }
 
 func (s *ConversationService) sendMerchantServicesMenu(ctx context.Context, channel, recipient string) error {
 	return s.sendInteractive(ctx, channel, ports.InteractiveMessage{
 		To:          recipient,
-		Body:        "Merchant services\n\nChoose a merchant action. Merchant-only features unlock after approval.",
-		ButtonLabel: "Merchant menu",
+		Body:        "Register a business or manage merchant tools.",
+		ButtonLabel: "Merchants",
 		Sections: []ports.InteractiveSection{{
 			Title: "Merchants",
 			Rows:  merchantServicesRows(),
@@ -271,8 +287,8 @@ func (s *ConversationService) sendMerchantServicesMenu(ctx context.Context, chan
 func (s *ConversationService) sendThriftMenu(ctx context.Context, channel, recipient string) error {
 	return s.sendInteractive(ctx, channel, ports.InteractiveMessage{
 		To:          recipient,
-		Body:        "Thrift contributions\n\nCreate, join, or manage rotational contribution groups.",
-		ButtonLabel: "Thrift menu",
+		Body:        "Create or manage a thrift group.",
+		ButtonLabel: "Thrift",
 		Sections: []ports.InteractiveSection{{
 			Title: "Thrift",
 			Rows:  thriftMenuRows(),
@@ -282,38 +298,37 @@ func (s *ConversationService) sendThriftMenu(ctx context.Context, channel, recip
 
 func mainMenuRows() []ports.InteractiveRow {
 	return []ports.InteractiveRow{
-		{ID: "menu_pay", Title: "Make payment", Description: "Pay a merchant securely"},
-		{ID: "menu_pay_individual", Title: "Pay an individual", Description: "Send money to someone's bank"},
-		{ID: "menu_fund_wallet", Title: "My wallet", Description: "Add money or cash out to a bank"},
-		{ID: "menu_buy_data", Title: "Buy Data", Description: "MTN, Airtel, Glo, 9mobile"},
-		{ID: "menu_merchant_services", Title: "Merchant services", Description: "Register, invoice, dashboard"},
-		{ID: "menu_thrift_services", Title: "Thrift contributions", Description: "Create, join, contribute"},
-		{ID: "menu_programs", Title: "Programme funds", Description: "Restricted balances and where to spend them"},
-		{ID: "menu_my_details", Title: "My details", Description: "Account, wallet, limits, recent payments"},
-		{ID: "menu_ai", Title: "Ask Xego", Description: "Chat with our AI assistant"},
-		{ID: "menu_help", Title: "Help", Description: "How Xego payments work"},
+		{ID: "menu_pay", Title: "Pay", Description: "A merchant"},
+		{ID: "menu_pay_individual", Title: "Send money", Description: "To a person"},
+		{ID: "menu_fund_wallet", Title: "Wallet", Description: "Add or withdraw"},
+		{ID: "menu_buy_data", Title: "Buy data"},
+		{ID: "menu_merchant_services", Title: "Merchant tools", Description: "Register, invoices"},
+		{ID: "menu_thrift_services", Title: "Thrift", Description: "Groups and contributions"},
+		{ID: "menu_my_details", Title: "My account", Description: "History and limits"},
+		{ID: "menu_ai", Title: "Ask Faya", Description: "Assistant"},
+		{ID: "menu_help", Title: "Help", Description: "Commands and tips"},
 	}
 }
 
 func merchantServicesRows() []ports.InteractiveRow {
 	return []ports.InteractiveRow{
-		{ID: "menu_register_merchant", Title: "Register merchant", Description: "Submit a business for review"},
-		{ID: "menu_generate_invoice", Title: "Generate invoice", Description: "Approved merchants only"},
-		{ID: "menu_merchant_dashboard", Title: "Merchant dashboard", Description: "Invoice status summary"},
-		{ID: "menu_kyb_status", Title: "KYB status & limits", Description: "Tier and payout limits"},
-		{ID: "menu_kyb_request", Title: "Request KYB upgrade", Description: "Submit evidence for the next tier"},
-		{ID: "menu_main", Title: "Back to main menu", Description: "Return to Xego menu"},
+		{ID: "menu_register_merchant", Title: "Register business", Description: "Submit for review"},
+		{ID: "menu_generate_invoice", Title: "Create invoice"},
+		{ID: "menu_merchant_dashboard", Title: "Dashboard"},
+		{ID: "menu_kyb_status", Title: "KYB status"},
+		{ID: "menu_kyb_request", Title: "Request upgrade"},
+		{ID: "menu_main", Title: "Main menu"},
 	}
 }
 
 func thriftMenuRows() []ports.InteractiveRow {
 	return []ports.InteractiveRow{
-		{ID: "menu_become_individual", Title: "Become individual", Description: "Enable thrift groups"},
-		{ID: "menu_create_thrift", Title: "Create thrift", Description: "Rotational contributions"},
-		{ID: "menu_join_thrift", Title: "Join thrift", Description: "Use a group name"},
-		{ID: "menu_edit_thrift", Title: "Edit thrift", Description: "Update before activation"},
-		{ID: "menu_thrift_dashboard", Title: "Thrift dashboard", Description: "Groups and cycles"},
-		{ID: "menu_main", Title: "Back to main menu", Description: "Return to Xego menu"},
+		{ID: "menu_become_individual", Title: "Become individual", Description: "Required for thrift"},
+		{ID: "menu_create_thrift", Title: "Create group"},
+		{ID: "menu_join_thrift", Title: "Join group"},
+		{ID: "menu_edit_thrift", Title: "Edit group", Description: "Before it starts"},
+		{ID: "menu_thrift_dashboard", Title: "My groups"},
+		{ID: "menu_main", Title: "Main menu"},
 	}
 }
 
@@ -380,6 +395,20 @@ func menuRowCovers(id string) bool {
 }
 
 func (s *ConversationService) sendHelp(ctx context.Context, channel, recipient string) error {
-	return s.sendText(ctx, channel, recipient,
-		"Xego lets you pay merchants, buy mobile data, pay invoices, and use demo thrift contribution groups.\n\nThrift commands:\nJOIN <group name> joins an inviting group.\nSTART <group name> (or ACTIVATE) lets the creator set payout rotation.\nCONTRIBUTE <group name> starts this cycle's payment.\n\nYou can also create a thrift group in one message:\nName, Amount, Frequency, Members\nExample: Office Pool, 5000, monthly, 8\n\nFor bank transfer, send the exact amount to the one-time account number Xego gives you. Xego matches the transfer by that account number and confirms it automatically, so you never need to send proof of payment.\n\nMerchant registration and individual thrift setup use an email confirmation code before collecting higher-trust details.\n\nInvoice items can be sent in bulk. Send one item per line:\nName, Quantity, Price\nExample: Website design, 1, 25000\n\nSMS data requests use: DATA <NETWORK> <PLAN_CODE> <PHONE>. Example: DATA MTN MTN1GB 08031234567.\n\nIf you're in the middle of a payment and need to switch to something else (like paying an invoice), just send the new payment command. Xego will ask if you want to switch or continue your current payment.\n\nWe never ask for card details, PINs, OTPs, or CVVs in chat. Type MENU anytime to return to the main menu.")
+	body := strings.Join([]string{
+		"Pay merchants, send money, buy data, or manage your wallet.",
+		"",
+		"MENU: main menu · BACK: previous step/menu where available · CANCEL: stop current flow.",
+		"",
+		"Thrift: JOIN <group>, START <group>, or CONTRIBUTE <group>.",
+		"Create a group with: Name, Amount, Frequency, Members.",
+		"",
+		"Invoices: send one item per line as Name, Quantity, Price.",
+		"SMS data: DATA <NETWORK> <PLAN_CODE> <PHONE>.",
+		"",
+		"For bank transfer, send the exact amount to the account shown. We'll confirm when it matches.",
+		"",
+		"Never send card details, PINs, CVVs, or OTPs in chat. Type MENU for the main menu.",
+	}, "\n")
+	return s.sendText(ctx, channel, recipient, body)
 }

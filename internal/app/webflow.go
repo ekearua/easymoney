@@ -134,6 +134,8 @@ type webFlowPage struct {
 	Review       []webFlowLine
 	Actions      []webFlowAction
 	WhatsAppLink string
+	ReturnLabel  string
+	ReturnClose  bool
 	BaseURL      string
 	// Step is the flow step this page actually represents. A render-time
 	// auto-skip advances the flow past a step the customer never sees, so the
@@ -184,7 +186,7 @@ var wfFlowLayouts = map[string]wfFlowLayout{
 	service.WebFlowTopup:            {[]string{"Pay"}, map[string]int{"": 0, "amount": 0, "review": 0, "checkout": 0, "done": 0}},
 	service.WebFlowIndividualPay:    {[]string{"Recipient", "Pay"}, map[string]int{"": 0, "phone": 0, "amount": 1, "bank": 1, "bank_pick": 1, "account": 1, "review": 1, "checkout": 1, "done": 1}},
 	// KYC / onboarding: identity and profile setup walk the same shell.
-	service.WebFlowOnboard:           {[]string{"Name", "Email", "Verify", "Details", "Confirm"}, map[string]int{"": 0, "name": 0, "email": 1, "code": 2, "details": 3, "confirm": 4, "done": 4}},
+	service.WebFlowOnboard:           {[]string{"Name", "Email", "Verify", "Details", "Confirm", "Return"}, map[string]int{"": 0, "name": 0, "email": 1, "code": 2, "details": 3, "confirm": 4, "return_channel": 5, "done": 5}},
 	service.WebFlowIndividualUpgrade: {[]string{"Email", "Verify", "Profile", "Review", "CBN Tier 2", "CBN Tier 3"}, map[string]int{"": 0, "email": 0, "code": 1, "profile": 2, "review": 3, "tier2": 4, "tier3": 5, "done": 5}},
 	service.WebFlowMerchantRegister:  {[]string{"Email", "Verify", "Name", "Category", "About", "Review"}, map[string]int{"": 0, "email": 0, "code": 1, "name": 2, "category": 3, "description": 4, "review": 5, "done": 5}},
 	service.WebFlowKYBRequest:        {[]string{"Merchant", "Corporate", "Owners", "Location", "Compliance", "Note", "Review"}, map[string]int{"": 0, "merchant": 0, "corporate": 1, "owners": 2, "location": 3, "compliance": 4, "note": 5, "review": 6, "done": 6}},
@@ -229,7 +231,15 @@ func wfFlowSteps(flowType, step string) ([]webFlowStepLabel, bool) {
 func (a *App) wfDecorate(page *webFlowPage, flow store.WebFlow) {
 	page.Token = flow.Token
 	page.AppName = a.cfg.AppName
-	page.WhatsAppLink = a.whatsappDeepLink()
+	if page.WhatsAppLink == "" {
+		link, label := a.channelReturnLink(flow.Channel)
+		page.WhatsAppLink = link
+		if page.ReturnLabel == "" {
+			page.ReturnLabel = label
+		}
+	} else if page.ReturnLabel == "" {
+		page.ReturnLabel = channelDisplayLabel(flow.Channel)
+	}
 	page.BaseURL = a.cfg.BaseURL
 	if page.Done || page.Expired {
 		return
@@ -255,9 +265,10 @@ func (a *App) wfDecorate(page *webFlowPage, flow store.WebFlow) {
 }
 
 func (a *App) wfPage(flow store.WebFlow) webFlowPage {
+	link, label := a.channelReturnLink(flow.Channel)
 	return webFlowPage{
 		AppName: a.cfg.AppName, FlowType: flow.FlowType, Token: flow.Token, Step: flow.Step,
-		BaseURL: a.cfg.BaseURL, WhatsAppLink: a.whatsappDeepLink(),
+		BaseURL: a.cfg.BaseURL, WhatsAppLink: link, ReturnLabel: label,
 	}
 }
 
@@ -266,6 +277,44 @@ func (a *App) whatsappDeepLink() string {
 		return ""
 	}
 	return "https://wa.me/" + strings.TrimPrefix(a.cfg.WhatsAppPhoneNumber, "+")
+}
+
+func channelDisplayLabel(channel string) string {
+	switch strings.TrimSpace(strings.ToLower(channel)) {
+	case service.ChannelWhatsApp:
+		return "WhatsApp"
+	case service.ChannelInstagram:
+		return "Instagram"
+	case service.ChannelFacebookMessenger:
+		return "Facebook Messenger"
+	case service.ChannelTikTok:
+		return "TikTok"
+	case service.ChannelTelegram:
+		return "Telegram"
+	default:
+		return "chat"
+	}
+}
+
+func (a *App) channelReturnLink(channel string) (string, string) {
+	label := channelDisplayLabel(channel)
+	switch strings.TrimSpace(strings.ToLower(channel)) {
+	case service.ChannelWhatsApp:
+		return a.whatsappDeepLink(), label
+	case service.ChannelInstagram:
+		return "https://www.instagram.com/direct/inbox/", label
+	case service.ChannelFacebookMessenger:
+		if a.cfg.FacebookMessengerPageID != "" {
+			return "https://m.me/" + a.cfg.FacebookMessengerPageID, label
+		}
+		return "https://www.messenger.com/", label
+	case service.ChannelTikTok:
+		return "https://www.tiktok.com/", label
+	case service.ChannelTelegram:
+		return "https://t.me/", label
+	default:
+		return a.whatsappDeepLink(), "WhatsApp"
+	}
 }
 
 // webFlowPage renders the current step of a web flow (GET).
@@ -403,11 +452,12 @@ func (a *App) wfCancel(w http.ResponseWriter, r *http.Request, flow store.WebFlo
 	http.Redirect(w, r, "/w/"+flow.Token, http.StatusSeeOther)
 }
 
-// wfFinish claims the flow and sends the WhatsApp confirmation (message 2).
+// wfFinish claims the flow and sends the confirmation message (message 2).
 // Only the claimer notifies, so this is safe to call from retried handlers
 // and gateway callbacks alike. Done-page rendering follows in the caller.
-func (a *App) wfFinish(ctx context.Context, flow store.WebFlow, message string) error {
-	return a.conversation.FinishWebFlow(ctx, flow, message)
+// When targetChannel is provided, the message is sent to that channel.
+func (a *App) wfFinish(ctx context.Context, flow store.WebFlow, message string, targetChannel ...string) error {
+	return a.conversation.FinishWebFlow(ctx, flow, message, targetChannel...)
 }
 
 // wfRenderDone renders a completed flow's terminal page.
@@ -416,13 +466,29 @@ func (a *App) wfRenderDone(w http.ResponseWriter, r *http.Request, flow store.We
 	page.FlowType = flow.FlowType
 	page.Token = flow.Token
 	page.AppName = a.cfg.AppName
-	page.WhatsAppLink = a.whatsappDeepLink()
+	if page.WhatsAppLink == "" {
+		link, label := a.channelReturnLink(flow.Channel)
+		page.WhatsAppLink = link
+		if page.ReturnLabel == "" {
+			page.ReturnLabel = label
+		}
+	} else if page.ReturnLabel == "" {
+		page.ReturnLabel = channelDisplayLabel(flow.Channel)
+	}
 	if page.DoneTitle == "" {
 		page.DoneTitle = "This request is closed"
-		page.DoneBody = "Nothing was charged. Send MENU on WhatsApp to start again."
+		page.DoneBody = "Nothing was charged. Send MENU in chat to start again."
 	}
 	if page.DoneAction.Label == "" {
-		page.DoneAction = webFlowAction{Kind: "link", Label: "Back to WhatsApp", URL: a.whatsappDeepLink()}
+		if page.ReturnClose {
+			page.DoneAction = webFlowAction{Kind: "close", Label: "Close browser"}
+		} else {
+			label := page.ReturnLabel
+			if label == "" {
+				label = "WhatsApp"
+			}
+			page.DoneAction = webFlowAction{Kind: "link", Label: "Back to " + label, URL: page.WhatsAppLink}
+		}
 	}
 	a.renderStatus(w, "webflow.html", page, http.StatusOK)
 }

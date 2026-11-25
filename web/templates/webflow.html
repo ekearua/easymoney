@@ -11,7 +11,7 @@
     <h1>{{.DoneTitle}}</h1>
     {{if .DoneBody}}<p>{{.DoneBody}}</p>{{end}}
     {{if .DoneAction.URL}}<p><a class="button" href="{{.DoneAction.URL}}">{{.DoneAction.Label}}</a></p>{{end}}
-    {{if .Actions}}<p class="actions muted">{{range .Actions}}{{if .URL}}<a href="{{.URL}}">{{.Label}}</a>{{end}}{{end}}</p>{{end}}
+    {{if .Actions}}<p class="actions muted">{{range .Actions}}{{if eq .Kind "close"}}<button type="button" class="button" onclick="window.close(); return false;">{{.Label}}</button>{{else if .URL}}<a href="{{.URL}}">{{.Label}}</a>{{end}}{{end}}</p>{{end}}
   {{else if .Expired}}
     <h1>{{.Title}}</h1>
     <p>{{.Intro}}</p>
@@ -81,6 +81,8 @@
           {{range .Actions}}
             {{if eq .Kind "link"}}
               <a class="button" href="{{.URL}}">{{.Label}}</a>
+            {{else if eq .Kind "close"}}
+              <button type="button" class="button" onclick="window.close(); return false;">{{.Label}}</button>
             {{else}}
               <button type="submit" name="action" value="{{.Name}}"{{if .FeeBPS}} data-fee-bps="{{.FeeBPS}}" data-fee-fixed="{{.FeeFixed}}" data-fee-cap="{{.FeeCap}}"{{if .FeeSkip}} data-fee-skip="1"{{end}}{{end}}>{{.Label}}</button>
             {{end}}
@@ -140,7 +142,7 @@
       </div>
     {{end}}{{end}}
   {{end}}
-  {{if .WhatsAppLink}}<p class="muted">Open <a href="{{.WhatsAppLink}}">WhatsApp</a> to return to your Xego chat.</p>{{end}}
+  {{if .ReturnClose}}<p class="muted"><button type="button" class="button" onclick="window.close(); return false;">Close browser</button></p>{{else if .WhatsAppLink}}<p class="muted">Open <a href="{{.WhatsAppLink}}">{{if .ReturnLabel}}{{.ReturnLabel}}{{else}}WhatsApp{{end}}</a> to return to your Xego chat.</p>{{end}}
   <p class="muted">Xego completes every payment only after it is verified on our side.</p>
 </main>
 <script src="/static/webflow-scan.js" defer></script>

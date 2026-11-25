@@ -592,6 +592,27 @@ func (a *App) wfOnboardStep(r *http.Request, flow store.WebFlow, user store.User
 		page.Intro = "Faya uses your WhatsApp number as your account identity. Confirm to finish setup at CBN Tier 1."
 		page.Actions = []webFlowAction{{Name: "confirm", Label: "Confirm my account"}}
 		return page, nil
+	case "return_channel":
+		page.Title = "You're all set"
+		page.Intro = "Choose where you'd like to continue your Faya conversation."
+		origin := flow.Channel
+		options := []webFlowOption{
+			{Value: "whatsapp", Label: "WhatsApp", Description: "Continue in WhatsApp"},
+			{Value: "instagram", Label: "Instagram", Description: "Continue in Instagram"},
+			{Value: "facebookmessenger", Label: "Facebook Messenger", Description: "Continue in Messenger"},
+			{Value: "tiktok", Label: "TikTok", Description: "Continue in TikTok"},
+			{Value: "close", Label: "Close in-app browser", Description: "I'm done here"},
+		}
+		selected := origin
+		if v := flow.Payload["preferred_channel"]; v != "" {
+			selected = v
+		}
+		if selected == "" {
+			selected = "whatsapp"
+		}
+		page.Fields = []webFlowField{{Name: "preferred_channel", Label: "Continue on", Type: "radio", Required: true, Value: selected, Options: options}}
+		page.Actions = []webFlowAction{{Name: "continue", Label: "Continue"}}
+		return page, nil
 	}
 	return page, fmt.Errorf("unknown onboard step %q", flow.Step)
 }
@@ -712,13 +733,61 @@ func (a *App) wfOnboardSubmit(w http.ResponseWriter, r *http.Request, flow store
 			return a.wfPageWithError(flow, page, "Could not provision your standing account number. Try again."), nil
 		}
 		msg := "You're all set. Your account is confirmed (CBN Tier 1) and your Faya wallet is now active. Send MENU anytime to pay merchants, buy data, run thrift groups and more."
-		if err := a.wfFinish(r.Context(), flow, msg); err != nil {
-			return a.wfPageWithError(flow, page, "Your account is confirmed."), nil
+		payload := clonePayload(flow.Payload)
+		payload["completion_message"] = msg
+		if payload["preferred_channel"] == "" {
+			payload["preferred_channel"] = flow.Channel
+		}
+		a.wfAdvance(w, r, flow, "return_channel", payload)
+		return nil, nil
+	case "return_channel":
+		preferred := strings.TrimSpace(r.FormValue("preferred_channel"))
+		if preferred == "" {
+			preferred = flow.Payload["preferred_channel"]
+		}
+		switch preferred {
+		case "whatsapp", "instagram", "facebookmessenger", "tiktok", "close":
+		default:
+			preferred = flow.Channel
+		}
+		if preferred == "" {
+			preferred = "whatsapp"
+		}
+		msg := flow.Payload["completion_message"]
+		if msg == "" {
+			msg = "You're all set. Your account is confirmed (CBN Tier 1) and your Faya wallet is now active. Send MENU anytime to get started."
+		}
+		if preferred == "close" {
+			if _, _, err := a.store.CompleteWebFlow(r.Context(), flow.Token); err != nil {
+				return a.wfPageWithError(flow, page, "Could not complete this flow. Please try again."), nil
+			}
+			if session, err := a.store.LoadSession(r.Context(), flow.UserID); err == nil && session.State == "web_flow_active" && session.Data["web_flow_token"] == flow.Token {
+				session.State = "menu"
+				session.Data = map[string]string{}
+				_ = a.store.SaveSession(r.Context(), session)
+			}
+			done := a.wfPage(flow)
+			done.Done = true
+			done.DoneTitle = "You're all set"
+			done.DoneBody = "Your " + a.cfg.AppName + " profile is complete at CBN Tier 1. You can close this browser window now."
+			done.ReturnLabel = "Close browser"
+			done.ReturnClose = true
+			done.DoneAction = webFlowAction{Kind: "close", Label: "Close browser"}
+			return &done, nil
+		}
+		if err := a.wfFinish(r.Context(), flow, msg, preferred); err != nil {
+			return a.wfPageWithError(flow, page, "Your account is confirmed, but we could not send the chat message. Please try again."), nil
 		}
 		done := a.wfPage(flow)
 		done.Done = true
 		done.DoneTitle = "You're all set"
-		done.DoneBody = "Your " + a.cfg.AppName + " profile is complete at CBN Tier 1. Open WhatsApp and send MENU to get started."
+		done.DoneBody = "Your " + a.cfg.AppName + " profile is complete at CBN Tier 1. Continue in " + channelDisplayLabel(preferred) + "."
+		returnLink, returnLabel := a.channelReturnLink(preferred)
+		done.ReturnLabel = returnLabel
+		if returnLink != "" {
+			done.WhatsAppLink = returnLink
+			done.DoneAction = webFlowAction{Kind: "link", Label: "Back to " + returnLabel, URL: returnLink}
+		}
 		return &done, nil
 	}
 	return a.wfPageWithError(flow, page, "This flow has finished. Reopen it from WhatsApp."), nil
@@ -859,7 +928,7 @@ func (a *App) wfIndividualUpgradeStep(r *http.Request, flow store.WebFlow, user 
 		return page, nil
 	case "tier2":
 		page.Title = "CBN Tier 2 — identity"
-		page.Intro = "To reach CBN Tier 2 you need a government-issued photo ID, plus your BVN and NIN verified against the national databases."
+		page.Intro = "To reach CBN Tier 2 you need a government-issued photo ID, plus either your BVN or NIN verified against the national databases."
 		page.Fields = []webFlowField{
 			{Name: "photo_id_type", Label: "Government photo ID", Type: "radio", Required: true, Options: []webFlowOption{
 				{Value: "passport", Label: "International passport"},
@@ -869,8 +938,12 @@ func (a *App) wfIndividualUpgradeStep(r *http.Request, flow store.WebFlow, user 
 			}},
 			{Name: "photo_id_number", Label: "ID number", Type: "text", Required: true,
 				Hint: "The number printed on your photo ID."},
-			{Name: "bvn", Label: "11-digit BVN", Type: "text", Required: true},
-			{Name: "nin", Label: "11-digit NIN", Type: "text", Required: true},
+			{Name: "phone_number", Label: "Phone number", Type: "tel", Required: true,
+				Hint: "The phone number on your identity record."},
+			{Name: "bvn", Label: "11-digit BVN", Type: "text",
+				Hint: "Provide either BVN or NIN (or both)."},
+			{Name: "nin", Label: "11-digit NIN", Type: "text",
+				Hint: "Provide either BVN or NIN (or both)."},
 			{Name: "id_slip", Label: "Upload your NIN or BVN slip", Type: "upload",
 				MediaPrompt: "Extract the 11-digit NIN or BVN number from this identity slip. Reply with only the digits."},
 			{Name: "id_voice", Label: "Or say the digits", Type: "voice",
@@ -1044,6 +1117,7 @@ func (a *App) wfIndividualUpgradeSubmit(w http.ResponseWriter, r *http.Request, 
 		}
 		photoIDType := wfPhotoIDType(r.FormValue("photo_id_type"))
 		photoIDNumber := strings.TrimSpace(r.FormValue("photo_id_number"))
+		phoneNumber := strings.TrimSpace(r.FormValue("phone_number"))
 		bvn := strings.ReplaceAll(strings.TrimSpace(r.FormValue("bvn")), " ", "")
 		ninField := strings.ReplaceAll(strings.TrimSpace(r.FormValue("nin")), " ", "")
 		if slip := wfIDNumberFrom(flow.Payload["id_slip"] + " " + flow.Payload["id_voice"]); slip != "" {
@@ -1062,11 +1136,25 @@ func (a *App) wfIndividualUpgradeSubmit(w http.ResponseWriter, r *http.Request, 
 		if len([]rune(photoIDNumber)) < 6 || len([]rune(photoIDNumber)) > 25 {
 			errs = append(errs, "Send the ID number printed on your photo ID (6-25 characters).")
 		}
-		if len(bvn) != 11 || strings.Trim(bvn, "0123456789") != "" {
+		phoneDigits := strings.Map(func(r rune) rune {
+			if r >= '0' && r <= '9' {
+				return r
+			}
+			return -1
+		}, phoneNumber)
+		if len(phoneDigits) < 10 || len(phoneDigits) > 15 {
+			errs = append(errs, "Send a valid phone number (10-15 digits).")
+		}
+		hasBVN := len(bvn) == 11 && strings.Trim(bvn, "0123456789") == ""
+		hasNIN := len(ninField) == 11 && strings.Trim(ninField, "0123456789") == ""
+		if bvn != "" && !hasBVN {
 			errs = append(errs, "The BVN must be exactly 11 digits.")
 		}
-		if len(ninField) != 11 || strings.Trim(ninField, "0123456789") != "" {
+		if ninField != "" && !hasNIN {
 			errs = append(errs, "The NIN must be exactly 11 digits.")
+		}
+		if !hasBVN && !hasNIN {
+			errs = append(errs, "Provide either your 11-digit BVN or NIN (or both).")
 		}
 		if msg := wfFormError(errs); msg != "" {
 			return a.wfPageWithError(flow, page, msg), nil
@@ -1082,19 +1170,30 @@ func (a *App) wfIndividualUpgradeSubmit(w http.ResponseWriter, r *http.Request, 
 		}); err != nil {
 			return a.wfPageWithError(flow, page, "Could not record your photo ID."), nil
 		}
-		if _, err := a.conversation.VerifyIndividualID(r.Context(), user, flow.Payload["legal_name"], flow.Payload["dob"], "bvn", bvn); err != nil {
-			return a.wfPageWithError(flow, page, err.Error()), nil
+		evidence := []string{kyc.EvGovPhotoID}
+		verifiedLabels := []string{}
+		if hasBVN {
+			if _, err := a.conversation.VerifyIndividualID(r.Context(), user, flow.Payload["legal_name"], flow.Payload["dob"], phoneDigits, "bvn", bvn); err != nil {
+				return a.wfPageWithError(flow, page, err.Error()), nil
+			}
+			evidence = append(evidence, kyc.EvBVNVerified)
+			verifiedLabels = append(verifiedLabels, "BVN")
 		}
-		if _, err := a.conversation.VerifyIndividualID(r.Context(), user, flow.Payload["legal_name"], flow.Payload["dob"], "nin", ninField); err != nil {
-			return a.wfPageWithError(flow, page, err.Error()), nil
+		if hasNIN {
+			if _, err := a.conversation.VerifyIndividualID(r.Context(), user, flow.Payload["legal_name"], flow.Payload["dob"], phoneDigits, "nin", ninField); err != nil {
+				return a.wfPageWithError(flow, page, err.Error()), nil
+			}
+			evidence = append(evidence, kyc.EvNINVerified)
+			verifiedLabels = append(verifiedLabels, "NIN")
 		}
-		if _, err := a.store.AdvanceKYCTierTo(r.Context(), user.ID, kyc.TierL2, []string{kyc.EvGovPhotoID, kyc.EvBVNVerified, kyc.EvNINVerified}, nil); err != nil {
+		if _, err := a.store.AdvanceKYCTierTo(r.Context(), user.ID, kyc.TierL2, evidence, nil); err != nil {
 			return a.wfPageWithError(flow, page, "Could not upgrade to CBN Tier 2: "+err.Error()), nil
 		}
 		if _, err := a.store.RecomputeRiskScore(r.Context(), user.ID); err != nil {
 			return a.wfPageWithError(flow, page, "Could not refresh your risk profile."), nil
 		}
-		if err := a.wfFinish(r.Context(), flow, "Your BVN and NIN are verified. Your Faya individual profile is approved at CBN Tier 2. Continue in the browser to reach CBN Tier 3 (uncapped)."); err != nil {
+		verifiedText := strings.Join(verifiedLabels, " and ")
+		if err := a.wfFinish(r.Context(), flow, "Your "+verifiedText+" is verified. Your Faya individual profile is approved at CBN Tier 2. Continue in the browser to reach CBN Tier 3 (uncapped)."); err != nil {
 			return a.wfPageWithError(flow, page, "Tier 2 recorded."), nil
 		}
 		payload := clonePayload(flow.Payload)

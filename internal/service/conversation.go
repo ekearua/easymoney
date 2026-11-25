@@ -318,10 +318,10 @@ func (s *ConversationService) Handle(ctx context.Context, message store.InboundM
 			}
 			return s.sendInteractive(ctx, message.Channel, ports.InteractiveMessage{
 				To:   recipient,
-				Body: fmt.Sprintf("You're currently %s.\n\nSwitch to something else?", flowDesc),
+				Body: fmt.Sprintf("You're currently %s. Switch tasks?", flowDesc),
 				Buttons: []ports.InteractiveButton{
 					{ID: "switch_yes", Title: "Switch"},
-					{ID: "switch_no", Title: "Continue current"},
+					{ID: "switch_no", Title: "Stay"},
 				},
 			})
 		}

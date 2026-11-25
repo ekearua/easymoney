@@ -141,8 +141,9 @@ func (s *ConversationService) StartWebFlow(ctx context.Context, channel, recipie
 // (open -> complete) and only the claimer sends the confirmation, so a
 // double submit or a gateway callback racing the webhook can never send the
 // completion twice. The user's chat session is reset to the menu only when it
-// is still parked on this flow.
-func (s *ConversationService) FinishWebFlow(ctx context.Context, flow store.WebFlow, message string) error {
+// is still parked on this flow. When targetChannel is provided, the completion
+// message is sent to that channel instead of the flow's origin channel.
+func (s *ConversationService) FinishWebFlow(ctx context.Context, flow store.WebFlow, message string, targetChannel ...string) error {
 	claimedFlow, claimed, err := s.store.CompleteWebFlow(ctx, flow.Token)
 	if err != nil {
 		return err
@@ -150,12 +151,23 @@ func (s *ConversationService) FinishWebFlow(ctx context.Context, flow store.WebF
 	if !claimed {
 		return nil
 	}
-	recipient, err := s.store.UserContactForChannel(ctx, claimedFlow.UserID, claimedFlow.Channel)
+	channel := claimedFlow.Channel
+	if len(targetChannel) > 0 && strings.TrimSpace(targetChannel[0]) != "" {
+		channel = strings.TrimSpace(targetChannel[0])
+	}
+	recipient, err := s.store.UserContactForChannel(ctx, claimedFlow.UserID, channel)
 	if err != nil || recipient == "" {
-		if err != nil {
-			slog.Warn("web flow completion: resolve recipient", "flow_id", claimedFlow.ID, "error", err)
+		if channel != claimedFlow.Channel {
+			// Fall back to the origin channel if the preferred channel is not reachable.
+			channel = claimedFlow.Channel
+			recipient, err = s.store.UserContactForChannel(ctx, claimedFlow.UserID, channel)
 		}
-		return nil
+		if err != nil || recipient == "" {
+			if err != nil {
+				slog.Warn("web flow completion: resolve recipient", "flow_id", claimedFlow.ID, "error", err)
+			}
+			return nil
+		}
 	}
 	// Only clear the session when it is still parked on this flow, so an
 	// unrelated later conversation is never clobbered by a stale completion.
@@ -165,8 +177,8 @@ func (s *ConversationService) FinishWebFlow(ctx context.Context, flow store.WebF
 		_ = s.saveSession(ctx, session)
 	}
 	ctx = withMessageFlow(ctx, claimedFlow.FlowType)
-	if err := s.sendText(ctx, claimedFlow.Channel, recipient, message); err != nil {
-		slog.Warn("web flow completion message failed", "flow_id", claimedFlow.ID, "error", err)
+	if err := s.sendText(ctx, channel, recipient, message); err != nil {
+		slog.Warn("web flow completion message failed", "flow_id", claimedFlow.ID, "channel", channel, "error", err)
 	}
 	return nil
 }
@@ -306,9 +318,9 @@ func (s *ConversationService) ApplyIndividualProfile(ctx context.Context, user s
 // provider and records the matching evidence. It returns a customer-facing
 // message on success and an error when the input was rejected or the provider
 // disputed the identity. Under the CBN ladder a single verification never
-// promotes the user — Tier 2 requires the government photo ID plus BOTH a
-// verified BVN and NIN, promoted together by the caller.
-func (s *ConversationService) VerifyIndividualID(ctx context.Context, user store.User, legalName, dob, idType, idNumber string) (string, error) {
+// promotes the user — Tier 2 requires the government photo ID plus either a
+// verified BVN or NIN, promoted together by the caller.
+func (s *ConversationService) VerifyIndividualID(ctx context.Context, user store.User, legalName, dob, phone, idType, idNumber string) (string, error) {
 	idType = strings.ToLower(strings.TrimSpace(idType))
 	if idType != "nin" && idType != "bvn" {
 		return "", errors.New("ID type must be NIN or BVN.")
@@ -318,7 +330,7 @@ func (s *ConversationService) VerifyIndividualID(ctx context.Context, user store
 	}
 	result, err := s.identity.VerifyIdentity(ctx, ports.IdentityVerificationRequest{
 		IDType: idType, IDNumber: strings.TrimSpace(idNumber),
-		LegalName: legalName, DateOfBirth: dob,
+		LegalName: legalName, DateOfBirth: dob, PhoneNumber: strings.TrimSpace(phone),
 	})
 	if err != nil {
 		return "", errors.New("We could not reach the verification provider. Please try again in a moment.")

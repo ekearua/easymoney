@@ -367,7 +367,17 @@ func CanAdvance(from, to string, evidence []string) error {
 	case TierL1:
 		return requireEvidence(to, evidence, EvChannelConfirmed, EvTier1BasicDetails)
 	case TierL2:
-		return requireEvidence(to, evidence, EvGovPhotoID, EvBVNVerified, EvNINVerified)
+		if err := requireEvidence(to, evidence, EvGovPhotoID); err != nil {
+			return err
+		}
+		have := make(map[string]bool, len(evidence))
+		for _, e := range evidence {
+			have[e] = true
+		}
+		if !have[EvBVNVerified] && !have[EvNINVerified] {
+			return fmt.Errorf("tier %s requires evidence %q or %q", to, EvBVNVerified, EvNINVerified)
+		}
+		return nil
 	case TierL3:
 		return requireEvidence(to, evidence, EvAddressProof, EvEDDCompleted)
 	}
