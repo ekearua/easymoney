@@ -1,0 +1,17 @@
+---
+import { getEntry, render } from 'astro:content';
+import LegalLayout from '../layouts/LegalLayout.astro';
+
+const entry = await getEntry('legal', 'cookies');
+if (!entry) throw new Error('Missing legal entry: cookies');
+const { Content } = await render(entry);
+---
+
+<LegalLayout
+  title={entry.data.title}
+  description={entry.data.description}
+  updated={entry.data.updated}
+  lede="What cookies we use on this website and how to manage them."
+>
+  <Content />
+</LegalLayout>
