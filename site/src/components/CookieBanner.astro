@@ -1,0 +1,113 @@
+---
+---
+<div class="cookie-banner" id="cookie-banner" role="dialog" aria-labelledby="cookie-banner-title" aria-describedby="cookie-banner-desc" hidden>
+  <div class="cookie-banner__inner wrap">
+    <div class="cookie-banner__text">
+      <p class="cookie-banner__title" id="cookie-banner-title">Cookies</p>
+      <p class="cookie-banner__desc" id="cookie-banner-desc">
+        We use only essential cookies needed for this site to work. See our
+        <a href="/cookies">Cookie Policy</a>.
+      </p>
+    </div>
+    <div class="cookie-banner__actions">
+      <button class="cookie-banner__btn" type="button" id="cookie-banner-accept">OK</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .cookie-banner {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 200;
+    padding: 16px 0;
+    background: var(--faya-white, #fff);
+    border-top: 1px solid var(--faya-slate-200, #e4e4e4);
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.08);
+  }
+
+  .cookie-banner__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .cookie-banner__text {
+    flex: 1 1 280px;
+    min-width: 0;
+  }
+
+  .cookie-banner__title {
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--faya-ink-900, #000);
+  }
+
+  .cookie-banner__desc {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--faya-slate-600, #3d3d3d);
+  }
+
+  .cookie-banner__desc a {
+    color: var(--faya-ink-900, #000);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .cookie-banner__actions {
+    flex: 0 0 auto;
+  }
+
+  .cookie-banner__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 24px;
+    border: none;
+    background: var(--faya-ink-900, #000);
+    color: var(--faya-white, #fff);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+  }
+
+  .cookie-banner__btn:hover {
+    background: var(--faya-orange-500, #fa6501);
+    color: var(--faya-ink-900, #000);
+  }
+</style>
+
+<script>
+  (function () {
+    var KEY = 'faya_cookie_notice_ack';
+    var banner = document.getElementById('cookie-banner');
+    var btn = document.getElementById('cookie-banner-accept');
+    if (!banner || !btn) return;
+
+    try {
+      if (localStorage.getItem(KEY) === '1') return;
+    } catch (e) {
+      return;
+    }
+
+    banner.hidden = false;
+
+    btn.addEventListener('click', function () {
+      try {
+        localStorage.setItem(KEY, '1');
+      } catch (e) {}
+      banner.hidden = true;
+    });
+  })();
+</script>
