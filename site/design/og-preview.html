@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1200, initial-scale=1" />
+    <title>Faya OG card</title>
+    <style>
+      @font-face {
+        font-family: 'Montserrat';
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: swap;
+        src: url('../public/fonts/montserrat-latin-variable.woff2') format('woff2');
+      }
+      :root {
+        --orange: #fa6501;
+        --amber: #fa9d01;
+        --ink: #000000;
+        --slate: #3d3d3d;
+        --line: #e4e4e4;
+        --white: #ffffff;
+        --on-ink: #d2d2d2;
+      }
+      * { box-sizing: border-box; }
+      html, body { width: 1200px; height: 630px; margin: 0; }
+      body {
+        background: var(--white);
+        color: var(--ink);
+        font-family: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .canvas {
+        width: 1200px;
+        height: 630px;
+        padding: 48px 64px 36px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      header, footer { display: flex; align-items: center; justify-content: space-between; }
+      .lockup { display: block; width: 252px; height: auto; }
+      .content {
+        display: grid;
+        grid-template-columns: 1.12fr .88fr;
+        align-items: center;
+        gap: 56px;
+        margin: 26px 0;
+      }
+      .copy { max-width: 620px; }
+      .eyebrow {
+        margin: 0 0 18px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+        color: var(--slate);
+      }
+      h1 {
+        margin: 0;
+        font-size: 52px;
+        font-weight: 700;
+        line-height: 1.04;
+        letter-spacing: -.04em;
+      }
+      h1 span {
+        display: inline-block;
+        padding: 0 .08em .04em;
+        background: var(--orange);
+        color: var(--ink);
+      }
+      .description {
+        max-width: 44ch;
+        margin: 20px 0 0;
+        font-size: 17px;
+        line-height: 1.6;
+        color: var(--slate);
+      }
+      .principles {
+        margin: 0;
+        padding: 28px 30px;
+        background: var(--ink);
+        color: var(--white);
+        list-style: none;
+      }
+      .principles li + li {
+        margin-top: 20px;
+        padding-top: 20px;
+        border-top: 1px solid rgba(255, 255, 255, .4);
+      }
+      .principles h2 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -.02em;
+        color: var(--amber);
+      }
+      .principles p {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--on-ink);
+      }
+      footer {
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--slate);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="canvas">
+      <header>
+        <img class="lockup" src="../public/brand/faya-lockup-primary@2x.png" alt="Faya by Xego" />
+      </header>
+      <div class="content">
+        <section class="copy">
+          <p class="eyebrow">Faya by Xego</p>
+          <h1>Commerce can begin with a <span>conversation.</span></h1>
+          <p class="description">
+            A conversation-led approach to everyday commerce, built for the way people already
+            connect.
+          </p>
+        </section>
+        <ul class="principles" aria-label="What matters">
+          <li>
+            <h2>Conversation</h2>
+            <p>Start with the exchanges people already understand.</p>
+          </li>
+          <li>
+            <h2>Connection</h2>
+            <p>Bring people and businesses closer together.</p>
+          </li>
+          <li>
+            <h2>Possibility</h2>
+            <p>Explore commerce in the moments that matter.</p>
+          </li>
+        </ul>
+      </div>
+      <footer>
+        <span>myfayago.com</span>
+        <span>Conversation-led commerce</span>
+      </footer>
+    </main>
+  </body>
+</html>

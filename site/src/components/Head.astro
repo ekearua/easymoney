@@ -8,6 +8,7 @@ interface Props {
 
 const { title, description } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? SITE.url).href;
+const ogImage = new URL('/brand/faya-og-1200x630.png', SITE.url).href;
 ---
 
 <meta charset="utf-8" />
@@ -15,26 +16,32 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? SITE.url).href;
 <title>{title}</title>
 <meta name="description" content={description} />
 <link rel="canonical" href={canonical} />
-<meta name="theme-color" content="#1848be" />
+<meta name="theme-color" content="#FFFFFF" />
 <meta name="robots" content="index, follow" />
 
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="icon" href="/brand/faya-favicon.svg" sizes="any" type="image/svg+xml" />
+<link rel="icon" href="/brand/faya-favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="icon" href="/brand/faya-favicon-48.png" sizes="48x48" type="image/png" />
+<link rel="apple-touch-icon" href="/brand/faya-touch-icon-180.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
+
+<link rel="preload" href="/fonts/montserrat-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
 
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content={`${SITE.brand} by Xego`} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
 <meta property="og:url" content={canonical} />
-<meta property="og:image" content={new URL('/og-image.png', SITE.url).href} />
+<meta property="og:image" content={ogImage} />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Faya by Xego — conversation-led commerce" />
 
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description} />
-<meta name="twitter:image" content={new URL('/og-image.png', SITE.url).href} />
+<meta name="twitter:image" content={ogImage} />
 
 {SITE.metaDomainVerification && (
   <meta name="facebook-domain-verification" content={SITE.metaDomainVerification} />
@@ -48,11 +55,25 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? SITE.url).href;
   '@type': 'Organization',
   name: SITE.legalEntity,
   legalName: SITE.legalEntity,
-  alternateName: 'FAYA by Xego',
+  alternateName: 'Faya by Xego',
   identifier: 'RC 9933966',
   url: SITE.url,
+  logo: new URL('/brand/faya-icon-512.png', SITE.url).href,
   email: SITE.supportEmail,
-  brand: { '@type': 'Brand', name: 'FAYA' },
+  description:
+    'Faya by Xego is building conversation-led commerce for people and businesses.',
+  brand: {
+    '@type': 'Brand',
+    name: 'Faya',
+    logo: new URL('/brand/faya-icon-512.png', SITE.url).href,
+  },
+  contactPoint: {
+    '@type': 'ContactPoint',
+    contactType: 'customer support',
+    email: SITE.supportEmail,
+    availableLanguage: ['English'],
+  },
+  areaServed: 'NG',
   address: {
     '@type': 'PostalAddress',
     streetAddress: SITE.address,
