@@ -369,6 +369,10 @@
 
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
+  .front-hero__image {
+    object-position: 90% center;
+  }
+
   .front-story {
     grid-template-columns: minmax(0, 1fr);
     gap: 34px;

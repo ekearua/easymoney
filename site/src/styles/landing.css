@@ -281,6 +281,15 @@ summary {
   line-height: 1;
 }
 
+.site-head__menu span {
+  display: inline-block;
+  transition: transform var(--faya-dur) var(--faya-ease), opacity var(--faya-dur-micro) var(--faya-ease);
+}
+
+.site-head__menu[aria-expanded='true'] span {
+  transform: rotate(90deg);
+}
+
 /* ---------- Footer ---------- */
 .site-foot {
   padding-block: var(--faya-space-7) var(--faya-space-5);
@@ -394,10 +403,6 @@ summary {
   }
 
   .site-nav {
-    display: none;
-  }
-
-  .site-nav.open {
     position: absolute;
     top: 100%;
     right: 0;
@@ -410,6 +415,25 @@ summary {
     border-bottom: 1px solid var(--faya-line-200);
     background: var(--faya-white);
     box-shadow: var(--faya-shadow-md);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-16px);
+    pointer-events: none;
+    transition:
+      opacity var(--faya-dur-panel) ease-in-out,
+      transform var(--faya-dur-panel) ease-in-out,
+      visibility 0s linear var(--faya-dur-panel);
+  }
+
+  .site-nav.open {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    pointer-events: auto;
+    transition:
+      opacity var(--faya-dur-panel) ease-in-out,
+      transform var(--faya-dur-panel) ease-in-out,
+      visibility 0s;
   }
 
   .site-nav.open .site-nav__links,

@@ -85,7 +85,7 @@
   --faya-ease: cubic-bezier(0.2, 0, 0, 1);
   --faya-dur-micro: 120ms;
   --faya-dur: 200ms;
-  --faya-dur-panel: 320ms;
+  --faya-dur-panel: 300ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

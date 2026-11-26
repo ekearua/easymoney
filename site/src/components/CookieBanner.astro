@@ -1,6 +1,6 @@
 ---
 ---
-<div class="cookie-banner" id="cookie-banner" role="dialog" aria-labelledby="cookie-banner-title" aria-describedby="cookie-banner-desc" hidden>
+<div class="cookie-banner" id="cookie-banner" role="dialog" aria-labelledby="cookie-banner-title" aria-describedby="cookie-banner-desc" aria-hidden="true" hidden>
   <div class="cookie-banner__inner wrap">
     <div class="cookie-banner__text">
       <p class="cookie-banner__title" id="cookie-banner-title">Cookies</p>
@@ -26,6 +26,25 @@
     background: var(--faya-white, #fff);
     border-top: 1px solid var(--faya-slate-200, #e4e4e4);
     box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.08);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition:
+      opacity var(--faya-dur-panel, 0.3s) ease-in-out,
+      transform var(--faya-dur-panel, 0.3s) ease-in-out,
+      visibility 0s linear var(--faya-dur-panel, 0.3s);
+  }
+
+  .cookie-banner.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    pointer-events: auto;
+    transition:
+      opacity var(--faya-dur-panel, 0.3s) ease-in-out,
+      transform var(--faya-dur-panel, 0.3s) ease-in-out,
+      visibility 0s;
   }
 
   .cookie-banner__inner {
@@ -80,11 +99,20 @@
     font-weight: 700;
     letter-spacing: 0.02em;
     cursor: pointer;
+    transition: background-color var(--faya-dur-micro, 0.15s) var(--faya-ease, ease), color var(--faya-dur-micro, 0.15s) var(--faya-ease, ease);
   }
 
   .cookie-banner__btn:hover {
     background: var(--faya-orange-500, #fa6501);
     color: var(--faya-ink-900, #000);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cookie-banner,
+    .cookie-banner.is-visible {
+      transition: none;
+      transform: none;
+    }
   }
 </style>
 
@@ -102,12 +130,23 @@
     }
 
     banner.hidden = false;
+    requestAnimationFrame(function () {
+      banner.classList.add('is-visible');
+      banner.setAttribute('aria-hidden', 'false');
+    });
 
     btn.addEventListener('click', function () {
       try {
         localStorage.setItem(KEY, '1');
       } catch (e) {}
-      banner.hidden = true;
+      banner.classList.remove('is-visible');
+      banner.setAttribute('aria-hidden', 'true');
+      var onEnd = function () {
+        banner.hidden = true;
+        banner.removeEventListener('transitionend', onEnd);
+      };
+      banner.addEventListener('transitionend', onEnd);
+      setTimeout(onEnd, 350);
     });
   })();
 </script>
