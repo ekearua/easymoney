@@ -1,33 +1,97 @@
-/* FAYA by Xego — design tokens (site build). Mirrors site/design/design-tokens.css. */
+/*
+ * Faya — design tokens
+ * Mirrors the brand guidelines (pages 11–16) and the installed
+ * faya-brand-guide skill. Do not add colours here that are not in the
+ * guide; a new value needs a guide entry first.
+ */
+
 :root {
-  --faya-blue: #1848be;
-  --faya-ink: #102a63;
-  --faya-orange: #ff6237;
-  --faya-yellow: #ffd447;
-  --faya-cream: #fcfaf5;
-  --faya-muted: #68748b;
-  --faya-on-blue: #e3eaff;
-  --faya-on-blue-soft: #c9d7ff;
-  --faya-surface: #ffffff;
-  --faya-surface-alt: #f0f2f8;
-  --faya-surface-tint: #e2e7f1;
-  --faya-surface-soft: #f5f6fa;
-  --faya-line: #e6e6e1;
-  --faya-line-strong: #dce1eb;
-  --faya-line-soft: #102a6310;
-  --faya-orange-tint: #fff0e6;
-  --faya-yellow-tint: #fff4c5;
-  --faya-blue-tint: #e8edff;
-  --faya-peach: #ffeadc;
-  --faya-tag-bg: #fff3c2;
-  --faya-tag-ink: #795e03;
-  --faya-success: #29845c;
+  /* ---- Core palette (p.11) ---- */
+  --faya-orange-500: #fa6501; /* primary */
+  --faya-orange-600: #d15401; /* darker action / gradient group B start */
+  --faya-orange-700: #b84800; /* text-safe orange on white (5.3:1) */
+  --faya-amber-400: #fa9d01; /* supporting yellow orange */
+  --faya-amber-300: #ffb233; /* gradient group A midpoint */
+  --faya-xego-700: #0327c2; /* parent endorsement only */
+
+  /* ---- Neutrals (p.12 dark and light swatches) ---- */
+  --faya-ink-900: #000000;
+  --faya-ink-800: #0a0a0a; /* hover shade for ink controls */
+  --faya-slate-600: #2d2d2d; /* secondary text on light (13.77:1) */
+  --faya-slate-500: #6c6c6c; /* captions and metadata (5.25:1) */
+  --faya-line-200: #d2d2d2; /* dividers and card borders */
+  --faya-tint-100: #eeeeee; /* alternating bands, quiet fills */
+  --faya-white: #ffffff;
+
+  /* ---- On dark ---- */
+  --faya-on-ink: #d2d2d2;
+  --faya-on-ink-strong: #ffffff;
+  --faya-on-ink-line: rgba(255, 255, 255, 0.4);
+  --faya-on-ink-fill: rgba(255, 255, 255, 0.06);
+
+  /* ---- Type (p.14) ---- */
+  --faya-font-display: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+  --faya-font-body: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+  --faya-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --faya-text-display: clamp(36px, 4.6vw, 56px);
+  --faya-text-h1: clamp(28px, 3.2vw, 40px);
+  --faya-text-h2: clamp(24px, 2.6vw, 32px);
+  --faya-text-h3: 24px;
+  --faya-text-h4: 20px;
+  --faya-text-lead: 20px;
+  --faya-text-body: 16px;
+  --faya-text-sm: 15px;
+  --faya-text-caption: 13px;
+  --faya-text-micro: 12px;
+
+  --faya-lh-display: 1.14;
+  --faya-lh-tight: 1.25;
+  --faya-lh-body: 1.625;
+  --faya-lh-relaxed: 1.75;
+
+  --faya-track-display: -0.03em;
+  --faya-track-h2: -0.015em;
+  --faya-track-eyebrow: 0.14em;
+
+  /* ---- Space ---- */
+  --faya-space-1: 4px;
+  --faya-space-2: 8px;
+  --faya-space-3: 12px;
+  --faya-space-4: 16px;
+  --faya-space-5: 24px;
+  --faya-space-6: 32px;
+  --faya-space-7: 48px;
+  --faya-space-8: 64px;
+  --faya-space-9: 96px;
+
+  --faya-container: 1320px;
+  --faya-gutter: 24px;
+  --faya-margin: clamp(20px, 4vw, 24px);
+  --faya-section: clamp(64px, 8vw, 96px);
+
+  /* ---- Radii ---- */
   --faya-radius-sm: 6px;
   --faya-radius-btn: 8px;
   --faya-radius-md: 12px;
-  --faya-radius-card: 14px;
-  --faya-radius-panel: 20px;
-  --faya-shadow-float: 0 10px 30px #001b4d20;
-  --faya-font: Arial, Helvetica, sans-serif;
-  --faya-ease: 0.2s;
+  --faya-radius-lg: 16px;
+  --faya-radius-xl: 24px;
+  --faya-radius-pill: 999px;
+
+  /* ---- Elevation ---- */
+  --faya-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.1);
+
+  /* ---- Motion ---- */
+  --faya-ease: cubic-bezier(0.2, 0, 0, 1);
+  --faya-dur-micro: 120ms;
+  --faya-dur: 200ms;
+  --faya-dur-panel: 320ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --faya-dur-micro: 0ms;
+    --faya-dur: 0ms;
+    --faya-dur-panel: 0ms;
+  }
 }

@@ -2,54 +2,65 @@
 
 /*
  * Content styling for legal, contact and other plain pages.
- * These pages share the landing shell (header, footer, buttons, layout grid),
- * so this file deliberately does not touch body, .wrap, .brand, .nav, header
- * or footer. It only adds the reading-layout classes used inside the page body.
+ * These pages share the landing shell (header, footer, buttons, tokens),
+ * so this file only adds the reading layout used inside the page body.
  */
 
-/* ---------- Legal pages ---------- */
-.legal {
-  padding: 56px 0 80px;
+/* ---------- Page header ---------- */
+.legal,
+.home {
+  padding: clamp(40px, 5vw, 64px) 0 clamp(64px, 7vw, 96px);
 }
 
-.legal .wrap {
+.legal .wrap,
+.home .wrap {
   max-width: 820px;
 }
 
-.legal-head {
-  border-bottom: 1px solid var(--faya-line-strong);
-  padding-bottom: 22px;
-  margin-bottom: 32px;
+.page-head {
+  padding-bottom: var(--faya-space-5);
+  margin-bottom: var(--faya-space-6);
+  border-bottom: 1px solid var(--faya-line-200);
 }
 
-.legal-head h1 {
-  font-size: clamp(32px, 4.4vw, 46px);
+.page-head h1,
+.home h1 {
+  margin: 0 0 var(--faya-space-3);
+  font-family: var(--faya-font-display);
+  font-size: var(--faya-text-h1);
+  font-weight: 700;
   line-height: 1.1;
-  letter-spacing: -1px;
-  margin: 0 0 12px;
-  color: var(--faya-ink);
+  letter-spacing: var(--faya-track-display);
+  color: var(--faya-ink-900);
 }
 
-.legal-head .lede {
-  color: var(--faya-muted);
-  font-size: 18px;
-  margin: 0 0 14px;
+.page-head .lede,
+.home .lede {
+  margin: 0;
+  font-size: var(--faya-text-lead);
+  line-height: 1.5;
+  color: var(--faya-slate-600);
 }
 
-.legal-head .updated {
+.page-head .lede + .lede {
+  margin-top: var(--faya-space-3);
+}
+
+.updated {
   display: inline-block;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--faya-tag-ink);
-  background: var(--faya-tag-bg);
-  border-radius: 999px;
+  margin-top: var(--faya-space-5);
   padding: 5px 12px;
+  border-radius: var(--faya-radius-pill);
+  background: var(--faya-tint-100);
+  color: var(--faya-ink-900);
+  font-size: var(--faya-text-micro);
+  font-weight: 600;
 }
 
 /* ---------- Prose ---------- */
 .prose {
-  font-size: 17px;
-  line-height: 1.7;
+  font-size: var(--faya-text-body);
+  line-height: var(--faya-lh-relaxed);
 }
 
 .prose > :first-child {
@@ -57,35 +68,43 @@
 }
 
 .prose h2 {
-  font-size: 24px;
-  margin: 42px 0 12px;
-  padding-top: 6px;
-  color: var(--faya-blue);
+  margin: var(--faya-space-7) 0 var(--faya-space-3);
+  font-family: var(--faya-font-display);
+  font-size: var(--faya-text-h3);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--faya-ink-900);
 }
 
 .prose h3 {
-  font-size: 19px;
-  margin: 28px 0 10px;
-  color: var(--faya-ink);
+  margin: var(--faya-space-6) 0 var(--faya-space-2);
+  font-family: var(--faya-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--faya-ink-900);
 }
 
 .prose p,
 .prose li {
-  color: #263450;
+  color: var(--faya-slate-600);
 }
 
 .prose strong {
-  color: var(--faya-ink);
+  color: var(--faya-ink-900);
+  font-weight: 600;
 }
 
 .prose a {
-  color: var(--faya-blue);
+  color: var(--faya-orange-700);
   text-decoration: underline;
   text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 
 .prose a:hover {
-  color: var(--faya-orange);
+  color: var(--faya-ink-900);
 }
 
 .prose ul,
@@ -98,96 +117,123 @@
 }
 
 .prose hr {
+  margin: var(--faya-space-6) 0;
   border: none;
-  border-top: 1px solid var(--faya-line);
-  margin: 32px 0;
+  border-top: 1px solid var(--faya-line-200);
 }
 
 .prose table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 22px 0;
-  font-size: 15px;
   display: block;
+  width: 100%;
+  margin: var(--faya-space-5) 0;
   overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--faya-text-sm);
 }
 
 .prose th,
 .prose td {
-  border: 1px solid var(--faya-line-strong);
   padding: 10px 12px;
+  border: 1px solid var(--faya-line-200);
   text-align: left;
   vertical-align: top;
 }
 
 .prose th {
-  background: var(--faya-surface-alt);
-  color: var(--faya-ink);
-  font-weight: 700;
-}
-
-.prose tbody tr:nth-child(even) td {
-  background: var(--faya-surface-soft);
+  background: var(--faya-tint-100);
+  color: var(--faya-ink-900);
+  font-weight: 600;
 }
 
 /* ---------- Contact and simple content pages ---------- */
-.home {
-  padding: 64px 0 80px;
-}
-
-.home .wrap {
-  max-width: 820px;
-}
-
-.home h1 {
-  font-size: clamp(32px, 5vw, 46px);
-  letter-spacing: -1px;
-  margin: 0 0 14px;
-  color: var(--faya-ink);
-}
-
-.home .lede {
-  font-size: 19px;
-  color: var(--faya-muted);
-  margin: 0 0 26px;
-}
-
 .home a {
-  color: var(--faya-blue);
+  color: var(--faya-orange-700);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 
 .home a:hover {
-  color: var(--faya-orange);
+  color: var(--faya-ink-900);
+}
+
+.home h2 {
+  margin: var(--faya-space-7) 0 var(--faya-space-2);
+  font-family: var(--faya-font-display);
+  font-size: var(--faya-text-h4);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--faya-ink-900);
+}
+
+.home p {
+  margin: var(--faya-space-2) 0 0;
+  font-size: var(--faya-text-sm);
+  line-height: var(--faya-lh-relaxed);
+  color: var(--faya-slate-600);
 }
 
 .cards {
   display: grid;
-  gap: 16px;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  margin: 28px 0 0;
+  gap: var(--faya-space-4);
+  margin: var(--faya-space-6) 0 0;
 }
 
 .card {
-  background: var(--faya-surface);
-  border: 1px solid var(--faya-line-strong);
-  border-radius: 16px;
-  padding: 22px;
-  transition: box-shadow 0.2s, transform 0.2s;
+  display: flex;
+  flex-direction: column;
+  padding: var(--faya-space-5);
+  background: var(--faya-white);
+  border: 1px solid var(--faya-line-200);
+  border-radius: var(--faya-radius-lg);
+  transition: border-color var(--faya-dur) var(--faya-ease);
 }
 
 .card:hover {
-  box-shadow: 0 10px 30px #001b4d20;
-  transform: translateY(-2px);
+  border-color: var(--faya-orange-700);
 }
 
 .card h2 {
-  font-size: 18px;
-  margin: 0 0 6px;
-  color: var(--faya-blue);
+  margin: 0 0 var(--faya-space-2);
+  font-size: 17px;
 }
 
 .card p {
   margin: 0;
   font-size: 14px;
-  color: var(--faya-muted);
+  line-height: 1.65;
+  color: var(--faya-slate-500);
+}
+
+.card__cta {
+  display: block;
+  margin-top: auto;
+  padding-top: var(--faya-space-4);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--faya-orange-700);
+  text-decoration: none;
+}
+
+.card__cta:hover {
+  color: var(--faya-ink-900);
+}
+
+.contact-meta {
+  margin: var(--faya-space-2) 0 0;
+  font-size: var(--faya-text-caption);
+  color: var(--faya-slate-600);
+}
+
+.contact-tail {
+  margin-top: var(--faya-space-7);
+}
+
+@media (max-width: 640px) {
+  .legal,
+  .home {
+    padding-top: var(--faya-space-6);
+  }
 }

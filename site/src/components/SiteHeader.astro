@@ -7,63 +7,89 @@ interface NavLink {
 
 interface Props {
   links?: NavLink[];
-  help?: 'dialog' | 'link';
+  cta?: { href: string; label: string } | false;
+  help?: 'dialog' | 'link' | false;
   helpHref?: string;
   helpLabel?: string;
 }
 
 const defaultLinks: NavLink[] = [
-  { href: '/#how-it-works', label: 'How it works' },
-  { href: '/#business', label: 'For business' },
-  { href: '/#why-faya', label: 'Why FAYA' },
-  { href: '/#faqs', label: 'FAQs' },
+  { href: '/#idea', label: 'The idea' },
+  { href: '/#vision', label: 'Our vision' },
+  { href: '/#principles', label: 'What matters' },
 ];
 
 const {
   links = defaultLinks,
+  cta = { href: '/contact', label: 'Talk to us' },
   help = 'dialog',
   helpHref = '/contact',
   helpLabel = 'Contact',
 } = Astro.props;
 ---
 
-<header>
-  <div class="wrap nav">
-    <a class="brand" href="/" aria-label="FAYA by Xego home">
-      <svg class="symbol" viewBox="0 0 1600 1600" aria-hidden="true" focusable="false">
-        <image href="/assets/faya-approved-icon.png" width="1600" height="1600" />
-      </svg>
-      <span>FAYA<small>BY XEGO</small></span>
+<header class="site-head">
+  <div class="wrap site-head__row">
+    <a class="brand" href="/" aria-label="Faya home">
+      <picture class="brand__picture">
+        <source srcset="/brand/faya-mark-256.png" media="(max-width: 640px)" />
+        <img
+          class="brand__lockup"
+          src="/brand/faya-lockup-primary@2x.png"
+          alt=""
+          width="166"
+          height="46"
+          decoding="async"
+        />
+      </picture>
     </a>
-    <button class="menu" aria-label="Open navigation" aria-expanded="false">☰</button>
-    <nav class="navlinks" aria-label="Main navigation">
-      {links.map((link) => (
-        <a href={link.href} aria-current={link.current ? 'page' : undefined}>{link.label}</a>
-      ))}
-      {help === 'dialog' ? (
-        <button class="help-nav" data-info="help">Help</button>
-      ) : (
-        <a href={helpHref}>{helpLabel}</a>
-      )}
+
+    <button class="site-head__menu" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav">
+      <span aria-hidden="true">☰</span>
+    </button>
+
+    <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+      <div class="site-nav__links">
+        {links.map((link) => (
+          <a class="site-nav__link" href={link.href} aria-current={link.current ? 'page' : undefined}>
+            {link.label}
+          </a>
+        ))}
+      </div>
+      <div class="site-head__actions">
+        {help === 'dialog' && (
+          <button class="site-nav__help" data-info="help">Help</button>
+        )}
+        {help === 'link' && (
+          <a class="site-nav__link" href={helpHref}>{helpLabel}</a>
+        )}
+        {cta && (
+          <a class="btn btn--nav" href={cta.href}>{cta.label}</a>
+        )}
+      </div>
     </nav>
   </div>
 </header>
 
 <script>
-  const menu = document.querySelector('.menu');
-  const nav = document.querySelector('.navlinks');
+  const menu = document.querySelector('.site-head__menu');
+  const nav = document.querySelector('.site-nav');
+
   if (menu && nav) {
-    menu.addEventListener('click', () => {
-      const open = nav.classList.toggle('open');
+    const label = menu.querySelector('span');
+    const setOpen = (open: boolean) => {
+      nav.classList.toggle('open', open);
       menu.setAttribute('aria-expanded', String(open));
-      menu.textContent = open ? '×' : '☰';
-    });
+      if (label) label.textContent = open ? '×' : '☰';
+    };
+
+    menu.addEventListener('click', () => setOpen(!nav.classList.contains('open')));
     nav.querySelectorAll('a, button').forEach((el) => {
-      el.addEventListener('click', () => {
-        nav.classList.remove('open');
-        menu.setAttribute('aria-expanded', 'false');
-        menu.textContent = '☰';
-      });
+      el.addEventListener('click', () => setOpen(false));
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') setOpen(false);
     });
   }
 </script>

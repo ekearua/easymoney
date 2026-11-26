@@ -14,17 +14,16 @@ const { title, description } = Astro.props;
 const pageTitle = `${title} · ${SITE.brand} by Xego`;
 
 const navLinks = [
-  { href: '/#how-it-works', label: 'How it works' },
-  { href: '/#business', label: 'For business' },
-  { href: '/#why-faya', label: 'Why FAYA' },
-  { href: '/#faqs', label: 'FAQs' },
+  { href: '/#idea', label: 'The idea' },
+  { href: '/#vision', label: 'Our vision' },
+  { href: '/#principles', label: 'What matters' },
 ];
 ---
 
 <LandingLayout title={pageTitle} description={description}>
-  <SiteHeader links={navLinks} help="link" />
-  <main>
+  <SiteHeader links={navLinks} help={false} />
+  <main id="main">
     <slot />
   </main>
-  <SiteFooter help="link" />
+  <SiteFooter help={false} />
 </LandingLayout>

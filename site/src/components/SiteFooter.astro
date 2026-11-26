@@ -2,48 +2,70 @@
 import { SITE } from '../config';
 
 interface Props {
-  help?: 'dialog' | 'link';
+  help?: 'dialog' | 'link' | false;
   helpHref?: string;
 }
 
 const { help = 'dialog', helpHref = '/contact' } = Astro.props;
+
+const year = new Date().getFullYear();
 ---
 
-<footer>
+<footer class="site-foot">
   <div class="wrap">
-    <div class="footer-top">
+    <div class="site-foot__top">
       <div>
-        <a href="/" class="brand footbrand" aria-label={`${SITE.brand} by Xego home`}>
-          <svg class="symbol" viewBox="0 0 1600 1600" aria-hidden="true" focusable="false">
-            <image href="/assets/faya-approved-icon.png" width="1600" height="1600" />
-          </svg>
-          <span>FAYA<small>BY XEGO</small></span>
+        <a class="brand" href="/" aria-label={`${SITE.brand} by Xego — home`}>
+          <img
+            class="brand__lockup"
+            src="/brand/faya-lockup-primary@2x.png"
+            alt={`${SITE.brand} by Xego`}
+            width="166"
+            height="46"
+            loading="lazy"
+            decoding="async"
+          />
         </a>
-        <p>Where conversations lead to more.</p>
-        <p class="legal-line">
-          FAYA is a product of <strong>{SITE.legalEntity}</strong> (RC 9933966), {SITE.address}.
+        <p class="site-foot__tagline">A conversation-led vision for commerce.</p>
+        <p class="site-foot__meta">
+          Faya is a product of <strong>{SITE.legalEntity}</strong> (RC 9933966), {SITE.address}.
         </p>
       </div>
-      <div class="footer-links">
-        <a href="/#how-it-works">How it works</a>
-        <a href="/#business">For business</a>
-        <a href="/#faqs">FAQs</a>
+
+      <div class="site-foot__cols">
+        <nav class="site-foot__nav" aria-label="Product">
+          <p class="site-foot__label">Product</p>
+          <a href="/#idea">The idea</a>
+          <a href="/#vision">Our vision</a>
+          <a href="/#principles">What matters</a>
+        </nav>
+
+        <nav class="site-foot__nav" aria-label="Company and legal">
+          <p class="site-foot__label">Company</p>
+          <a href="/contact">Contact</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="/data-deletion">Data deletion</a>
+          {help === 'dialog' && (
+            <button class="site-foot__help" data-info="help">Help centre</button>
+          )}
+          {help === 'link' && (
+            <a href={helpHref}>Help centre</a>
+          )}
+        </nav>
       </div>
     </div>
-    <div class="info-links">
-      <a href="/#about">About FAYA</a>
-      {help === 'dialog' ? (
-        <button data-info="help">Help centre</button>
-      ) : (
-        <a href={helpHref}>Help centre</a>
-      )}
-      <a href="/privacy">Privacy</a>
-      <a href="/terms">Terms</a>
-      <a href="/data-deletion">Data deletion</a>
-      <a href="/contact">Contact</a>
+
+    <div class="site-foot__legal">
+      <p>
+        WhatsApp, Instagram, TikTok, Facebook Messenger and Telegram are trademarks of their
+        respective owners. Faya is a registered trademark of Xego Technologies Limited. Use of these
+        names does not imply endorsement.
+      </p>
     </div>
-    <div class="footer-bottom">
-      <span>© {new Date().getFullYear()} Xego Technologies Limited. All rights reserved.</span>
+
+    <div class="site-foot__bottom">
+      <span>© {year} Xego Technologies Limited. All rights reserved.</span>
       <span>Xego Technologies Limited · RC 9933966</span>
     </div>
   </div>

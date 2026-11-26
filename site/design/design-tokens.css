@@ -1,8 +1,9 @@
-/* ==========================================================================
-   FAYA by Xego — design tokens
-   Extracted from the "fayago-conversations" concept mockup (myfayago.com).
-   Single source of truth for colour, type, radius, shadow and motion.
-   ========================================================================== */
+/* ===========================================================================
+   ARCHIVED concept tokens — not an approved Faya brand source.
+   Kept only for the legacy sticker-sheet.html concept artifact.
+   Canonical implementation: ../src/styles/tokens.css
+   Source of truth: ../../docs/brand/FAYA_BRAND_GUIDELINES.md
+   =========================================================================== */
 
 :root {
   /* --- Core brand palette (from the mockup :root) --- */

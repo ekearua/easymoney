@@ -5,23 +5,23 @@ updated: 2026-10-16
 order: 1
 ---
 
-**Faya by Xego** ("Faya", "we", "us") is a Nigerian merchant-checkout and payments service that works inside the chat apps people already use — WhatsApp, Instagram, Telegram and TikTok — and on secure web checkout pages. This notice explains what personal data we collect, why we collect it, who we share it with, how long we keep it and the rights you have.
+**Faya by Xego** ("Faya", "we", "us") is a Nigerian merchant-checkout and commerce service that works inside the chat apps people already use — WhatsApp, Instagram, Telegram and TikTok — and on secure web checkout pages. This notice explains what personal data we collect, why we collect it, who we share it with, how long we keep it and the rights you have.
 
 We process personal data in line with the **Nigeria Data Protection Act 2023 (NDPA)** and its predecessor the **Nigeria Data Protection Regulation 2019 (NDPR)**, and we meet our record-keeping and due-diligence duties under the **Money Laundering (Prevention and Prohibition) Act 2022 (MLPPA)**, the **Money Laundering (Prohibition) Act 2004** and the **Central Bank of Nigeria (CBN) AML/CFT Regulations**.
 
 **Data controller:** Xego Technologies Limited, RC 9933966, trading as "Faya" — 1 Katukoma Plaza, Opposite Prince and Princess Estate Junction, Games Village-Gudu Road (Oladipo Diya Way), Abuja, FCT, Nigeria.
-**Data Protection Officer (DPO):** Bisi Oladiran — **privacy@myfayago.com**
+**Data Protection Officer (DPO):** Olatayo Abiola — **privacy@myfayago.com**
 **General support:** **support@myfayago.com**
 
 ## 1. Scope
 
-This notice covers the Faya payment and messaging service, the merchant dashboard, the customer web flows, the partner API and this website. It does not cover the independent privacy practices of the chat platforms (Meta, TikTok, Telegram), the payment gateway, or any other third party you use to reach us.
+This notice covers the Faya commerce and messaging service, the merchant dashboard, the customer web flows, the partner API and this website. It does not cover the independent privacy practices of the chat platforms (Meta, TikTok, Telegram), the checkout provider, or any other third party you use to reach us.
 
 ## 2. Summary
 
-- We collect identity, contact, KYC, financial and usage data to run a regulated payment service.
+- We collect identity, contact, KYC, financial and usage data to run a regulated commerce service.
 - We use it to provide the service, verify who you are, meet AML/CFT law, prevent fraud and support you.
-- We share it only with processors under contract (identity verification, hosting, messaging, payments) and where the law requires.
+- We share it only with processors under contract (identity verification, hosting, messaging, commerce services) and where the law requires.
 - We keep transaction and identity records for the statutory AML period, and delete chat and operational data much sooner.
 - You can access, correct, export or erase your data, and withdraw consent, by emailing **privacy@myfayago.com**.
 
@@ -33,27 +33,27 @@ This notice covers the Faya payment and messaging service, the merchant dashboar
 | **KYC / verification** | Government-issued photo ID type and number, BVN and/or NIN verification result, selfie/liveness capture, address proof, verification outcome and reference. |
 | **Merchant (KYB)** | Business name, category and description, CAC registration details, TIN, ultimate beneficial owners, SCUML evidence, operating-location evidence. |
 | **AML / screening** | Sanctions, politically-exposed-person (PEP) and adverse-media screening results, match decisions, risk observations, risk band and score, transaction-monitoring alerts. |
-| **Financial / transaction** | Payments, invoices, invoices items, wallet balances and movements, thrift group contributions and payouts, mobile-data orders, settlements, payouts and refunds. |
+| **Account / transaction** | Orders, invoices, invoice items, wallet balances and movements, thrift group contributions and payouts, mobile-data orders, settlements, payouts and refunds. |
 | **Communications** | The content of messages you send us on a chat channel, and attachments you send (images, audio) which are read by our OCR/speech tools to extract text. |
 | **Device & usage** | IP address, device and browser type, browser fingerprint, session and security logs, request identifiers, service-usage events. |
 | **Consent & preferences** | Records of consents you give, and any preferences you set. |
 | **Support** | Correspondence and the details you share when you contact support or raise a dispute. |
 
-We do **not** store full card numbers. Card details are entered on the payment gateway's secured fields and never touch our systems.
+We do **not** store full card numbers. Card details are entered on the checkout provider's secured fields and never touch our systems.
 
 ## 4. How we collect personal data
 
 - **From you** — when you onboard, verify your identity, transact, chat with us, or contact support.
 - **From the chat platforms you use** — a WhatsApp phone number, an Instagram-scoped ID, a TikTok `open_id` (and account-level `union_id`), or a Telegram account identifier.
 - **From verification and registry providers** — identity, BVN/NIN, CAC, TIN and location checks.
-- **From payment and fulfilment providers** — transaction status, settlement and refund outcomes.
+- **From checkout and fulfilment providers** — transaction status, settlement and refund outcomes.
 - **Automatically** — device, usage and security data as you use the service.
 
 ## 5. Why we use it and our lawful basis
 
 | Purpose | Lawful basis |
 |---|---|
-| Open and run your account, process payments, wallets, invoices, thrift and data top-ups | Performance of a contract |
+| Open and run your account, process orders, wallets, invoices, thrift and data top-ups | Performance of a contract |
 | Verify identity and beneficial ownership (KYC/KYB) and assign risk tiers | Legal obligation (CBN AML/CFT, MLPPA) |
 | Sanctions, PEP and adverse-media screening, and ongoing due diligence | Legal obligation |
 | Transaction monitoring, fraud prevention and platform security | Legal obligation and legitimate interests |
@@ -73,7 +73,7 @@ We share personal data only as needed, and only with parties bound by contract:
 - **Observability / security (SIEM) providers** that receive logs and alerts.
 - **Email and support tooling** used to reply to you.
 - **Messaging platforms** — Meta (WhatsApp, Instagram), TikTok and Telegram — to deliver and receive messages on the channel you chose.
-- **Payment and fulfilment providers** — for example Interswitch (card and bank-transfer checkout), Interswitch NIP (payouts) and VTPass (mobile data).
+- **Checkout and fulfilment providers** — for example Interswitch (card and bank-transfer checkout), Interswitch NIP (payouts) and VTPass (mobile data).
 - **Corporate and tax registries** used for merchant checks (CAC, FIRS TIN, location/geocoding).
 - **AI providers** that power image reading (OCR) and speech-to-text for attachments, and any assistant used to understand your request.
 - **Professional advisers, auditors and regulators** where required by law, or where necessary to establish or defend legal claims.
@@ -93,7 +93,7 @@ We aim to keep production data in Nigeria (Phase 1 hosting). Where a processor s
 - An append-only, hash-chained audit log of privileged actions.
 - Regular backups with point-in-time recovery, and a documented incident-response plan.
 
-No system is perfectly secure, but we maintain controls proportionate to a regulated payment service.
+No system is perfectly secure, but we maintain controls proportionate to a regulated commerce service.
 
 ## 9. How long we keep it
 
@@ -134,7 +134,7 @@ We use automated tools to score risk, monitor transactions and screen against sa
 
 ## 13. Cookies
 
-This website uses only what is needed to work and to keep it secure. The payment service uses short-lived capability tokens and secure sessions rather than tracking cookies. Where we add analytics, we will disclose it here.
+This website uses only what is needed to work and to keep it secure. A live commerce service would use short-lived capability tokens and secure sessions rather than tracking cookies. Where we add analytics, we will disclose it here.
 
 ## 14. Changes to this notice
 

@@ -24,17 +24,17 @@ Once a deletion request is processed, we delete or irreversibly anonymise:
 
 - your profile and account details;
 - your chat and message content;
-- your wallet and payment preferences;
+- your wallet and account preferences;
 - optional marketing and contact data;
 - session and security tokens tied to your account; and
 - the channel links (WhatsApp, Instagram, Telegram, TikTok) that point to you.
 
 ## 3. What we must keep, and why
 
-As a regulated payments service, we are required by the **Money Laundering (Prevention and Prohibition) Act 2022**, the **Money Laundering (Prohibition) Act 2004** and **CBN AML/CFT Regulations** to keep certain records for the statutory period — a **minimum of five (5) years and up to seven (7) years**. When we erase an account, we keep only what the law requires, and we archive it in a form that is no longer used for normal operations:
+As a regulated commerce service, we are required by the **Money Laundering (Prevention and Prohibition) Act 2022**, the **Money Laundering (Prohibition) Act 2004** and **CBN AML/CFT Regulations** to keep certain records for the statutory period — a **minimum of five (5) years and up to seven (7) years**. When we erase an account, we keep only what the law requires, and we archive it in a form that is no longer used for normal operations:
 
 - identity and KYC verification records;
-- transaction, wallet and ledger records, and payment events;
+- transaction, wallet and ledger records, and transaction events;
 - sanctions, PEP and adverse-media screening records; and
 - security and audit records.
 
@@ -43,7 +43,7 @@ We may also keep records where they are under a **legal hold** for litigation, a
 ## 4. Timing
 
 1. **We acknowledge** your request and verify your identity.
-2. **A cooling-off hold applies** for **30 days**. This short window lets you reverse the request and lets any pending transaction or refund finish, so we do not delete an account mid-payment. During the hold your account is restricted.
+2. **A cooling-off hold applies** for **30 days**. This short window lets you reverse the request and lets any pending transaction or refund finish, so we do not delete an account mid-transaction. During the hold your account is restricted.
 3. **We process the erasure.** We archive the records we must keep, then delete your account data. We confirm when it is done.
 
 The statutory retention clock for the AML records we are required to keep runs from the end of your relationship with us, and those records are deleted when it expires.

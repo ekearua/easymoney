@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faya Brand Guidelines — v1.3</title>
+<style>
+  :root{
+    --orange-500:#E75D01; --orange-600:#D45501; --orange-700:#B84800;
+    --orange-vibrant:#EA580C; --orange-bright:#FD761A; --amber-rich:#F59E0B;
+    --amber-400:#FDA717; --amber-300:#FFB130; --sunlight-300:#FFB612;
+    --ember-550:#FE5D02; --xego-700:#0327C2;
+    --ink-800:#0A2050; --ink-900:#102A63; --indigo-dark:#0B1E51; --text-black:#020011;
+    --slate-500:#68748B; --slate-600:#484550; --line-200:#E6E6E1;
+    --surface-0:#FFFFFF; --cream-50:#FCFAF5; --tint-100:#F0F2F8;
+    --lavender-50:#FAF8FF; --lavender-100:#F2F3FF; --lavender-200:#E2E7FF; --lavender-300:#DAE2FD;
+    --on-ink:#C9D3E8; --on-ink-strong:#FFFFFF;
+    --on-ink-line:rgba(255,255,255,.14); --on-ink-fill:rgba(255,255,255,.06);
+    --success:#1F7A4D; --danger:#B3261E; --warning:#8A5A00;
+    --gradient-action:linear-gradient(90deg,#EA580C 0%,#FD761A 50%,#F59E0B 100%);
+    --display:'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;
+    --ui:'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,monospace;
+  }
+  @font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:200 800;font-display:swap;src:url('../public/fonts/plus-jakarta-sans-latin-variable.woff2') format('woff2')}
+  @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url('../public/fonts/jetbrains-mono-400.woff2') format('woff2')}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+     background:var(--lavender-50); color:var(--ink-900);
+    font-family:var(--ui); font-size:16px; line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:0 32px}
+
+  /* ---------- cover ---------- */
+  .cover{
+    background:var(--ink-900);
+    color:#fff; padding:96px 0 88px; position:relative; overflow:hidden;
+  }
+  .cover::after{
+    content:""; position:absolute; right:-180px; top:-260px;
+    width:760px; height:760px; border-radius:50%;
+    border:2px solid rgba(255,255,255,.18);
+  }
+  .cover .eyebrow{
+    font-family:var(--display); font-weight:600; font-size:12px;
+    letter-spacing:.14em; text-transform:uppercase; opacity:.9; margin-bottom:36px;
+  }
+  .cover img.lock{width:360px;display:block;margin-bottom:52px}
+  .cover h1{
+    font-family:var(--display); font-weight:700; font-size:clamp(38px,5.4vw,60px);
+    line-height:1.06; letter-spacing:-.02em; max-width:17ch;
+  }
+  .cover .sub{margin-top:22px;font-size:18px;max-width:46ch;opacity:.93}
+  .cover .preview{margin-top:12px;font-size:13px;max-width:54ch;opacity:.82}
+  .cover .meta{
+    margin-top:56px; display:flex; gap:44px; flex-wrap:wrap;
+    font-size:13px; letter-spacing:.02em; opacity:.92;
+  }
+  .cover .meta b{display:block;font-weight:600;font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75;margin-bottom:4px}
+
+  /* ---------- nav ---------- */
+  .toc{background:var(--surface-0);border-bottom:1px solid var(--line-200);padding:22px 0;position:sticky;top:0;z-index:50}
+  .toc ul{display:flex;gap:26px;list-style:none;overflow-x:auto;font-size:13px;font-weight:500;white-space:nowrap;scrollbar-width:none}
+  .toc ul::-webkit-scrollbar{display:none}
+  .toc a{color:var(--slate-500);text-decoration:none;padding-bottom:2px;border-bottom:2px solid transparent}
+  .toc a:hover{color:var(--orange-700);border-color:var(--orange-500)}
+
+  /* ---------- sections ---------- */
+  section{padding:76px 0;border-bottom:1px solid var(--line-200);background:var(--surface-0)}
+  section:nth-of-type(even){background:var(--lavender-100)}
+  .num{
+    font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.18em;
+    color:var(--orange-500);text-transform:uppercase;margin-bottom:14px;display:block;
+  }
+  h2{
+    font-family:var(--display); font-weight:700; font-size:34px; line-height:1.16;
+    letter-spacing:-.02em; margin-bottom:16px;
+  }
+  .lede{font-size:18px;color:var(--slate-500);max-width:64ch;margin-bottom:44px}
+  h3{font-family:var(--display);font-weight:600;font-size:20px;margin:44px 0 14px;letter-spacing:-.01em}
+  h4{font-size:14px;font-weight:600;letter-spacing:.02em;margin:26px 0 10px}
+  p{max-width:74ch;margin-bottom:14px}
+  p.narrow{max-width:60ch}
+  ul.plain{list-style:none;margin:0 0 18px}
+  ul.plain li{padding-left:20px;position:relative;margin-bottom:9px;max-width:74ch}
+  ul.plain li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--orange-500)}
+  ol.rules{list-style:none;counter-reset:r;margin-bottom:18px}
+  ol.rules li{counter-increment:r;padding-left:38px;position:relative;margin-bottom:16px;max-width:74ch}
+  ol.rules li::before{
+    content:counter(r);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;
+    background:var(--orange-500);color:#fff;font-size:12px;font-weight:600;
+    display:grid;place-items:center;font-family:var(--display);
+  }
+  .callout{
+    border-left:3px solid var(--orange-500); background:var(--cream-50);
+    padding:20px 24px; margin:26px 0; max-width:74ch;
+  }
+  .callout strong{font-family:var(--display)}
+  .callout.warn{border-left-color:var(--danger);background:#FDF3F2}
+  .callout.quiet{border-left-color:var(--xego-700);background:#F1F4FD}
+
+  /* ---------- logo showcase ---------- */
+  .logo-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:8px 0 10px}
+  .tile{
+    border-radius:14px; padding:34px; display:grid; place-items:center; min-height:190px;
+    border:1px solid var(--line-200); position:relative;
+  }
+  .tile img{max-width:78%;height:auto;display:block}
+  .tile.on-white{background:#fff}
+  .tile.on-cream{background:var(--cream-50)}
+  .tile.on-orange{background:var(--orange-500);border-color:transparent}
+  .tile.on-ink{background:var(--ink-900);border-color:transparent}
+  .tile.on-amber{background:var(--amber-400);border-color:transparent}
+  .tile.nope{background:repeating-linear-gradient(45deg,#efece6,#efece6 10px,#e7e3db 10px,#e7e3db 20px)}
+  .tile .tag{
+    position:absolute;left:14px;bottom:12px;font-size:11px;font-weight:600;
+    letter-spacing:.06em;text-transform:uppercase;opacity:.65;
+  }
+  .tile.on-white .tag,.tile.on-cream .tag{color:var(--slate-500)}
+  .tile.on-orange .tag,.tile.on-ink .tag{color:rgba(255,255,255,.8)}
+  .tile.on-amber .tag{color:#5a3a00}
+
+  /* ---------- clear space ---------- */
+  .clearspace{
+    position:relative;background:#fff;border:1px solid var(--line-200);
+    border-radius:14px;padding:0;display:grid;place-items:center;
+    height:340px;margin-bottom:12px;overflow:hidden;
+  }
+  .cs-inner{position:relative;height:150px;aspect-ratio:934/938}
+  .cs-inner img{height:100%;display:block}
+  .cs-box{position:absolute;inset:-14%;border:1px dashed var(--orange-500);border-radius:4px}
+  .cs-label{
+    position:absolute;top:14px;left:18px;font-family:var(--mono);font-size:12px;
+    color:var(--orange-700);background:#fff;padding:2px 7px;border-radius:4px;
+  }
+
+  /* ---------- swatches ---------- */
+  .swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:10px 0 26px}
+  .sw{border:1px solid var(--line-200);border-radius:12px;overflow:hidden;background:#fff}
+  .sw .chip{height:96px;display:flex;align-items:flex-end;padding:10px}
+  .sw .chip span{font-family:var(--mono);font-size:11px;font-weight:500;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.9);color:#222}
+  .sw .body{padding:11px 12px 13px}
+  .sw .name{font-size:13px;font-weight:600;line-height:1.3}
+  .sw .role{font-size:11.5px;color:var(--slate-500);margin-top:2px;line-height:1.4}
+  .sw.tiny .chip{height:62px}
+  .sw.tiny .name{font-size:12px}
+
+  /* ---------- tables ---------- */
+  table{width:100%;border-collapse:collapse;margin:12px 0 26px;font-size:14px}
+  th{
+    text-align:left;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--slate-500);font-weight:600;padding:0 14px 9px 0;border-bottom:1px solid var(--line-200);
+  }
+  td{padding:11px 14px 11px 0;border-bottom:1px solid var(--line-200);vertical-align:top}
+  td:last-child,th:last-child{padding-right:0}
+  code,.mono{font-family:var(--mono);font-size:12.5px;background:var(--tint-100);padding:1.5px 5px;border-radius:4px}
+  .pass{color:var(--success);font-weight:600}
+  .fail{color:var(--danger);font-weight:600}
+  .large{color:var(--warning);font-weight:600}
+
+  /* ---------- do / don't ---------- */
+  .dodont{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0 10px}
+  .card{border-radius:12px;border:1px solid var(--line-200);overflow:hidden;background:#fff}
+  .card .head{
+    display:flex;align-items:center;gap:8px;padding:9px 13px;font-size:12px;
+    font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  }
+  .card.do .head{background:#EDF7F1;color:var(--success)}
+  .card.dont .head{background:#FDF1F0;color:var(--danger)}
+  .card .stage{height:132px;display:grid;place-items:center;padding:16px;background:#fff;overflow:hidden}
+  .card .note{padding:9px 13px 12px;font-size:12.5px;color:var(--slate-500);border-top:1px solid var(--line-200)}
+  .card .stage img{max-width:100%;max-height:100%}
+
+  /* ---------- type ---------- */
+  .type-spec{border-top:1px solid var(--line-200);padding:18px 0;display:grid;grid-template-columns:150px 1fr;gap:24px;align-items:baseline}
+  .type-spec .label{font-family:var(--mono);font-size:11.5px;color:var(--slate-500);line-height:1.9}
+  .type-spec .label b{display:block;color:var(--ink-900);font-family:var(--ui);font-size:12px;letter-spacing:.02em}
+  .t-display{font-family:var(--display);font-weight:700;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em}
+  .t-h1{font-family:var(--display);font-weight:700;font-size:38px;line-height:1.14;letter-spacing:-.02em}
+  .t-h2{font-family:var(--display);font-weight:600;font-size:29px;line-height:1.2;letter-spacing:-.015em}
+  .t-h3{font-family:var(--display);font-weight:600;font-size:23px;line-height:1.3}
+  .t-lead{font-size:20px;line-height:1.5;color:var(--ink-900)}
+  .t-body{font-size:16px;line-height:1.62}
+  .t-caption{font-size:13px;line-height:1.5;color:var(--slate-500);font-weight:500}
+  .t-amount{font-family:var(--ui);font-weight:600;font-size:28px;font-variant-numeric:tabular-nums}
+
+  /* ---------- colour rules ---------- */
+  .rule-demo{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+  .demo{border:1px solid var(--line-200);border-radius:12px;padding:18px 20px;background:#fff}
+  .demo .kick{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--slate-500);margin-bottom:9px}
+
+  /* ---------- chat demo ---------- */
+  .chat{background:var(--cream-50);border:1px solid var(--line-200);border-radius:14px;padding:20px;max-width:430px;margin:16px 0 26px}
+  .bubble{
+    background:#fff;border-radius:18px 18px 18px 4px;padding:12px 15px;font-size:14.5px;
+    line-height:1.5;box-shadow:0 1px 2px rgba(16,42,99,.07);margin-bottom:10px;max-width:92%;
+  }
+  .bubble.out{background:#DCF4D4;border-radius:18px 18px 4px 18px;margin-left:auto;text-align:left}
+  .bubble .amt{font-weight:600;font-variant-numeric:tabular-nums}
+  .bubble .ref{font-family:var(--mono);font-size:11.5px;color:var(--slate-500);margin-top:6px;display:block}
+  .bubble .stamp{font-size:11px;color:var(--slate-500);float:right;margin-left:10px;font-weight:500}
+
+  /* ---------- channels ---------- */
+  .channels{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0 8px}
+  .ch{
+    display:flex;align-items:center;background:#fff;color:var(--ink-900);border:1px solid var(--line-200);
+    border-radius:999px;padding:8px 16px;font-size:13.5px;font-weight:600;
+  }
+
+  /* ---------- footer ---------- */
+  footer{background:var(--ink-900);color:#fff;padding:56px 0}
+  footer .wrap{display:flex;justify-content:space-between;gap:32px;flex-wrap:wrap;align-items:flex-start}
+  footer img{width:150px;margin-bottom:18px}
+  footer .footer-lockup--primary{display:none}
+  footer p{color:rgba(255,255,255,.72);font-size:13px;max-width:52ch}
+  footer .fine{font-size:11.5px;color:rgba(255,255,255,.5);margin-top:10px;max-width:60ch}
+  footer .right{font-size:12px;color:rgba(255,255,255,.6);text-align:right}
+
+  /* ---------- print ---------- */
+  @media print{
+    @page{size:A4;margin:14mm}
+    body{background:#fff;font-size:10.5pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .toc{display:none}
+    .cover{padding:26mm 0 20mm}
+    section{padding:12mm 0;break-inside:auto;page-break-inside:auto}
+    section + section{break-before:page;page-break-before:always}
+    h2,h3,h4{break-after:avoid;page-break-after:avoid}
+    .tile,.sw,.card,table,.chat,.callout{break-inside:avoid;page-break-inside:avoid}
+    a{color:inherit;text-decoration:none}
+    footer{background:#fff;color:var(--ink-900);border-top:1px solid var(--line-200)}
+    footer .footer-lockup--reversed{display:none}
+    footer .footer-lockup--primary{display:block}
+    footer p,footer .right,footer .fine{color:var(--slate-500)}
+    footer .right strong{color:var(--ink-900)!important}
+  }
+  @media (max-width:760px){
+    .logo-grid,.dodont,.rule-demo{grid-template-columns:1fr}
+    .swatches{grid-template-columns:1fr 1fr}
+    .type-spec{grid-template-columns:1fr;gap:6px}
+    .cover{padding:64px 0 56px}
+  }
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <div class="wrap">
+<div class="eyebrow">Brand guidelines · v1.3</div>
+    <img class="lock" src="../public/brand/faya-lockup-reversed@2x.png" alt="Faya by Xego">
+    <h1>Every conversation ends in a settled transaction.</h1>
+    <p class="sub">Identity, colour, type and voice for Faya — the proposed digital transaction platform of Xego Technologies Limited.</p>
+    <p class="preview">Public-site note: this is a design preview. No registration, wallet funding or payments are connected.</p>
+    <div class="meta">
+      <div><b>Version</b>1.3 · working revision, pending Brand &amp; Marketing approval</div>
+      <div><b>Owner</b>Brand &amp; Marketing</div>
+      <div><b>Issued</b>11 November 2026</div>
+      <div><b>Trademark</b>Faya® Xego Technologies Limited</div>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="wrap">
+    <ul>
+      <li><a href="#how">How to use</a></li>
+      <li><a href="#strategy">1 · Strategy</a></li>
+      <li><a href="#logo">2 · Logo</a></li>
+      <li><a href="#colour">3 · Colour</a></li>
+      <li><a href="#type">4 · Typography</a></li>
+      <li><a href="#layout">5 · Layout</a></li>
+      <li><a href="#voice">6 · Voice</a></li>
+      <li><a href="#channels">7 · Channels</a></li>
+      <li><a href="#apps">8 · Applications</a></li>
+      <li><a href="#gov">9 · Governance</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- ============ HOW TO USE ============ -->
+<section id="how">
+  <div class="wrap">
+    <span class="num">00 — Before you start</span>
+    <h2>Five rules that carry the whole brand</h2>
+    <p class="lede">This is the rulebook, not the mood board. Most brand failures are a breach of one of these five.</p>
+    <ol class="rules">
+      <li><strong>The mark is artwork, not a template.</strong> Never retype the wordmark, never redraw the mark, never recolour the gradient. Use the files in <code>site/public/brand/</code>.</li>
+      <li><strong>Gradients are deliberate accents.</strong> Use the approved warm gradient on primary marketing actions and the closing artwork, a restrained Faya Orange/Amber wash over the lavender hero, and the paired cool/warm surface gradients only on the What moves us cards. Keep Xego Blue and Deep Purple out of these UI treatments.</li>
+      <li><strong>Orange does not carry body text.</strong> <code>#E75D01</code> is a graphic colour — it only clears WCAG at large sizes. Body copy uses Orange 700 <code>#B84800</code>, or Ink.</li>
+      <li><strong>Faya is a sentence, not a shout.</strong> In chat, in receipts and in error states the brand is calm and precise. Money is never cute.</li>
+      <li><strong>A concept is not a capability.</strong> The public website is a design preview; illustrative screens must not imply that accounts, funding or payments are connected.</li>
+    </ol>
+    <div class="callout">
+      <strong>Where this document is silent,</strong> match the closest thing that already exists — and then ask Marketing to write the rule down.
+    </div>
+  </div>
+</section>
+
+<!-- ============ STRATEGY ============ -->
+<section id="strategy">
+  <div class="wrap">
+    <span class="num">01 — Brand strategy</span>
+    <h2>Who Faya is, and who it is for</h2>
+    <p class="lede">Xego Technologies Limited is the company. Faya is the product people actually use, say and trust.</p>
+
+    <h3>Endorsed brand architecture</h3>
+    <p class="narrow">Customer-facing surfaces lead with <strong>Faya</strong>, never with Xego. Corporate work — filings, investor material, regulatory correspondence — leads with <strong>Xego Technologies Limited</strong>. The endorsement lives inside the lockup, as a signature.</p>
+
+    <h3>Positioning</h3>
+    <div class="callout quiet">
+      For merchants and consumers in Nigeria who already run their commerce inside chat apps, <strong>Faya</strong> turns the conversation into a completed, verifiable transaction — without a new app, a new login or a new habit.
+    </div>
+    <p class="narrow">This is strategic positioning, not a launch-state guarantee. Do not state that a capability is available, integrated or verified until Product and Legal approve the evidence.</p>
+    <p class="narrow">The competitive frame is not another payment gateway. It is the informal workaround: a transfer screenshot, an “I've sent it”, a manual reconciliation at midnight. That is what Faya replaces.</p>
+
+    <h3>Promise</h3>
+    <p class="narrow"><strong>Every conversation ends in a settled transaction.</strong> This is an aspirational brand promise, not a guarantee of outcome. Public product copy must describe only capabilities that are live and substantiated.</p>
+    <div class="callout warn"><strong>Current public-site status:</strong> the website is a design preview. Registration, wallet funding, payment and settlement are not connected. Screens, balances and statuses shown on the site are illustrative only.</div>
+
+    <h3>Personality</h3>
+    <table>
+      <thead><tr><th>Trait</th><th>It looks like</th><th>It does not mean</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Warm</strong></td><td>Plain words, second person, no jargon</td><td>Chatty, over-familiar, emoji-heavy</td></tr>
+        <tr><td><strong>Precise</strong></td><td>Exact amounts, exact status, exact next step</td><td>Cold, legalistic, robotic</td></tr>
+        <tr><td><strong>Fast</strong></td><td>Short sentences, immediate confirmation</td><td>Rushed, skipping confirmation steps</td></tr>
+        <tr><td><strong>Trustworthy</strong></td><td>Consistent receipts, visible records, honest errors</td><td>Corporate, stiff, distant</td></tr>
+        <tr><td><strong>Local</strong></td><td>Naira-native, Nigeria-aware, channel-native</td><td>Stereotyped, pidgin-for-effect</td></tr>
+      </tbody>
+    </table>
+
+    <h3>The name</h3>
+    <p class="narrow"><strong>Faya</strong> is Nigerian Pidgin for <em>fire</em>. The amber-to-orange gradient reads as a flame; the name carries heat, energy and speed.</p>
+    <div class="callout warn">
+      <strong>Proposed, not ratified.</strong> Do not build campaigns on the fire narrative until Marketing signs it off. What is already fixed is the written form: <strong>Faya</strong>, capital F, never FAYA in running text, never pluralised.
+    </div>
+  </div>
+</section>
+
+<!-- ============ LOGO ============ -->
+<section id="logo">
+  <div class="wrap">
+    <span class="num">02 — Logo system</span>
+    <h2>The mark</h2>
+    <p class="lede">Two interlocking rounded forms resolve into an F, with a Z cut through the negative space between them.</p>
+
+    <p class="narrow">The corners borrow from a chat bubble. The interlock reads as two parties meeting. The cut reads as settlement — a transaction closing. The gap is <strong>negative space, not a white shape</strong>: it must always show the background through it.</p>
+
+    <h3>Variants</h3>
+    <div class="logo-grid">
+      <div class="tile on-white">
+        <img src="../public/brand/faya-lockup-primary@2x.png" alt="Faya by Xego primary lockup">
+        <span class="tag">Primary lockup</span>
+      </div>
+      <div class="tile on-ink">
+        <img src="../public/brand/faya-lockup-reversed@2x.png" alt="Faya by Xego reversed lockup">
+        <span class="tag">Reversed lockup</span>
+      </div>
+      <div class="tile on-cream">
+        <img src="../public/brand/faya-mark.svg" alt="Faya mark" style="max-width:104px">
+        <span class="tag">Mark alone</span>
+      </div>
+      <div class="tile on-orange">
+        <img src="../public/brand/faya-mark-white.svg" alt="Faya mark, white" style="max-width:104px">
+        <span class="tag">Mark · white</span>
+      </div>
+      <div class="tile on-white">
+        <img src="../public/brand/faya-mark-mono.svg" alt="Faya mark, mono" style="max-width:104px">
+        <span class="tag">Mark · mono</span>
+      </div>
+      <div class="tile on-white">
+        <img src="../public/brand/faya-app-icon.svg" alt="Faya app icon" style="max-width:132px">
+        <span class="tag">App icon</span>
+      </div>
+    </div>
+
+    <h3>Clear space</h3>
+    <p class="narrow">Derived from the mark itself, not a percentage: <strong>X is the height of the mark's negative space at its throat — ≈130 px, 14% of the mark's height. Clear space is 1X on all four sides.</strong> Nothing enters that zone — no text, no rule, no other logo, no image edge, no button border. In the lockup the same X wraps the whole lockup.</p>
+    <div class="clearspace">
+      <div class="cs-inner">
+        <img src="../public/brand/faya-mark.svg" alt="">
+        <div class="cs-box"></div>
+      </div>
+      <span class="cs-label">1X</span>
+    </div>
+
+    <h3>Minimum sizes</h3>
+    <table>
+      <thead><tr><th>Asset</th><th>Digital</th><th>Print</th></tr></thead>
+      <tbody>
+        <tr><td>Mark alone</td><td>32 px height</td><td>10 mm</td></tr>
+        <tr><td>Primary / reversed lockup</td><td>160 px width</td><td>45 mm</td></tr>
+        <tr><td>App icon</td><td>48 px</td><td>—</td></tr>
+        <tr><td>Favicon</td><td>16 px — mark only</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p class="narrow">Below these sizes the Z-cut fills in and the lockup becomes a smudge. At 16 px never use the lockup.</p>
+
+    <h3>Backgrounds</h3>
+    <div class="logo-grid">
+      <div class="tile on-white"><img src="../public/brand/faya-mark.svg" alt="" style="max-width:92px"><span class="tag">White · yes</span></div>
+      <div class="tile on-orange"><img src="../public/brand/faya-mark-white.svg" alt="" style="max-width:92px"><span class="tag">Orange · white mark</span></div>
+      <div class="tile on-ink"><img src="../public/brand/faya-mark.svg" alt="" style="max-width:92px"><span class="tag">Ink · gradient</span></div>
+      <div class="tile on-amber"><img src="../public/brand/faya-mark-mono.svg" alt="" style="max-width:92px"><span class="tag">Amber · mono only</span></div>
+    </div>
+
+    <h3>Misuse</h3>
+    <div class="dodont">
+      <div class="card do">
+        <div class="head">✓ Do</div>
+        <div class="stage"><img src="../public/brand/faya-mark.svg" alt="" style="max-height:96px"></div>
+        <div class="note">Use the supplied artwork, at its natural proportions, on an approved background.</div>
+      </div>
+      <div class="card dont">
+        <div class="head">✕ Don't</div>
+        <div class="stage"><img src="../public/brand/faya-mark.svg" alt="" style="max-height:96px;transform:scaleX(1.6);filter:saturate(.2) brightness(.7)"></div>
+        <div class="note">Stretch, squash, rotate, recolour, outline, or rebuild from shapes — each of these is instantly recognisable as a mistake.</div>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Don't</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Recolour or flatten the gradient</td><td>The gradient is the identity</td></tr>
+        <tr><td>Re-type “FAYA” in Plus Jakarta Sans or another font</td><td>The wordmark is custom lettering, not a font</td></tr>
+        <tr><td>Add outlines, shadows, glows or bevels</td><td>The mark is flat artwork</td></tr>
+        <tr><td>Place it in a circle or container</td><td>Only the app icon has a container</td></tr>
+        <tr><td>Separate or enlarge “by Xego”</td><td>It is a signature, not a brand unit</td></tr>
+        <tr><td>Animate the gradient, spin or flip the mark</td><td>Motion is a 200 ms fade, nothing more</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout">
+      <strong>The wordmark is not Plus Jakarta Sans.</strong> Use the supplied lockup artwork; never typeset a replacement wordmark.
+    </div>
+  </div>
+</section>
+
+<!-- ============ COLOUR ============ -->
+<section id="colour">
+  <div class="wrap">
+    <span class="num">03 — Colour</span>
+    <h2>Logo colors and website surfaces</h2>
+    <p class="lede">Logo colors stay tied to the supplied artwork. The website adds a measured lavender surface family and a warm action gradient.</p>
+
+    <h3>Core palette</h3>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:#E75D01"><span>#E75D01</span></div><div class="body"><div class="name">Faya Orange 500</div><div class="role">Primary mark color and graphic accents; large text on dark</div></div></div>
+      <div class="sw"><div class="chip" style="background:#D45501"><span>#D45501</span></div><div class="body"><div class="name">Faya Orange 600</div><div class="role">Dark orange shade; not body text on light</div></div></div>
+      <div class="sw"><div class="chip" style="background:#FDA717"><span>#FDA717</span></div><div class="body"><div class="name">Faya Amber 400</div><div class="role">Secondary. Mark's lower form, highlights</div></div></div>
+      <div class="sw"><div class="chip" style="background:#FFB130"><span>#FFB130</span></div><div class="body"><div class="name">Faya Amber 300</div><div class="role">Gradient stop in approved mark artwork</div></div></div>
+      <div class="sw"><div class="chip" style="background:#FE5D02"><span>#FE5D02</span></div><div class="body"><div class="name">Faya Ember 550</div><div class="role">Icon gradient end. Decorative only</div></div></div>
+      <div class="sw"><div class="chip" style="background:#FFB612"><span>#FFB612</span></div><div class="body"><div class="name">Faya Sunlight 300</div><div class="role">Icon gradient start, tints</div></div></div>
+      <div class="sw"><div class="chip" style="background:#0327C2"><span style="background:#fff">#0327C2</span></div><div class="body"><div class="name">Xego Blue 700</div><div class="role">Endorsement only. The only blue</div></div></div>
+      <div class="sw"><div class="chip" style="background:#B84800"><span>#B84800</span></div><div class="body"><div class="name">Faya Orange 700</div><div class="role">Text-safe orange on light · 5.30:1</div></div></div>
+      <div class="sw"><div class="chip" style="background:#EA580C"><span>#EA580C</span></div><div class="body"><div class="name">Faya Orange Vibrant</div><div class="role">Website CTA gradient start</div></div></div>
+      <div class="sw"><div class="chip" style="background:#FD761A"><span>#FD761A</span></div><div class="body"><div class="name">Faya Orange Bright</div><div class="role">Gradient midpoint and active accent</div></div></div>
+      <div class="sw"><div class="chip" style="background:#F59E0B"><span style="background:#020011">#F59E0B</span></div><div class="body"><div class="name">Faya Amber Rich</div><div class="role">Website CTA gradient end</div></div></div>
+    </div>
+
+    <h3>Neutrals and surfaces</h3>
+    <div class="swatches">
+      <div class="sw tiny"><div class="chip" style="background:#0A2050"><span style="background:#fff">#0A2050</span></div><div class="body"><div class="name">Ink 800</div><div class="role">Hover and active shade for Ink 900 controls</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#102A63"><span style="background:#fff">#102A63</span></div><div class="body"><div class="name">Ink 900</div><div class="role">Body text, dark surfaces</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#68748B"><span>#68748B</span></div><div class="body"><div class="name">Slate 500</div><div class="role">Secondary text · 4.71:1</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#E6E6E1"><span>#E6E6E1</span></div><div class="body"><div class="name">Line 200</div><div class="role">Borders, dividers</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#FCFAF5"><span>#FCFAF5</span></div><div class="body"><div class="name">Cream 50</div><div class="role">Warm surface</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#F0F2F8"><span>#F0F2F8</span></div><div class="body"><div class="name">Tint 100</div><div class="role">Bands, stripes</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#FAF8FF"><span>#FAF8FF</span></div><div class="body"><div class="name">Lavender 50</div><div class="role">Default website canvas</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#F2F3FF"><span>#F2F3FF</span></div><div class="body"><div class="name">Lavender 100</div><div class="role">Section and card bands</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#E2E7FF"><span>#E2E7FF</span></div><div class="body"><div class="name">Lavender 200</div><div class="role">Selected and emphasis surfaces</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#DAE2FD"><span>#DAE2FD</span></div><div class="body"><div class="name">Lavender 300</div><div class="role">Deeper background tint</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#020011"><span style="background:#fff">#020011</span></div><div class="body"><div class="name">Text Black 950</div><div class="role">Headlines and gradient CTA labels</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#484550"><span style="background:#fff">#484550</span></div><div class="body"><div class="name">Slate 600</div><div class="role">Secondary text on light surfaces</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#0B1E51"><span style="background:#fff">#0B1E51</span></div><div class="body"><div class="name">Indigo Dark</div><div class="role">Dark utility and closing artwork base</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#C9D3E8"><span>#C9D3E8</span></div><div class="body"><div class="name">On Ink</div><div class="role">Secondary text on Ink 900 · 9.11:1</div></div></div>
+      <div class="sw tiny"><div class="chip" style="background:#1F7A4D"><span style="background:#fff">#1F7A4D</span></div><div class="body"><div class="name">Success 600</div><div class="role">Settled, verified</div></div></div>
+    </div>
+
+    <h3>Decorative purple</h3>
+    <p class="narrow">Purple is not an interface color. Royal Purple 700 remains optional for campaign surfaces; Deep Purple is reserved for the image-led closing artwork only.</p>
+    <div class="swatches" style="grid-template-columns:repeat(2,1fr)">
+      <div class="sw"><div class="chip" style="background:#4B1D9A"><span style="background:#fff">#4B1D9A</span></div><div class="body"><div class="name">Royal Purple 700</div><div class="role">Campaign surfaces, purple text on light · 10.82:1 AAA</div></div></div>
+      <div class="sw"><div class="chip" style="background:#2E1065"><span style="background:#fff">#2E1065</span></div><div class="body"><div class="name">Deep Purple</div><div class="role">Closing artwork only; not UI, text or status</div></div></div>
+      <div class="demo" style="display:flex;flex-direction:column;justify-content:center">
+        <div class="kick">Never in the same layout as Xego Blue</div>
+        <p style="margin:0;font-size:14px;color:var(--slate-500);line-height:1.5">Blue <code>#0327C2</code> is the endorsement signature. The two sit in the same hue region and read as one muddy blue — so whichever appears, the other does not.</p>
+      </div>
+    </div>
+
+    <div class="rule-demo">
+      <div class="demo" style="background:#4B1D9A;border-color:transparent">
+        <div class="kick" style="color:rgba(255,255,255,.72)">✓ Do — campaign surface</div>
+        <p style="color:#fff;font-family:var(--display);font-weight:600;font-size:19px;line-height:1.3;margin:0">Send money the way<br>you already text.</p>
+      </div>
+      <div class="demo">
+        <div class="kick">✕ Don't — interactive element</div>
+        <p style="margin:0">
+          <span style="display:inline-block;background:#4B1D9A;color:#fff;padding:9px 18px;border-radius:8px;font-weight:600;font-size:14px">Pay ₦12,500</span>
+          <span style="color:var(--slate-500);font-size:13px;display:block;margin-top:8px">Purple is not a button, a link or a focus ring.</span>
+        </p>
+      </div>
+    </div>
+
+    <ul class="plain">
+      <li><strong>Artwork, not interface.</strong> Deep Purple appears only in the closing artwork; it does not replace Ink or Lavender in the UI.</li>
+      <li><strong>Never beside Xego Blue.</strong> The two sit in the same hue region and read as one muddy blue. If purple is in the layout, blue is not.</li>
+      <li><strong>Never an interaction.</strong> Buttons, links and focus states are Orange 500 or Ink. Purple is not a third interactive colour.</li>
+      <li><strong>Never a status.</strong> Status stays on the functional palette, always with an icon or a word.</li>
+      <li><strong>Keep it contained.</strong> Purple belongs in the closing artwork or a separately approved campaign, never a button, link, focus ring or status.</li>
+    </ul>
+    <p class="narrow" style="font-size:13.5px;color:#68748B"><strong>Saturated Lavender <code>#A78BFA</code> remains rejected for text and controls.</strong> Lavender 50–300 are separate pale surface colors only.</p>
+
+    <h3>The gradient</h3>
+    <p class="narrow">The mark carries <strong>two independent horizontal gradients</strong>, one per form. The website also uses one approved horizontal action gradient and a gradient-rich closing artwork.</p>
+    <table>
+      <thead><tr><th>Form</th><th>From (left)</th><th>To (right)</th></tr></thead>
+      <tbody>
+        <tr><td>Upper (F)</td><td><code>#F96501</code></td><td><code>#D45501</code></td></tr>
+        <tr><td>Lower (base)</td><td><code>#FFB130</code></td><td><code>#FB9F02</code></td></tr>
+      </tbody>
+    </table>
+    <p class="narrow"><strong>Marketing CTA:</strong> Orange Vibrant <code>#EA580C</code> → Orange Bright <code>#FD761A</code> → Amber Rich <code>#F59E0B</code> at 90°. Use Text Black 950 on the gradient; never use white text on Amber Rich.</p>
+    <p class="narrow">The app icon uses a <em>different</em> gradient — <code>#FFB612 → #FE5D02</code> at 135°, with the mark reversed out in white. Where gradients are impossible (embroidery, one-colour print, 16 px favicons) use the mono or white mark. Never approximate the gradient with a single middle orange.</p>
+
+    <h3>Accessibility</h3>
+    <table>
+      <thead><tr><th>Pair</th><th>Ratio</th><th>Grade</th></tr></thead>
+      <tbody>
+        <tr><td>Ink 900 on white</td><td>13.70:1</td><td class="pass">AAA</td></tr>
+        <tr><td>Text Black 950 on Orange Vibrant</td><td>5.84:1</td><td class="pass">AA</td></tr>
+        <tr><td>Text Black 950 on Orange Bright</td><td>7.70:1</td><td class="pass">AAA</td></tr>
+        <tr><td>Text Black 950 on Amber Rich</td><td>9.67:1</td><td class="pass">AAA</td></tr>
+        <tr><td>On Ink on Ink 900</td><td>9.11:1</td><td class="pass">AAA</td></tr>
+        <tr><td>White on Ink 900</td><td>13.70:1</td><td class="pass">AAA</td></tr>
+        <tr><td>Xego Blue 700 on white</td><td>10.13:1</td><td class="pass">AAA</td></tr>
+        <tr><td>Royal Purple 700 on white</td><td>10.82:1</td><td class="pass">AAA</td></tr>
+        <tr><td>White on Royal Purple 700</td><td>10.82:1</td><td class="pass">AAA</td></tr>
+        <tr><td>Slate 500 on white</td><td>4.71:1</td><td class="pass">AA</td></tr>
+        <tr><td>Orange 700 on white</td><td>5.30:1</td><td class="pass">AA</td></tr>
+        <tr><td>Orange 500 on white</td><td>3.52:1</td><td class="large">AA large only</td></tr>
+        <tr><td>White on Orange 500</td><td>3.52:1</td><td class="large">AA large only</td></tr>
+        <tr><td>Amber 400 on white</td><td>1.96:1</td><td class="fail">Fail — graphics only</td></tr>
+        <tr><td>White on Amber 400</td><td>1.96:1</td><td class="fail">Fail</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Website color balance</h3>
+    <p class="narrow">Start with lavender/white surfaces. Use orange to lead action, amber to support it, and keep the warm gradient on the main CTA and closing artwork. Lavender is a surface, not a text or status color.</p>
+    <table>
+      <thead><tr><th>Layer</th><th>Color treatment</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td>Canvas</td><td>Lavender 50 / White</td><td>Open, calm page foundation</td></tr>
+        <tr><td>Sections and cards</td><td>Lavender 100 / White</td><td>Soft contrast and clear content grouping</td></tr>
+        <tr><td>Primary action</td><td>Orange Vibrant → Orange Bright → Amber Rich</td><td>One high-energy CTA per action group</td></tr>
+        <tr><td>Closing artwork</td><td>Orange/Amber with optional Deep Purple</td><td>One image-led brand moment before the footer</td></tr>
+      </tbody>
+    </table>
+
+    <h3>The one rule people break</h3>
+    <div class="rule-demo">
+      <div class="demo">
+        <div class="kick">✕ Don't — orange as body text</div>
+        <p style="color:#E75D01;font-size:15px;margin:0">Your payment of ₦12,500 to Ada's Kitchen was sent successfully. Reference FAY-8841203.</p>
+      </div>
+      <div class="demo">
+        <div class="kick">✓ Do — Orange 700 or Ink</div>
+        <p style="color:#B84800;font-size:15px;margin:0">Your payment of ₦12,500 to Ada's Kitchen was sent successfully. Reference FAY-8841203.</p>
+      </div>
+    </div>
+    <ol class="rules">
+      <li><strong>Orange is a graphic colour.</strong> Body copy on light uses Orange 700 <code>#B84800</code>.</li>
+      <li><strong>Never white text on amber.</strong> CTA gradients use Text Black 950, which passes across the full warm gradient.</li>
+      <li><strong>Use one focal action treatment.</strong> The orange-to-amber gradient is one treatment; do not add blue or purple to that control.</li>
+      <li><strong>Blue belongs to Xego.</strong> Not buttons, not links, not charts — otherwise the endorsement becomes a second brand colour.</li>
+      <li><strong>Purple stays in artwork.</strong> Deep Purple is for the closing image or approved campaign art, never for controls, text or status.</li>
+      <li><strong>Keep gradients scoped.</strong> The logo keeps its exact fills; the site may use the CTA gradient, Faya-accented lavender hero, What moves us surface gradients and closing artwork. No gradient text, status chips or other routine cards.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ TYPE ============ -->
+<section id="type">
+  <div class="wrap">
+    <span class="num">04 — Typography</span>
+    <h2>Plus Jakarta Sans across the interface</h2>
+    <p class="lede">Plus Jakarta Sans and JetBrains Mono are open-licence (SIL OFL) and self-hosted. Neither is the logo — the wordmark is custom lettering and is never typeset.</p>
+    <p class="narrow">Copy examples below illustrate tone and hierarchy; they do not imply that the current website has a live product flow.</p>
+
+    <h3>Families</h3>
+    <table>
+      <thead><tr><th>Role</th><th>Family</th><th>Weights</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Display &amp; UI</td><td><strong>Plus Jakarta Sans</strong></td><td>400 · 500 · 600 · 700 · 800</td><td>Rounded, confident voice across headlines and interface copy</td></tr>
+        <tr><td>Code / IDs</td><td><strong>JetBrains Mono</strong></td><td>400</td><td>References, API keys, logs</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Scale</h3>
+    <div class="type-spec">
+      <div class="label"><b>display</b>56 / 64 · Plus Jakarta Sans 800<br>tracking −3%</div>
+      <div class="t-display">A proposed path from chat to payment.</div>
+    </div>
+    <div class="type-spec">
+      <div class="label"><b>h1</b>40 / 48 · Plus Jakarta Sans 700</div>
+      <div class="t-h1">A proposed path from conversation to payment</div>
+    </div>
+    <div class="type-spec">
+      <div class="label"><b>h2</b>32 / 40 · Plus Jakarta Sans 700</div>
+      <div class="t-h2">Built for merchants and their customers</div>
+    </div>
+    <div class="type-spec">
+      <div class="label"><b>h3</b>24 / 32 · Plus Jakarta Sans 700</div>
+      <div class="t-h3">Invoices, thrift groups and data top-ups</div>
+    </div>
+    <div class="type-spec">
+      <div class="label"><b>lead</b>20 / 30 · Plus Jakarta Sans 400</div>
+      <div class="t-lead">Explore a proposed flow that begins with a conversation.</div>
+    </div>
+    <div class="type-spec">
+      <div class="label"><b>body</b>16 / 24 · Plus Jakarta Sans 400</div>
+      <div class="t-body">Example only: show the amount, status and next step clearly.</div>
+    </div>
+    <div class="type-spec">
+      <div class="label"><b>caption</b>13 / 20 · Plus Jakarta Sans 600</div>
+      <div class="t-caption">Example status &middot; illustrative reference</div>
+    </div>
+    <div class="type-spec">
+      <div class="label"><b>amount</b>28 / 32 · Plus Jakarta Sans 800<br>tabular figures</div>
+      <div class="t-amount">₦12,500 &nbsp;·&nbsp; ₦248,900 &nbsp;·&nbsp; ₦1,024,000</div>
+    </div>
+
+    <h3>Rules</h3>
+    <ul class="plain">
+      <li><strong>Sentence case</strong> for headings, labels and buttons — except short tracked eyebrows.</li>
+      <li><strong>Maximum measure 72 characters.</strong> Chat-adjacent copy: 50.</li>
+      <li><strong>Tabular figures for every amount.</strong> Columns of naira must align.</li>
+      <li><strong>Currency:</strong> <code>₦12,500</code> for whole naira; kobo only when material. Never <code>N12,500</code>.</li>
+      <li><strong>Never justify text.</strong> Never letterspace lowercase body copy.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ LAYOUT ============ -->
+<section id="layout">
+  <div class="wrap">
+    <span class="num">05 — Layout</span>
+    <h2>Grid, spacing and shape</h2>
+    <p class="lede">Structured, spacious, intentional. These are the tokens the product and the site should share.</p>
+
+    <h3>Grid</h3>
+    <table>
+      <thead><tr><th>Context</th><th>Columns</th><th>Margins</th><th>Gutter</th></tr></thead>
+      <tbody>
+        <tr><td>Desktop</td><td>12</td><td>64–80 px</td><td>24 px</td></tr>
+        <tr><td>Tablet</td><td>8</td><td>32–40 px</td><td>20 px</td></tr>
+        <tr><td>Mobile</td><td>4</td><td>20–24 px</td><td>16 px</td></tr>
+      </tbody>
+    </table>
+    <p class="narrow">Spacing scale: <code>4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96</code>. Everything is a multiple of 4 — component padding uses 12/16/24, section rhythm uses 48/64/96. Content spans columns; it never floats outside the grid.</p>
+    <p class="narrow"><strong>Website surface rhythm:</strong> white hero → Lavender 100 channel strip → white features → Lavender 100 steps → Lavender business panel → Lavender 100 value cards → white about/FAQ → image-led closing CTA → Lavender 50 footer. Add a dark scrim measured against the artwork's brightest regions.</p>
+
+    <h3>Radii</h3>
+    <p class="narrow">Radius scales with element size, so small controls stay crisp and large containers stay soft.</p>
+    <div class="callout">
+      <strong>Radius ≈ ¼ of the element's height</strong>, rounded to the nearest token.
+    </div>
+    <table>
+      <thead><tr><th>Token</th><th>Value</th><th>Typical use</th></tr></thead>
+      <tbody>
+        <tr><td><code>radius-sm</code></td><td>6 px</td><td>Inputs, tags, 24 px controls</td></tr>
+        <tr><td><code>radius-btn</code></td><td>8 px</td><td>Buttons, 32–40 px tall</td></tr>
+        <tr><td><code>radius-md</code></td><td>12 px</td><td>Chips, small cards, 48 px controls</td></tr>
+        <tr><td><code>radius-lg</code></td><td>16 px</td><td>Standard cards, 64 px containers</td></tr>
+        <tr><td><code>radius-xl</code></td><td>24 px</td><td>Promotional cards, 96 px panels</td></tr>
+        <tr><td><code>radius-pill</code></td><td>999 px</td><td>Pills, avatars</td></tr>
+        <tr><td>Chat bubbles</td><td>18 px</td><td>4 px on the sender-side corner — mirrors the mark</td></tr>
+      </tbody>
+    </table>
+    <p class="narrow">A 32 px button at 8 px reads as a control, not a lozenge; a 96 px promo card at 24 px does not look like a cheap box. Large marketing CTAs are the exception and may use pill radius; compact product controls keep the 8 px radius.</p>
+
+    <h3>Elevation</h3>
+    <p class="narrow">One sticky-header level, three shared content levels and two restrained accent-coloured card elevations. The cool card shadow uses Ink 900, not Xego Blue; the warm shadow uses Faya Orange 500. The header uses elevation instead of a rule line. Do not add a decorative glow to the gradient CTA.</p>
+    <div class="callout quiet" style="font-family:var(--mono);font-size:12.5px">
+      --faya-shadow-header: 0 2px 12px rgba(16, 42, 99, 0.08)<br>
+      --faya-shadow-card-cool: 0 8px 24px rgba(16, 42, 99, 0.12)<br>
+      --faya-shadow-card-warm: 0 8px 24px rgba(231, 93, 1, 0.16)<br>
+      --faya-shadow-sm: 0 1px 2px rgba(16, 42, 99, 0.06)<br>
+      --faya-shadow-md: 0 6px 20px rgba(16, 42, 99, 0.10)<br>
+      --faya-shadow-lg: 0 20px 60px rgba(16, 42, 99, 0.16)
+    </div>
+
+    <h3>Motion and components</h3>
+    <ul class="plain">
+      <li>Motion communicates a state change or one deliberate entry into view. A marketing scroll reveal may use opacity and a short vertical shift once per block (320 ms maximum), fires once, and is omitted when reduced motion is requested.</li>
+      <li>Large marketing CTAs use the 90° Orange Vibrant → Orange Bright → Amber Rich gradient, Text Black 950 labels, and a pill radius. Compact controls stay flat with an 8 px radius.</li>
+      <li>Status chips pair a tinted background and functional color with an icon or a word; color alone never communicates status.</li>
+      <li>Feature sequence cards read icon → stage pill → heading → body. Use a number only for a real sequence, 16 px radius and 24–32 px padding; emphasize at most one card.</li>
+      <li>Keep a visible preview disclosure near illustrative money flows. Never present an example balance or status as real.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ VOICE ============ -->
+<section id="voice">
+  <div class="wrap">
+    <span class="num">06 — Voice</span>
+    <h2>Say the amount, the status, the next step</h2>
+    <p class="lede">In that order, every time. Warmth is tone; precision is substance.</p>
+
+    <h3>Principles</h3>
+    <ul class="plain">
+      <li><strong>Second person.</strong> “Your payment”, not “the payment”.</li>
+      <li><strong>Short.</strong> One idea per sentence — chat has no room for a paragraph.</li>
+      <li><strong>Never blame the customer.</strong> “That didn't go through” — not “You entered an invalid account”.</li>
+      <li><strong>Never make money funny.</strong> Jokes about failing payments are not warmth.</li>
+      <li><strong>No emoji in transactional copy.</strong> A tick is a status, not a celebration.</li>
+    </ul>
+
+    <h3>In the chat</h3>
+    <div class="chat">
+      <div class="bubble">Ada's Kitchen is asking for <span class="amt">₦12,500</span><br><span style="color:#68748B;font-size:13px">2 plates of jollof and 2 drinks</span></div>
+      <div class="bubble out">Pay <span class="amt">₦12,500</span><span class="stamp">14:02</span></div>
+      <div class="bubble">Paid. <span class="amt">₦12,500</span> sent to Ada's Kitchen.<span class="ref">Ref FAY-8841203</span></div>
+    </div>
+
+    <h3>Register by surface</h3>
+    <p class="narrow">Examples below are language patterns for approved, live product flows; they do not assert that those capabilities are currently connected. On the public website, use concept-preview wording until launch approval.</p>
+    <table>
+      <thead><tr><th>Context</th><th>Register</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>WhatsApp · Messenger · Telegram</td><td>Conversational, one line</td><td>“Ada's Kitchen is asking for ₦12,500.”</td></tr>
+        <tr><td>Instagram Direct</td><td>Light, visual</td><td>“Your order from Ada's Kitchen — ₦12,500.”</td></tr>
+        <tr><td>Web checkout</td><td>Neutral, reassuring</td><td>“Pay ₦12,500 to Ada's Kitchen securely.”</td></tr>
+        <tr><td>Receipt / invoice</td><td>Formal, complete</td><td>“Payment received. ₦12,500.00 — 11 Nov 2026, 14:02 WAT.”</td></tr>
+        <tr><td>Errors</td><td>Plain, calm, actionable</td><td>“That account number isn't valid. Check the 10 digits and try again.”</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Microcopy you can reuse</h3>
+    <table>
+      <thead><tr><th>Situation</th><th>Copy</th></tr></thead>
+      <tbody>
+        <tr><td>Insufficient funds</td><td>You need <strong>₦2,300</strong> more to complete this payment. Top up your wallet, or pay a smaller amount.</td></tr>
+        <tr><td>Pending</td><td>Waiting on Ada's Kitchen to accept. We'll message you here when it's settled.</td></tr>
+        <tr><td>Failed</td><td>That payment didn't go through, and no money left your wallet. Try again, or reply <strong>help</strong>.</td></tr>
+        <tr><td>KYC</td><td>We need one more document to finish verifying your business — a CAC certificate or a utility bill.</td></tr>
+        <tr><td>Thrift group</td><td>You're in. <strong>₦20,000</strong> due on the 25th of every month, for 6 months.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Taglines</h3>
+    <div class="callout warn">
+      <strong>None is approved yet.</strong> Pick one, then use it consistently rather than rotating.
+    </div>
+    <ol class="rules">
+      <li><strong>Every conversation ends in a settled transaction.</strong> — the aspirational outcome, not a guarantee. Do not use as a performance claim.</li>
+      <li><strong>Pay and get paid inside the chat you already use.</strong> — the proposed mechanism. Use only when the described flow is live and approved.</li>
+      <li><strong>Commerce, settled.</strong> — short and confident, but still implies an outcome; use only with substantiation and approval.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ CHANNELS ============ -->
+<section id="channels">
+  <div class="wrap">
+    <span class="num">07 — Channels</span>
+    <h2>Faya runs on platforms it does not own</h2>
+    <p class="lede">That is the brand's biggest asset and its biggest legal exposure. Treat every channel mark with the same discipline as our own.</p>
+
+    <div class="channels">
+      <span class="ch">WhatsApp</span>
+      <span class="ch">Instagram</span>
+      <span class="ch">TikTok</span>
+      <span class="ch">Facebook Messenger</span>
+      <span class="ch">Telegram</span>
+    </div>
+    <p class="narrow" style="font-size:13.5px;color:#68748B">Shown as labelled chips for reference. Production artwork must use each platform's official glyph, downloaded from its brand centre — never a redrawn or recoloured version.</p>
+
+    <h3>Rules</h3>
+    <ul class="plain">
+      <li>Show channels as a <strong>set of equal-weight glyphs</strong> in a single row, on a neutral background.</li>
+      <li>Preferred order (market relevance): <strong>WhatsApp · Instagram · TikTok · Facebook Messenger · Telegram</strong>.</li>
+      <li>Official colours only, or the full mono set — never a mix of some coloured and some mono.</li>
+      <li><strong>Never</strong> make a channel logo larger than, or sit it above, the Faya mark.</li>
+      <li><strong>Never</strong> merge a channel logo into the mark, or imply partnership, sponsorship or endorsement.</li>
+      <li>Say <strong>“Faya on WhatsApp”</strong>, never “Faya for WhatsApp”.</li>
+    </ul>
+
+    <h3>Legal line</h3>
+    <p>Use wherever the channel set appears in marketing, and in the footer of any page that names a platform:</p>
+    <div class="callout quiet" style="font-size:13.5px">
+      WhatsApp, Instagram, TikTok, Facebook Messenger and Telegram are trademarks of their respective owners. Faya is a registered trademark of Xego Technologies Limited. Use of these names does not imply endorsement.
+    </div>
+
+    <h3>In customer copy</h3>
+    <p class="narrow">Use each platform's own name: <strong>WhatsApp</strong>, <strong>Instagram Direct</strong>, <strong>Telegram</strong>, <strong>Facebook Messenger</strong>, <strong>TikTok messages</strong>. Do not invent “Instagram Messenger” or “TikTok Messenger”.</p>
+  </div>
+</section>
+
+<!-- ============ APPS ============ -->
+<section id="apps">
+  <div class="wrap">
+    <span class="num">08 — Applications</span>
+    <h2>Where the brand actually appears</h2>
+    <p class="lede">Six surfaces carry most of the brand's exposure. Get these right and the rest follows.</p>
+
+    <table>
+      <thead><tr><th>Surface</th><th>Use</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Website header</td><td>Primary lockup, 160–220 px</td><td>Mark + wordmark; never the wordmark alone</td></tr>
+        <tr><td>Web app / dashboard</td><td>Mark alone, 24–32 px</td><td>Keep the chrome quiet; the brand lives in the data</td></tr>
+        <tr><td>Social share</td><td><code>faya-og-1200x630.png</code></td><td>Lavender surface, supplied lockup, preview-safe copy and warm gradient accent</td></tr>
+        <tr><td>Invoice / receipt</td><td>Primary lockup, 45 mm</td><td>Tabular amounts; reference in JetBrains Mono</td></tr>
+        <tr><td>Chat payment card</td><td>Mark 20 px, Cream surface</td><td>Must stay legible at 320 px width</td></tr>
+        <tr><td>Signage / merch</td><td>Mono or reversed lockup</td><td>The gradient is not reproducible in these processes</td></tr>
+      </tbody>
+    </table>
+
+    <div class="logo-grid" style="margin-top:26px">
+      <div class="tile on-white" style="min-height:auto;padding:0;border:none;overflow:hidden;border-radius:12px">
+        <img src="../public/brand/faya-og-1200x630.png" alt="Social share card" style="max-width:100%;width:100%">
+      </div>
+      <div class="tile on-cream" style="flex-direction:column;gap:14px">
+        <img src="../public/brand/faya-app-icon.svg" alt="App icon" style="max-width:118px">
+        <span class="tag">App icon · 135° gradient</span>
+      </div>
+    </div>
+    <p class="narrow" style="font-size:13.5px;color:#68748B;margin-top:8px">Because the platforms circle-crop avatars, the mark must sit inside the central 70% of the icon — the supplied files already respect this.</p>
+
+    <h3>Social formats</h3>
+    <table>
+      <thead><tr><th>Platform / placement</th><th>Format</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Instagram feed</td><td>1080 × 1350 px</td><td>4:5 — the default campaign canvas</td></tr>
+        <tr><td>Instagram Stories and Reels</td><td>1080 × 1920 px</td><td>Keep text out of the top and bottom chrome</td></tr>
+        <tr><td>TikTok</td><td>1080 × 1920 px</td><td>Same safe zones as Reels</td></tr>
+        <tr><td>WhatsApp status</td><td>1080 × 1920 px</td><td>Verify the current crop and safe area before export</td></tr>
+        <tr><td>LinkedIn landscape</td><td>1200 × 627 px</td><td>Partner and investor audiences</td></tr>
+        <tr><td>LinkedIn square</td><td>1080 × 1080 px</td><td>—</td></tr>
+        <tr><td>X image</td><td>1600 × 900 px</td><td>—</td></tr>
+        <tr><td>Open Graph / link preview</td><td>1200 × 630 px</td><td><code>faya-og-1200x630.png</code></td></tr>
+      </tbody>
+    </table>
+    <p class="narrow">These are working master canvases, not a promise of how a platform will crop or display an asset. Check the platform's current publishing requirements and safe areas before each export.</p>
+
+    <h3>Content categories</h3>
+    <p class="narrow">Build reusable templates for: educational content · product announcements · industry insight · promotional campaigns · customer stories · team and founder content · questions and polls · company announcements · <strong>payment and fee explainers</strong>.</p>
+    <p class="narrow">The last one is Faya-specific and should be a reusable template, not a one-off. Fee calculation is a common question for payments brands; a fixed explainer helps keep the answer honest and consistent.</p>
+
+    <h3>Social rules</h3>
+    <ul class="plain">
+      <li><strong>Lead with the message, not the logo.</strong> The mark anchors the composition; it does not start it.</li>
+      <li><strong>One idea per slide</strong>, with the same type sizes across the set.</li>
+      <li><strong>Subtitle every video.</strong> Chat-native audiences watch muted.</li>
+      <li><strong>Hold one thumbnail style</strong> across a campaign.</li>
+      <li>Photography and illustration support the message; they do not compete with it.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ GOVERNANCE ============ -->
+<section id="gov">
+  <div class="wrap">
+    <span class="num">09 — Governance</span>
+    <h2>Keeping it consistent</h2>
+
+    <h3>Trademark</h3>
+    <ul class="plain">
+      <li><strong>Faya®</strong> is a registered trademark of Xego Technologies Limited.</li>
+      <li>Use ® on first and most prominent appearance in published material; plain “Faya” thereafter.</li>
+      <li>Third parties must use the approved lockup unaltered and must not suggest endorsement of their own products.</li>
+    </ul>
+
+    <h3>Asset control</h3>
+    <ul class="plain">
+      <li><code>site/public/brand/</code> is the only approved source. Files elsewhere are copies and may be stale.</li>
+      <li>Do not re-export, retrace or regenerate the logo. If a format is missing, request it.</li>
+      <li><strong>Naming:</strong> <code>faya-{asset}-{variant}-{size}.{ext}</code></li>
+    </ul>
+
+    <h3>Approval</h3>
+    <table>
+      <thead><tr><th>Change</th><th>Approver</th></tr></thead>
+      <tbody>
+        <tr><td>New application of the logo</td><td>Brand &amp; Marketing</td></tr>
+        <tr><td>New colour, typeface or icon style</td><td>Brand &amp; Marketing</td></tr>
+        <tr><td>Co-branding with a platform or partner</td><td>Brand &amp; Marketing + Legal</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Library structure</h3>
+    <p class="narrow">When the assets outgrow one folder, hold them in seven numbered folders so the taxonomy is obvious without a README. Every file carries a version and an owner — a file without both is a draft, whatever its folder says.</p>
+    <table>
+      <thead><tr><th>Folder</th><th>Contents</th></tr></thead>
+      <tbody>
+        <tr><td><code>01 — Logo</code></td><td>SVG, PNG, monochrome, icon and lockups</td></tr>
+        <tr><td><code>02 — Colour</code></td><td>Swatches and <code>design-tokens.css</code></td></tr>
+        <tr><td><code>03 — Typography</code></td><td>Font files and the type specimen</td></tr>
+        <tr><td><code>04 — Templates</code></td><td>Social, presentation and email templates</td></tr>
+        <tr><td><code>05 — Photography</code></td><td>Approved brand images</td></tr>
+        <tr><td><code>06 — Illustrations</code></td><td>Icons and graphic assets</td></tr>
+        <tr><td><code>07 — Documents</code></td><td>This guide, the PDF, approval records</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Before anything ships</h3>
+    <p class="narrow">The first six are brand, the rest are accessibility and accuracy.</p>
+    <table>
+      <thead><tr><th>Check</th><th>Defined in</th></tr></thead>
+      <tbody>
+        <tr><td>Correct logo variant, never a rebuild</td><td><code>site/public/brand/</code></td></tr>
+        <tr><td>Clear space respected at 1X</td><td>Logo · clear space</td></tr>
+        <tr><td>Palette only; no purple in product chrome</td><td>Colour</td></tr>
+        <tr><td>Type is Plus Jakarta Sans or JetBrains Mono — nothing else</td><td>Typography</td></tr>
+        <tr><td>Grid and spacing respected; radius follows element size</td><td>Layout</td></tr>
+        <tr><td>One dominant message; hierarchy obvious at a glance</td><td>Layout</td></tr>
+        <tr><td>Body 4.5:1, large text 3:1, focus states 3:1</td><td>Colour · accessibility</td></tr>
+        <tr><td>No meaning by colour alone</td><td>Colour</td></tr>
+        <tr><td>Text scales to 200%; motion honours reduced-motion</td><td>Layout</td></tr>
+        <tr><td>Alt text: “Faya” / “Faya by Xego” — never “logo”</td><td>Logo</td></tr>
+        <tr><td>Amounts are <code>₦12,500</code>, tabular, references in mono</td><td>Typography</td></tr>
+        <tr><td>Channel dimensions and platform spellings correct</td><td>Applications</td></tr>
+        <tr><td>Legal line present wherever a platform is named</td><td>Channels</td></tr>
+        <tr><td>Read by a second person</td><td>—</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Known limitations of v1.0</h3>
+    <div class="callout warn">
+      <p style="margin:0 0 10px"><strong>1. The vector mark is a recreation</strong> — traced from the supplied 934 px artwork at sub-1.5% pixel error. Faithful, but not the designer's original master. Replace it when an AI/EPS/SVG source exists.</p>
+      <p style="margin:0 0 10px"><strong>2. The lockups are raster.</strong> The wordmark's custom letterforms were not traced into curves, because arc-fitting distorts hand-drawn terminals.</p>
+      <p style="margin:0 0 10px"><strong>3. The files named “trans” in <code>faya icons/</code> are not transparent</strong> — they carry an opaque off-white background. The exports in <code>site/public/brand/</code> are corrected.</p>
+      <p style="margin:0"><strong>4. Plus Jakarta Sans and JetBrains Mono are open-licence and self-hosted on the public website.</strong> Retain the SIL Open Font License notice with redistributed font files; confirm the app's font packaging separately before shipping it.</p>
+    </div>
+
+    <h3>Website implementation and preview boundary</h3>
+    <p class="narrow">The Markdown source is authoritative. The current website token implementation is <code>site/src/styles/tokens.css</code>; approved logos and channel assets are served from <code>site/public/brand/</code>.</p>
+    <table>
+      <thead><tr><th>Area</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><td><code>site/src/styles/fonts.css</code></td><td>Self-hosted Plus Jakarta Sans and JetBrains Mono</td></tr>
+        <tr><td><code>site/design/og-preview.html</code></td><td>Editable source for the 1200 × 630 preview-safe social card</td></tr>
+        <tr><td><code>site/public/brand/faya-closing-waves.svg</code></td><td>Local gradient artwork for the image-led closing section</td></tr>
+        <tr><td>Landing-page mockups</td><td>Illustrative only; no registration, wallet funding, checkout or settlement is connected</td></tr>
+        <tr><td>Preview disclosure</td><td>Keep a visible disclosure near illustrative money flows; do not present example statuses as real transactions</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <img class="footer-lockup--reversed" src="../public/brand/faya-lockup-reversed@2x.png" alt="Faya by Xego">
+      <img class="footer-lockup--primary" src="../public/brand/faya-lockup-primary@2x.png" alt="" aria-hidden="true">
+      <p>Faya is a proposed digital transaction platform for merchants and consumers. The public website is a design preview; its illustrative account, wallet and checkout screens are not connected to real transactions.</p>
+      <p class="fine">WhatsApp, Instagram, TikTok, Facebook Messenger and Telegram are trademarks of their respective owners. Faya is a registered trademark of Xego Technologies Limited. Use of these names does not imply endorsement.</p>
+    </div>
+    <div class="right">
+      <strong style="color:#fff">Faya®</strong><br>
+      a registered trademark of<br>Xego Technologies Limited<br><br>
+      Brand guidelines v1.3<br>11 November 2026<br><br>
+      support@myfayago.com
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
