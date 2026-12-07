@@ -2,12 +2,10 @@ package interswitch
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -17,10 +15,13 @@ import (
 // Quickteller Service v5 Airtime/Data Recharge (VTU) uses the Transactions
 // endpoint on the Quickteller v5 host (see client transferBaseURL). The
 // recharge request is keyed by requestReference and identified by paymentCode.
-const vtuTransactionsPath = "/Transactions"
+const (
+	vtuTransactionsPath  = "/Transactions"
+	vtuRechargePath      = "/Transactions/"
+	vtuCustomerCheckPath = "/Transactions/validatecustomers"
+)
 
 type vtuRechargeRequest struct {
-	TerminalID       string `json:"TerminalId"`
 	PaymentCode      string `json:"paymentCode"`
 	CustomerID       string `json:"customerId"`
 	CustomerMobile   string `json:"customerMobile"`
@@ -57,25 +58,44 @@ type vtuQueryResponse struct {
 	ResponseCodeGrouping    string `json:"ResponseCodeGrouping"`
 }
 
-// FulfilData purchases airtime or a data bundle through Quickteller Service v5.
-// request.ProviderSKU is the Quickteller paymentCode; request.RequestCode (or
-// ProviderReference) is used to derive the unique requestReference.
+type vtuCustomerValidationRequest struct {
+	Customers  []vtuCustomerValidationSubject `json:"customers"`
+	TerminalID string                         `json:"TerminalId"`
+}
+
+type vtuCustomerValidationSubject struct {
+	PaymentCode string `json:"PaymentCode"`
+	CustomerID  string `json:"CustomerId"`
+}
+
+type vtuCustomerValidationResponse struct {
+	ResponseCode        string `json:"ResponseCode"`
+	ResponseDescription string `json:"ResponseDescription"`
+	ResponseGrouping    string `json:"ResponseCodeGrouping"`
+}
+
+// FulfilData purchases a fixed-price airtime/data item through Quickteller v5.
+// ProviderSKU is its paymentCode, and ProviderReference is the pre-persisted
+// 12-digit request reference used for idempotency and later status queries.
 func (c *Client) FulfilData(ctx context.Context, request ports.DataFulfilmentRequest) (ports.DataFulfilmentResult, error) {
 	paymentCode := strings.TrimSpace(request.ProviderSKU)
-	if paymentCode == "" {
-		return ports.DataFulfilmentResult{}, errors.New("interswitch VTU: paymentCode (plan ProviderSKU) is required")
+	if err := c.ValidateDataPlan(request.PlanCode, paymentCode, request.AmountKobo); err != nil {
+		return ports.DataFulfilmentResult{}, err
 	}
 	phone := vtuCustomerPhone(request.BeneficiaryPhone)
-	if phone == "" {
-		return ports.DataFulfilmentResult{}, errors.New("interswitch VTU: beneficiary phone is required")
+	if !validVTUCustomerPhone(phone) {
+		return ports.DataFulfilmentResult{}, errors.New("interswitch VTU: beneficiary phone must be a valid Nigerian mobile number")
 	}
-	requestReference := vtuRequestReference(firstNonEmptyVTU(strings.TrimSpace(request.ProviderReference), strings.TrimSpace(request.RequestCode), strings.TrimSpace(request.OrderID)))
-	if requestReference == "" {
-		return ports.DataFulfilmentResult{}, errors.New("interswitch VTU: request reference is required")
+	requestReference := strings.TrimSpace(request.ProviderReference)
+	if !validVTURequestReference(requestReference) {
+		return ports.DataFulfilmentResult{}, errors.New("interswitch VTU: a persisted 12-digit request reference is required")
 	}
 	amount := strconv.FormatInt(request.AmountKobo, 10)
 	if request.AmountKobo <= 0 {
 		return ports.DataFulfilmentResult{}, errors.New("interswitch VTU: amount must be greater than zero")
+	}
+	if _, err := c.token.AccessToken(ctx); err != nil {
+		return ports.DataFulfilmentResult{ProviderReference: requestReference, Status: "pending"}, err
 	}
 	terminalID := strings.TrimSpace(c.terminalID())
 	if terminalID == "" {
@@ -83,15 +103,19 @@ func (c *Client) FulfilData(ctx context.Context, request ports.DataFulfilmentReq
 	}
 
 	var resp vtuRechargeResponse
-	if err := c.doAuthorizedOn(ctx, c.vtuBaseURL(), http.MethodPost, vtuTransactionsPath, vtuRechargeRequest{
-		TerminalID:       terminalID,
+	if err := c.doAuthorizedOn(ctx, c.vtuBaseURL(), http.MethodPost, vtuRechargePath, vtuRechargeRequest{
 		PaymentCode:      paymentCode,
 		CustomerID:       phone,
 		CustomerMobile:   phone,
+		CustomerEmail:    strings.TrimSpace(request.CustomerEmail),
 		Amount:           amount,
 		RequestReference: requestReference,
 	}, &resp); err != nil {
-		return ports.DataFulfilmentResult{}, err
+		return ports.DataFulfilmentResult{
+			ProviderReference: requestReference,
+			Status:            "pending",
+			Message:           "waiting for provider status confirmation",
+		}, fmt.Errorf("interswitch VTU submission outcome is unknown: %w", err)
 	}
 
 	providerRef := requestReference
@@ -102,6 +126,54 @@ func (c *Client) FulfilData(ctx context.Context, request ports.DataFulfilmentReq
 		Status:            status,
 		Message:           messageWithRef(message, txnRef),
 	}, nil
+}
+
+// ValidateDataCustomer performs the collection's customer validation step
+// before a Quickteller airtime/data recharge is submitted.
+func (c *Client) ValidateDataCustomer(ctx context.Context, paymentCode, customerID string) error {
+	paymentCode = strings.TrimSpace(paymentCode)
+	customerID = vtuCustomerPhone(customerID)
+	if !validVTUCustomerPhone(customerID) {
+		return errors.New("interswitch VTU customer validation requires a valid customer phone")
+	}
+	if !validVTUPaymentCode(paymentCode) {
+		return errors.New("interswitch VTU: paymentCode must contain only digits")
+	}
+	if _, err := c.token.AccessToken(ctx); err != nil {
+		return errors.New("interswitch VTU customer validation was not confirmed")
+	}
+	terminalID := strings.TrimSpace(c.terminalID())
+	if terminalID == "" {
+		return errors.New("interswitch VTU customer validation requires a terminal ID")
+	}
+	var response vtuCustomerValidationResponse
+	err := c.doAuthorizedOn(ctx, c.vtuBaseURL(), http.MethodPost, vtuCustomerCheckPath, vtuCustomerValidationRequest{
+		Customers:  []vtuCustomerValidationSubject{{PaymentCode: paymentCode, CustomerID: customerID}},
+		TerminalID: terminalID,
+	}, &response)
+	if err != nil {
+		return errors.New("interswitch VTU customer validation was not confirmed")
+	}
+	if strings.TrimSpace(response.ResponseCode) != "90000" ||
+		!strings.EqualFold(strings.TrimSpace(response.ResponseGrouping), "SUCCESSFUL") {
+		return errors.New("interswitch VTU customer validation was not confirmed")
+	}
+	return nil
+}
+
+// ValidateDataPlan ensures the local catalog's provider SKU and price are
+// compatible with Quickteller's fixed-payment-code recharge request.
+func (c *Client) ValidateDataPlan(planCode, paymentCode string, amountKobo int64) error {
+	if !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(planCode)), "ISW_") {
+		return errors.New("interswitch VTU: plan is not from the synchronized Interswitch catalog")
+	}
+	if !validVTUPaymentCode(paymentCode) {
+		return errors.New("interswitch VTU: paymentCode must contain only digits; sync the Interswitch catalog")
+	}
+	if amountKobo <= 0 {
+		return errors.New("interswitch VTU: plan amount must be positive")
+	}
+	return nil
 }
 
 // CheckDataStatus requeries a VTU transaction by its requestReference.
@@ -116,11 +188,10 @@ func (c *Client) CheckDataStatus(ctx context.Context, providerReference string) 
 	if err := c.doAuthorizedOn(ctx, c.vtuBaseURL(), http.MethodGet, vtuTransactionsPath+"?"+query.Encode(), nil, &resp); err != nil {
 		return ports.DataFulfilmentResult{}, err
 	}
-	ref := firstNonEmptyVTU(strings.TrimSpace(resp.RequestReference), strings.TrimSpace(resp.RequestRef), requestReference)
 	txnRef := firstNonEmptyVTU(strings.TrimSpace(resp.TransactionRef), strings.TrimSpace(resp.TransactionReference))
 	status, message := normalizeVTUQueryResult(resp)
 	return ports.DataFulfilmentResult{
-		ProviderReference: ref,
+		ProviderReference: requestReference,
 		Status:            status,
 		Message:           messageWithRef(message, txnRef),
 	}, nil
@@ -142,16 +213,15 @@ func normalizeVTURechargeResult(resp vtuRechargeResponse) (status, message strin
 	desc := strings.TrimSpace(resp.ResponseDescription)
 	msg := firstNonEmptyVTU(desc, group, code)
 	switch {
+	case group == "FAILED" || group == "FAILURE":
+		return "failed", msg
+	case isVTUPendingCode(code) || group == "PENDING":
+		return "pending", msg
 	case code == "90000" || group == "SUCCESSFUL":
 		if isPendingDescription(desc) {
 			return "pending", msg
 		}
 		return "fulfilled", msg
-	case group == "PENDING":
-		return "pending", msg
-	case code != "":
-		// Non-success response codes indicate the request was not accepted/completed.
-		return "failed", msg
 	default:
 		return "pending", firstNonEmptyVTU(msg, "awaiting recharge status")
 	}
@@ -164,22 +234,31 @@ func normalizeVTUQueryResult(resp vtuQueryResponse) (status, message string) {
 	desc := strings.TrimSpace(resp.ResponseDescription)
 	msg := firstNonEmptyVTU(desc, strings.TrimSpace(resp.Status), group, code)
 	switch s {
-	case "completed":
+	case "complete", "completed", "successful", "success", "fulfilled", "delivered":
 		return "fulfilled", msg
-	case "pending":
+	case "pending", "processing", "in progress", "queued", "initiated":
 		return "pending", msg
-	case "failed", "reversed":
+	case "failed", "reversed", "cancelled", "canceled", "declined", "rejected":
 		return "failed", msg
 	}
 	switch {
-	case code == "90000" && group == "SUCCESSFUL":
-		return "fulfilled", msg
-	case group == "PENDING":
-		return "pending", msg
-	case code != "" && code != "90000":
+	case group == "FAILED" || group == "FAILURE":
 		return "failed", msg
+	case code == "90000" && (group == "" || group == "SUCCESSFUL"):
+		return "fulfilled", msg
+	case isVTUPendingCode(code) || group == "PENDING":
+		return "pending", msg
 	default:
 		return "pending", firstNonEmptyVTU(msg, "awaiting recharge status")
+	}
+}
+
+func isVTUPendingCode(code string) bool {
+	switch strings.ToUpper(strings.TrimSpace(code)) {
+	case "900A0", "90009", "10001", "09", "S0":
+		return true
+	default:
+		return false
 	}
 }
 
@@ -203,25 +282,40 @@ func messageWithRef(message, txnRef string) string {
 	return message + " (TransactionRef: " + txnRef + ")"
 }
 
-var vtuNonAlnum = regexp.MustCompile(`[^A-Za-z0-9]+`)
+func validVTURequestReference(reference string) bool {
+	if len(reference) != 12 {
+		return false
+	}
+	for _, digit := range reference {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+	}
+	return true
+}
 
-// vtuRequestReference returns a unique request reference that complies with the
-// v5 Transactions API constraint (max 20 characters).
-func vtuRequestReference(seed string) string {
-	seed = strings.TrimSpace(seed)
-	if seed == "" {
-		return ""
+func validVTUPaymentCode(paymentCode string) bool {
+	if paymentCode == "" {
+		return false
 	}
-	clean := strings.ToUpper(vtuNonAlnum.ReplaceAllString(seed, ""))
-	if clean == "" {
-		clean = strings.ToUpper(vtuNonAlnum.ReplaceAllString(seed, ""))
+	for _, digit := range paymentCode {
+		if digit < '0' || digit > '9' {
+			return false
+		}
 	}
-	if len(clean) <= 20 && clean != "" {
-		return clean
+	return true
+}
+
+func validVTUCustomerPhone(phone string) bool {
+	if len(phone) != 13 || !strings.HasPrefix(phone, "234") {
+		return false
 	}
-	sum := sha256.Sum256([]byte(seed))
-	// Deterministic compact reference (20 chars) derived from the seed.
-	return strings.ToUpper(hex.EncodeToString(sum[:10]))
+	for _, digit := range phone {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // vtuCustomerPhone normalizes a beneficiary phone number to the international

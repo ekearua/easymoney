@@ -76,6 +76,23 @@ func TestNewPayPageCheckoutHostPerMode(t *testing.T) {
 	}
 }
 
+func TestVirtualAccountHostDefaultsPerModeAndSupportsOverride(t *testing.T) {
+	t.Parallel()
+	testClient := New(Options{Mode: "TEST"})
+	if got := testClient.virtualAccountBaseURL; got != testVirtualAccountHost {
+		t.Fatalf("TEST virtual-account host = %q, want %q", got, testVirtualAccountHost)
+	}
+	liveClient := New(Options{Mode: "LIVE"})
+	if got := liveClient.virtualAccountBaseURL; got != liveVirtualAccountHost {
+		t.Fatalf("LIVE virtual-account host = %q, want %q", got, liveVirtualAccountHost)
+	}
+	const override = "https://virtual-account.example.test"
+	overridden := New(Options{Mode: "LIVE", VirtualAccountBaseURL: override + "/"})
+	if got := overridden.virtualAccountBaseURL; got != override {
+		t.Fatalf("virtual-account host override = %q, want %q", got, override)
+	}
+}
+
 func TestVerifySendsInterswitchAuthAndNormalizesRequery(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

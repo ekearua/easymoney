@@ -121,17 +121,17 @@ type merchantWalletTransactionResponse struct {
 }
 
 type merchantWalletTransactionRecord struct {
-	MerchantWalletID    int64  `json:"merchantWalletId"`
-	Narration           string `json:"narration"`
-	TransactionCode     string `json:"transactionCode"`
+	MerchantWalletID     int64  `json:"merchantWalletId"`
+	Narration            string `json:"narration"`
+	TransactionCode      string `json:"transactionCode"`
 	TransactionDirection string `json:"transactionDirection"`
-	Amount              int64  `json:"amount"`
-	ResponseCode        string `json:"responseCode"`
-	ResponseDescription string `json:"responseDescription"`
-	PaymentReference    string `json:"paymentReference"`
-	Reference           string `json:"reference"`
-	Reversed            bool   `json:"reversed"`
-	CurrencyCode        string `json:"currencyCode"`
+	Amount               int64  `json:"amount"`
+	ResponseCode         string `json:"responseCode"`
+	ResponseDescription  string `json:"responseDescription"`
+	PaymentReference     string `json:"paymentReference"`
+	Reference            string `json:"reference"`
+	Reversed             bool   `json:"reversed"`
+	CurrencyCode         string `json:"currencyCode"`
 }
 
 type merchantWalletReversalResponse struct {
@@ -235,7 +235,7 @@ func (c *Client) MerchantWalletTransactionByReference(ctx context.Context, merch
 		}
 		return ports.CustomerWalletTransaction{
 			Reference: gotReference, ResponseCode: strings.TrimSpace(record.ResponseCode),
-			Direction: strings.ToUpper(strings.TrimSpace(record.TransactionDirection)),
+			Direction:  strings.ToUpper(strings.TrimSpace(record.TransactionDirection)),
 			AmountKobo: record.Amount, CurrencyCode: strings.TrimSpace(record.CurrencyCode),
 			WalletRecordID: record.MerchantWalletID, Reversed: record.Reversed,
 		}, nil
@@ -289,8 +289,8 @@ func (c *Client) ReverseCustomerWallet(ctx context.Context, request ports.Custom
 		return errors.New("interswitch wallet: wallet ID and both transaction references are required")
 	}
 	payload := map[string]string{
-		"walletId": request.WalletID,
-		"reference": request.Reference,
+		"walletId":          request.WalletID,
+		"reference":         request.Reference,
 		"reversalReference": request.ReversalReference,
 	}
 	var response merchantWalletReversalResponse
@@ -365,4 +365,13 @@ func digitsOnly(value string) bool {
 		}
 	}
 	return true
+}
+
+func firstNonEmptyString(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
 }
