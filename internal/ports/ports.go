@@ -68,6 +68,12 @@ type TransferGateway interface {
 	Transfer(context.Context, InitializePayment) (TransferInstruction, error)
 }
 
+// DynamicTransferVerifier confirms payment into a payment-scoped virtual
+// account without relying on card-payment requery semantics.
+type DynamicTransferVerifier interface {
+	VerifyDynamicTransfer(context.Context, string, int64) (Verification, error)
+}
+
 // InteractiveMessage describes a message with reply buttons or a list.
 type InteractiveMessage struct {
 	To          string
@@ -133,6 +139,7 @@ type DataFulfilmentRequest struct {
 	PlanCode          string
 	ProviderSKU       string
 	BeneficiaryPhone  string
+	CustomerEmail     string
 	AmountKobo        int64
 }
 
@@ -147,6 +154,18 @@ type DataFulfilmentResult struct {
 type DataProvider interface {
 	FulfilData(context.Context, DataFulfilmentRequest) (DataFulfilmentResult, error)
 	CheckDataStatus(context.Context, string) (DataFulfilmentResult, error)
+}
+
+// DataCustomerValidator checks a provider-specific customer identifier before
+// a paid data order is submitted for fulfilment.
+type DataCustomerValidator interface {
+	ValidateDataCustomer(context.Context, string, string) error
+}
+
+// DataPlanValidator rejects locally configured plans that cannot be submitted
+// safely to the selected data provider.
+type DataPlanValidator interface {
+	ValidateDataPlan(string, string, int64) error
 }
 
 // IdentityVerificationRequest contains the customer details sent to an
@@ -576,13 +595,13 @@ type CustomerWalletBalance struct {
 // CustomerWalletTransaction is a provider-confirmed wallet movement used to
 // reconcile a durable local operation before updating the mirrored ledger.
 type CustomerWalletTransaction struct {
-	Reference       string
-	ResponseCode    string
-	Direction       string
-	AmountKobo      int64
-	CurrencyCode    string
-	WalletRecordID  int64
-	Reversed        bool
+	Reference      string
+	ResponseCode   string
+	Direction      string
+	AmountKobo     int64
+	CurrencyCode   string
+	WalletRecordID int64
+	Reversed       bool
 }
 
 // CustomerWalletDebitRequest carries the one-time wallet PIN only across the
