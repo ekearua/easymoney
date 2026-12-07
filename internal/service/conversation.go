@@ -30,6 +30,8 @@ const (
 	// ChannelTikTok identifies customer conversations received through the
 	// TikTok Business Messaging API (open_id/union_id identity).
 	ChannelTikTok = "tiktok"
+	// ChannelX identifies customer conversations received through X (Twitter) DMs.
+	ChannelX = "x"
 	// ChannelSMS identifies lightweight SMS-originated request-code orders.
 	ChannelSMS = "sms"
 	// ChannelAPI identifies payments initiated through the merchant Partner API.
@@ -689,19 +691,29 @@ func normalizePhone(value string) string {
 }
 
 func normalizeChannel(channel string) string {
-	if strings.EqualFold(channel, ChannelTelegram) {
+	channel = strings.TrimSpace(strings.ToLower(channel))
+	switch channel {
+	case ChannelTelegram:
 		return ChannelTelegram
-	}
-	if strings.EqualFold(channel, ChannelInstagram) {
+	case ChannelInstagram:
 		return ChannelInstagram
-	}
-	if strings.EqualFold(channel, ChannelFacebookMessenger) {
+	case ChannelFacebookMessenger:
 		return ChannelFacebookMessenger
-	}
-	if strings.EqualFold(channel, ChannelTikTok) {
+	case ChannelTikTok:
 		return ChannelTikTok
+	case ChannelX, "twitter":
+		return ChannelX
+	case ChannelSMS:
+		return ChannelSMS
+	case ChannelAPI:
+		return ChannelAPI
+	case ChannelCheckout:
+		return ChannelCheckout
+	case ChannelWhatsApp, "":
+		return ChannelWhatsApp
+	default:
+		return ChannelWhatsApp
 	}
-	return ChannelWhatsApp
 }
 
 // processMedia extracts text from media messages using OCR (images) or STT (audio).

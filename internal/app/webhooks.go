@@ -19,6 +19,7 @@ import (
 	"whatsapp-payment-demo/internal/providers/tiktok"
 	"whatsapp-payment-demo/internal/providers/vtpass"
 	"whatsapp-payment-demo/internal/providers/whatsapp"
+	xprovider "whatsapp-payment-demo/internal/providers/x"
 	"whatsapp-payment-demo/internal/service"
 	"whatsapp-payment-demo/internal/store"
 )
@@ -325,6 +326,93 @@ func (a *App) receiveTikTokWebhook(w http.ResponseWriter, r *http.Request) {
 	if fresh {
 		_ = a.store.CompleteWebhook(r.Context(), deliveryID, "accepted", "")
 	}
+	w.WriteHeader(http.StatusOK)
+}
+
+// verifyXWebhook handles X (Twitter) webhook verification. It supports CRC token
+// challenges (GET ?crc_token=...) used by X webhooks and returns the HMAC-SHA256
+// response token.
+func (a *App) verifyXWebhook(w http.ResponseWriter, r *http.Request) {
+	if !a.cfg.XEnabled || a.x == nil {
+		http.Error(w, "x disabled", http.StatusNotFound)
+		return
+	}
+	crcToken := strings.TrimSpace(r.URL.Query().Get("crc_token"))
+	if crcToken == "" {
+		http.Error(w, "missing crc_token", http.StatusBadRequest)
+		return
+	}
+	token, err := a.x.CRCResponse(crcToken)
+	if err != nil {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"response_token": token})
+}
+
+// receiveXWebhook accepts signed X DM webhook events. The signature is checked
+// against the raw body before parsing; events are recorded for dedup/audit, then
+// normalized messages are enqueued for the conversation worker.
+func (a *App) receiveXWebhook(w http.ResponseWriter, r *http.Request) {
+	if !a.cfg.XEnabled || a.x == nil {
+		http.Error(w, "x disabled", http.StatusNotFound)
+		return
+	}
+	body, err := readBody(r, 1<<20)
+	if err != nil {
+		http.Error(w, "invalid body", http.StatusBadRequest)
+		return
+	}
+	a.logWebhookBody("x", body)
+	signature := r.Header.Get("X-Twitter-Webhooks-Signature")
+	if signature == "" {
+		signature = r.Header.Get("X-X-Signature-256")
+	}
+	validationErr := a.x.ValidateSignature(body, signature)
+	messages, parseErr := xprovider.ParseInbound(body)
+	eventKey := digest(body)
+	if len(messages) > 0 && messages[0].ID != "" {
+		eventKey = messages[0].ID
+	}
+	deliveryID, _, storeErr := a.store.RecordWebhook(r.Context(), service.ChannelX, eventKey, validationErr == nil && parseErr == nil, json.RawMessage(`{}`))
+	if storeErr != nil {
+		http.Error(w, "storage error", http.StatusServiceUnavailable)
+		return
+	}
+	if validationErr != nil {
+		_ = a.store.CompleteWebhook(r.Context(), deliveryID, "rejected", "invalid signature")
+		http.Error(w, "invalid signature", http.StatusUnauthorized)
+		return
+	}
+	if parseErr != nil {
+		_ = a.store.CompleteWebhook(r.Context(), deliveryID, "failed", parseErr.Error())
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+	for _, message := range messages {
+		sender := strings.TrimSpace(message.SenderID)
+		if sender == "" {
+			continue
+		}
+		// Ignore echo/self messages when bot user id is configured.
+		if botID := a.x.BotUserID(); botID != "" && sender == botID {
+			continue
+		}
+		recipient := strings.TrimSpace(message.RecipientID)
+		if recipient == "" {
+			recipient = sender
+		}
+		if _, err := a.store.EnqueueInboundMessage(r.Context(), store.InboundMessage{
+			ID: message.ID, Channel: service.ChannelX, Sender: sender, Recipient: recipient,
+			Text: message.Text, Interactive: message.Interactive, Username: message.Username,
+			MediaType: message.MediaType, MediaID: message.MediaID, MediaURL: message.MediaURL, MediaMime: message.MediaMime, Caption: message.Caption,
+		}); err != nil {
+			_ = a.store.CompleteWebhook(r.Context(), deliveryID, "failed", err.Error())
+			http.Error(w, "storage error", http.StatusServiceUnavailable)
+			return
+		}
+	}
+	_ = a.store.CompleteWebhook(r.Context(), deliveryID, "accepted", "")
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -676,6 +764,10 @@ func vtpassWebhookSecretValid(configured, receivedHeader string) bool {
 }
 
 func (a *App) receiveVTPassWebhook(w http.ResponseWriter, r *http.Request) {
+	if a.cfg.DataProvider != "" && !strings.EqualFold(a.cfg.DataProvider, "vtpass") {
+		http.NotFound(w, r)
+		return
+	}
 	body, err := readBody(r, 1<<20)
 	if err != nil {
 		http.Error(w, "invalid body", http.StatusBadRequest)

@@ -62,15 +62,17 @@ var webFlowCatalog = map[string]webFlowMeta{
 }
 
 // WebFlowEnabled reports whether the given channel+flow pair should use the
-// browser flow. WhatsApp, Instagram, and Facebook Messenger support the
-// button link message, so all three get full web flows; Telegram and TikTok
-// keep the chat FSM (Telegram by rollout decision, TikTok because its DMs
-// restrict external link buttons), per config, per-flow override allowed.
+// browser flow. WhatsApp, Instagram, Facebook Messenger, and X support the
+// link message, so they get full web flows; Telegram and TikTok keep the chat
+// FSM (Telegram by rollout decision, TikTok because its DMs restrict external
+// link buttons), per config, per-flow override allowed.
 func (s *ConversationService) WebFlowEnabled(channel, flowType string) bool {
 	if !s.cfg.WebFlowsEnabled {
 		return false
 	}
-	if channel != ChannelWhatsApp && channel != ChannelInstagram && channel != ChannelFacebookMessenger {
+	switch channel {
+	case ChannelWhatsApp, ChannelInstagram, ChannelFacebookMessenger, ChannelX:
+	default:
 		return false
 	}
 	if _, ok := webFlowCatalog[flowType]; !ok {

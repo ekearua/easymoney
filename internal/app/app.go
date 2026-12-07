@@ -53,6 +53,7 @@ import (
 	"whatsapp-payment-demo/internal/providers/tiktok"
 	"whatsapp-payment-demo/internal/providers/vtpass"
 	"whatsapp-payment-demo/internal/providers/whatsapp"
+	xprovider "whatsapp-payment-demo/internal/providers/x"
 	"whatsapp-payment-demo/internal/ratelimit"
 	"whatsapp-payment-demo/internal/service"
 	"whatsapp-payment-demo/internal/store"
@@ -73,6 +74,7 @@ type App struct {
 	instagram             *instagram.Client
 	facebookmessenger     *facebookmessenger.Client
 	tiktok                *tiktok.Client
+	x                     *xprovider.Client
 	whatsapp              *whatsapp.Client
 	payments              *service.PaymentService
 	data                  *service.DataService
@@ -203,6 +205,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	var instagramClient *instagram.Client
 	var facebookMessengerClient *facebookmessenger.Client
 	var tiktokClient *tiktok.Client
+	var xClient *xprovider.Client
 	messengers := map[string]ports.Messenger{service.ChannelWhatsApp: whatsappClient}
 	if cfg.TelegramEnabled {
 		telegramClient = telegram.New(cfg.TelegramBotToken, cfg.TelegramAPIBase, cfg.TelegramWebhookSecret)
@@ -223,6 +226,10 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	if cfg.TikTokEnabled {
 		tiktokClient = tiktok.New(cfg.TikTokAppSecret, cfg.TikTokAccessToken, cfg.TikTokAPIBase)
 		messengers[service.ChannelTikTok] = tiktokClient
+	}
+	if cfg.XEnabled {
+		xClient = xprovider.New(cfg.XAPIBase, cfg.XBearerToken, cfg.XWebhookSecret, cfg.XBotUserID)
+		messengers[service.ChannelX] = xClient
 	}
 	paymentService := service.NewPaymentService(cfg, repository, gateways, router, logger)
 	if cfg.InterswitchWalletsEnabled {
@@ -604,7 +611,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	convo.SetProgramPursesService(programPursesService)
 	app := &App{
 		cfg: cfg, logger: logger, store: repository, interswitch: interswitchClient,
-		telegram: telegramClient, instagram: instagramClient, facebookmessenger: facebookMessengerClient, tiktok: tiktokClient,
+		telegram: telegramClient, instagram: instagramClient, facebookmessenger: facebookMessengerClient, tiktok: tiktokClient, x: xClient,
 		whatsapp: whatsappClient, payments: paymentService,
 		data:         dataService,
 		conversation: convo,
@@ -687,6 +694,11 @@ func (a *App) Download(ctx context.Context, channel, mediaID, mediaURL string) (
 			url = mediaID
 		}
 		return a.tiktok.DownloadMedia(ctx, url)
+	case service.ChannelX:
+		if a.x == nil {
+			return nil, "", errors.New("X is not configured")
+		}
+		return a.x.DownloadMedia(ctx, mediaID, mediaURL)
 	case service.ChannelSMS, service.ChannelAPI, service.ChannelCheckout:
 		return nil, "", fmt.Errorf("channel %s does not support media", channel)
 	default:
@@ -851,6 +863,8 @@ func (a *App) routes() http.Handler {
 	router.Get("/webhooks/facebookmessenger", a.verifyFacebookMessengerWebhook)
 	router.With(webhookLimit).Post("/webhooks/facebookmessenger", a.receiveFacebookMessengerWebhook)
 	router.With(webhookLimit).Post("/webhooks/tiktok", a.receiveTikTokWebhook)
+	router.Get("/webhooks/x", a.verifyXWebhook)
+	router.With(webhookLimit).Post("/webhooks/x", a.receiveXWebhook)
 	router.With(webhookLimit).Post("/webhooks/sms", a.receiveSMSWebhook)
 	router.With(webhookLimit).Post("/webhooks/sms/status", a.receiveSMSStatusWebhook)
 	router.With(webhookLimit).Post("/webhooks/interswitch", a.receiveInterswitchWebhook)
@@ -876,7 +890,7 @@ func (a *App) routes() http.Handler {
 	router.With(publicLimit).Get("/thrift/{name}", a.thriftGroup)
 	router.With(publicLimit).Get("/scan/{token}", a.scanLanding)
 	router.With(scanLimit).Post("/api/readers/scan", a.readerScan)
-	router.Handle("/static/*", http.FileServer(http.FS(web.Assets)))
+	router.Handle("/static/*", staticAssets(web.Assets))
 
 	router.Route("/api/v1", func(api chi.Router) {
 		api.Use(a.requireAPIKey)
@@ -1548,7 +1562,12 @@ func (a *App) renderAdmin(w http.ResponseWriter, name string, r *http.Request, t
 	data["Title"] = title
 	data["CSRF"] = csrfFromContext(r.Context())
 	data["AdminRole"] = adminRoleFromContext(r.Context())
+	data["AdminEmail"] = adminEmailFromContext(r.Context())
 	data["Path"] = r.URL.Path
+	if r.Header.Get("HX-Request") == "true" {
+		a.renderAdminFragment(w, name, data)
+		return
+	}
 	a.render(w, name, data)
 }
 

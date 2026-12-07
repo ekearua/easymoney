@@ -140,6 +140,14 @@ type Config struct {
 	TikTokAccessToken string
 	TikTokAPIBase     string
 
+	// X (Twitter) DM channel. Full-parity attempt over the current X API v2 DM surface.
+	// Webhook verification uses X_WEBHOOK_SECRET (HMAC-SHA256 over the raw body) when set.
+	XEnabled       bool
+	XAPIBase       string
+	XBearerToken   string
+	XWebhookSecret string
+	XBotUserID     string
+
 	// WebhookBodyLogEnabled logs the raw bytes of every inbound HTTPS webhook
 	// before signature validation. Off by default; mainly a field-debug tool to
 	// inspect the exact payload a provider (e.g. Meta's webhook tester) sends.
@@ -635,6 +643,11 @@ func Load() (Config, error) {
 		TikTokAppSecret:                  os.Getenv("TIKTOK_APP_SECRET"),
 		TikTokAccessToken:                os.Getenv("TIKTOK_ACCESS_TOKEN"),
 		TikTokAPIBase:                    strings.TrimRight(env("TIKTOK_API_BASE", "https://open.tiktokapis.com"), "/"),
+		XEnabled:                         envBool("X_ENABLED", false),
+		XAPIBase:                         strings.TrimRight(env("X_API_BASE", "https://api.x.com"), "/"),
+		XBearerToken:                     os.Getenv("X_BEARER_TOKEN"),
+		XWebhookSecret:                   os.Getenv("X_WEBHOOK_SECRET"),
+		XBotUserID:                       strings.TrimSpace(os.Getenv("X_BOT_USER_ID")),
 		WebhookBodyLogEnabled:            envBool("WEBHOOK_BODY_LOG_ENABLED", false),
 		SMSEnabled:                       envBool("SMS_ENABLED", false),
 		SMSProvider:                      env("SMS_PROVIDER", "webhook"),
