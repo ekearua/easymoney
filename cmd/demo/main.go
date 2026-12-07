@@ -145,6 +145,8 @@ func run() error {
 		return nil
 	case "sync-vtpass-data-plans":
 		return application.SyncVTPassDataPlans(ctx)
+	case "sync-interswitch-data-plans":
+		return application.SyncInterswitchDataPlans(ctx)
 	case "health":
 		return application.Health(ctx)
 	case "synthetic":
@@ -169,6 +171,6 @@ func run() error {
 		}
 		return application.RunSynthetic(ctx, source, imageOnly)
 	default:
-		return fmt.Errorf("unknown command %q; expected server, migrate, seed, reconcile, reconcile3, settle, refund, wallet-balance, wallet-withdraw, retain, rescreen, recompute-risk, monitor, reports, sync-vtpass-data-plans, health, synthetic, hash-password, random-totp-key, or random-data-key", command)
+		return fmt.Errorf("unknown command %q; expected server, migrate, seed, reconcile, reconcile3, settle, refund, wallet-balance, wallet-withdraw, retain, rescreen, recompute-risk, monitor, reports, sync-vtpass-data-plans, sync-interswitch-data-plans, health, synthetic, hash-password, random-totp-key, or random-data-key", command)
 	}
 }

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"time"
 	"context"
 	"errors"
 	"net/http"
@@ -70,8 +71,9 @@ func (a *App) agentRedeemData(r *http.Request, failure string) map[string]any {
 	agentMerchantID := agentMerchantIDFromContext(r.Context())
 	agentUserID := agentUserIDFromContext(r.Context())
 	data := map[string]any{
-		"Enabled":         a.cfg.AgentNetworkEnabled,
-		"Error":           failure,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Enabled":          a.cfg.AgentNetworkEnabled,
+		"Error":            failure,
 		"IDRequired":      a.cfg.AgentIDRequired,
 		"StepUpRequired":  a.totpAvailable(),
 		"StepUpAvailable": a.agentStepUpAvailable(r.Context(), agentUserID),
@@ -157,7 +159,7 @@ func (a *App) agentReceiptPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "receipt not found", http.StatusNotFound)
 		return
 	}
-	a.renderAgent(w, "agent_receipt.html", r, "Cash pickup receipt", map[string]any{"Receipt": receipt})
+	a.renderAgent(w, "agent_receipt.html", r, "Cash pickup receipt", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Receipt": receipt})
 }
 
 // agentStepUpAvailable reports whether the console can complete a per-payout

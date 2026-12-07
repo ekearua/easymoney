@@ -1,15 +1,68 @@
 {{define "data_orders.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main"><header class="page-header"><div><p class="eyebrow">Read only</p><h1>Data orders</h1></div></header>
-<section class="panel"><h2>Recent data orders</h2>
-<div class="table-wrap"><table><thead><tr><th>Request</th><th>User</th><th>Network</th><th>Plan</th><th>Phone</th><th>Amount</th><th>Payment</th><th>Status</th><th>Created</th></tr></thead><tbody>
-{{range .Orders}}<tr><td class="mono">{{.RequestCode}}</td><td>{{.UserName}}</td><td>{{.NetworkName}}</td><td>{{.PlanName}}</td><td>{{.BeneficiaryPhone}}</td><td>{{money .AmountKobo}}</td><td>{{.PaymentStatus}}</td><td><span class="status {{statusClass .Status}}">{{.Status}}</span></td><td>{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td></tr>
-{{else}}<tr><td colspan="9">No data orders yet.</td></tr>{{end}}</tbody></table></div></section>
-<section class="panel"><h2>Recent SMS requests</h2>
-<div class="table-wrap"><table><thead><tr><th>Message</th><th>Sender</th><th>Command</th><th>Request</th><th>Status</th><th>Body</th><th>Response</th><th>Received</th></tr></thead><tbody>
-{{range .SMSRequests}}<tr><td class="mono">{{.ID}}</td><td>{{.Sender}}</td><td>{{.Command}}</td><td class="mono">{{.RequestCode}}</td><td>{{.ProcessingStatus}}</td><td>{{.Body}}</td><td>{{.ResponseBody}}</td><td>{{.ReceivedAt.Format "02 Jan 2006 15:04"}}</td></tr>
-{{else}}<tr><td colspan="8">No SMS requests yet.</td></tr>{{end}}</tbody></table></div></section>
-</main></body></html>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content">
+<span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header">
+  <div>
+    <p class="eyebrow">Mobile data</p>
+    <h1>Data orders</h1>
+    <p class="admin-page-subtitle">Recent data purchases and inbound SMS commands.</p>
+  </div>
+  <div class="admin-page-actions">
+    {{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}
+    <a class="admin-button admin-button--secondary" href="/admin/metrics">Metrics</a>
+  </div>
+</header>
+
+<section class="admin-panel admin-panel--wide" aria-labelledby="data-orders-title">
+  <div class="admin-panel-heading">
+    <div><p class="eyebrow">Fulfilment</p><h2 id="data-orders-title">Recent data orders</h2></div>
+    <span class="admin-window">Latest 100</span>
+  </div>
+  <div class="admin-table-wrap" role="region" aria-label="Data orders" tabindex="0">
+    <table class="admin-table">
+      <thead><tr><th scope="col">Request</th><th scope="col">User</th><th scope="col">Network</th><th scope="col">Plan</th><th scope="col">Phone</th><th scope="col" class="admin-table-num">Amount</th><th scope="col">Payment</th><th scope="col">Status</th><th scope="col">Created</th></tr></thead>
+      <tbody>
+      {{range .Orders}}<tr>
+        <td class="admin-table-ref">{{.RequestCode}}</td>
+        <td><strong class="admin-table-strong">{{.UserName}}</strong>{{if .UserEmail}}<span class="admin-table-meta">{{.UserEmail}}</span>{{end}}</td>
+        <td>{{.NetworkName}}</td>
+        <td>{{.PlanName}}</td>
+        <td>{{.BeneficiaryPhone}}</td>
+        <td class="admin-table-num">{{money .AmountKobo}}</td>
+        <td>{{.PaymentStatus}}</td>
+        <td><span class="status-chip">{{.Status}}</span></td>
+        <td class="admin-table-date">{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td>
+      </tr>{{else}}<tr><td colspan="9">No data orders yet.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="admin-panel admin-panel--wide" aria-labelledby="sms-requests-title">
+  <div class="admin-panel-heading">
+    <div><p class="eyebrow">SMS commands</p><h2 id="sms-requests-title">Recent SMS requests</h2></div>
+    <span class="admin-window">Latest 100</span>
+  </div>
+  <div class="admin-table-wrap" role="region" aria-label="SMS requests" tabindex="0">
+    <table class="admin-table">
+      <thead><tr><th scope="col">Message</th><th scope="col">Sender</th><th scope="col">Command</th><th scope="col">Request</th><th scope="col">Status</th><th scope="col">Body</th><th scope="col">Response</th><th scope="col">Received</th></tr></thead>
+      <tbody>
+      {{range .SMSRequests}}<tr>
+        <td class="admin-table-ref">{{.ID}}</td>
+        <td>{{.Sender}}</td>
+        <td>{{.Command}}</td>
+        <td class="admin-table-ref">{{.RequestCode}}</td>
+        <td>{{.ProcessingStatus}}</td>
+        <td>{{.Body}}</td>
+        <td>{{.ResponseBody}}</td>
+        <td class="admin-table-date">{{.ReceivedAt.Format "02 Jan 2006 15:04"}}</td>
+      </tr>{{else}}<tr><td colspan="8">No SMS requests yet.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+</main></div></body></html>
 {{end}}

@@ -48,13 +48,15 @@ type webFlowOption struct {
 }
 
 type webFlowField struct {
-	Name     string
-	Label    string
-	Type     string // text | email | tel | number | date | amount | textarea | select | radio | hidden | upload | voice | aisearch
-	Value    string
-	Hint     string
-	Required bool
-	Options  []webFlowOption
+	Name         string
+	Label        string
+	Type         string // text | email | tel | number | date | password | amount | textarea | select | radio | hidden | upload | voice | aisearch
+	Value        string
+	Hint         string
+	Required     bool
+	Autocomplete string
+	InputMode    string
+	Options      []webFlowOption
 	// MediaPrompt is the OCR instruction sent with an upload field's image to
 	// ports.ImageReader. Voice fields always transcribe speech to text.
 	MediaPrompt string
@@ -291,6 +293,8 @@ func channelDisplayLabel(channel string) string {
 		return "TikTok"
 	case service.ChannelTelegram:
 		return "Telegram"
+	case service.ChannelX:
+		return "X"
 	default:
 		return "chat"
 	}
@@ -312,6 +316,8 @@ func (a *App) channelReturnLink(channel string) (string, string) {
 		return "https://www.tiktok.com/", label
 	case service.ChannelTelegram:
 		return "https://t.me/", label
+	case service.ChannelX:
+		return "https://x.com/messages", label
 	default:
 		return a.whatsappDeepLink(), "WhatsApp"
 	}

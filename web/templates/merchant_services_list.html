@@ -1,22 +1,24 @@
 {{define "merchant_services_list.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main class="dashboard">
-  <header class="page-header"><div><p class="eyebrow">Merchant</p><h1>Services</h1></div>
-    <a class="btn-scan" href="/merchant/services/new">+ New service</a>
-  </header>
-  {{if index . "Created"}}<div class="alert success">Service created.</div>{{end}}
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Merchant</p><h1>Services</h1><p class="admin-page-subtitle">Services offered by this merchant.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}<a class="admin-button" href="/merchant/services/new">+ New service</a></div></header>
+    <section class="admin-kpi-band" aria-label="Service summary">
+    <article class="admin-kpi-card"><p class="admin-kpi-label">Services</p><p class="admin-kpi-value">{{.TotalCount}}</p></article>
+    <article class="admin-kpi-card"><p class="admin-kpi-label">Active</p><p class="admin-kpi-value">{{.ActiveCount}}</p></article>
+    <article class="admin-kpi-card"><p class="admin-kpi-label">Inactive</p><p class="admin-kpi-value">{{.InactiveCount}}</p></article>
+  </section>{{if index . "Created"}}<div class="alert success">Service created.</div>{{end}}
   {{if index . "Saved"}}<div class="alert success">Service updated.</div>{{end}}
   {{if index . "Toggled"}}<div class="alert success">Service status updated.</div>{{end}}
   {{if .Services}}
-  <div class="table-wrap"><table><thead><tr><th>Name</th><th>Price</th><th>Available</th><th>Expires</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Name</th><th>Price</th><th>Available</th><th>Expires</th><th>Status</th><th>Actions</th></tr></thead><tbody>
   {{range .Services}}<tr>
     <td><strong>{{.Name}}</strong>{{if .Description}}<br><span class="muted">{{.Description}}</span>{{end}}</td>
     <td>{{money .UnitPriceKobo}}</td>
     <td>{{if lt .QuantityAvailable 0}}Unlimited{{else}}{{.QuantityAvailable}}{{end}}</td>
     <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "02 Jan 2006"}}{{else}}—{{end}}</td>
-    <td>{{if .IsActive}}<span class="status succeeded">Active</span>{{else}}<span class="status failed">Inactive</span>{{end}}</td>
+    <td>{{if .IsActive}}<span class="status-chip status-chip-ok"><span aria-hidden="true">&#10003;</span>Active</span>{{else}}<span class="status-chip status-chip-failed"><span aria-hidden="true">!</span>Inactive</span>{{end}}</td>
     <td>
       <a href="/merchant/services/{{.ID}}/edit">Edit</a>
       <form method="post" action="/merchant/services/{{.ID}}/toggle" class="inline">
@@ -26,6 +28,6 @@
       <a href="/merchant/services/{{.ID}}/payments">Payments</a>
     </td>
   </tr>{{end}}</tbody></table></div>
-  {{else}}<div class="panel"><p class="muted">No services yet. Create your first service or event for customers to pay for.</p></div>{{end}}
+  {{else}}<div class="admin-panel"><p class="muted">No services yet. Create your first service or event for customers to pay for.</p></div>{{end}}
 </main></div></body></html>
 {{end}}

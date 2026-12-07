@@ -20,12 +20,12 @@ func (a *App) merchantScanner(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	data := map[string]any{"Services": services}
+	data := map[string]any{"Services": services, "GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC")}
 	a.renderMerchant(w, "merchant_scanner.html", r, "Receipt scanner", data)
 }
 
 func (a *App) merchantScanPage(w http.ResponseWriter, r *http.Request) {
-	a.renderMerchant(w, "merchant_scan.html", r, "Manual scan", map[string]any{})
+	a.renderMerchant(w, "merchant_scan.html", r, "Manual scan", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC")})
 }
 
 func (a *App) merchantScanPost(w http.ResponseWriter, r *http.Request) {
@@ -36,15 +36,15 @@ func (a *App) merchantScanPost(w http.ResponseWriter, r *http.Request) {
 	merchantID := merchantIDFromContext(r.Context())
 	token := strings.TrimSpace(r.FormValue("token"))
 	if token == "" {
-		a.renderMerchant(w, "merchant_scan.html", r, "Manual scan", map[string]any{"Error": "Enter a scan token, manual code, or scan URL."})
+		a.renderMerchant(w, "merchant_scan.html", r, "Manual scan", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Error": "Enter a scan token, manual code, or scan URL."})
 		return
 	}
 	result, err := a.store.MerchantValidateScanToken(r.Context(), merchantID, token, "")
 	if err != nil {
-		a.renderMerchant(w, "merchant_scan.html", r, "Manual scan", map[string]any{"Error": "Scan validation failed."})
+		a.renderMerchant(w, "merchant_scan.html", r, "Manual scan", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Error": "Scan validation failed."})
 		return
 	}
-	a.renderMerchant(w, "merchant_scan.html", r, "Manual scan", map[string]any{"Result": result})
+	a.renderMerchant(w, "merchant_scan.html", r, "Manual scan", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Result": result})
 }
 
 func (a *App) merchantUpdateServiceWhitelist(w http.ResponseWriter, r *http.Request) {
@@ -94,8 +94,13 @@ func (a *App) merchantServicesList(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
+	var active, inactive int
+	for _, svc := range services {
+		if svc.IsActive { active++ } else { inactive++ }
+	}
 	a.renderMerchant(w, "merchant_services_list.html", r, "Services", map[string]any{
-		"Services": services, "Purchases": purchases,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Services": services, "Purchases": purchases, "TotalCount": len(services), "ActiveCount": active, "InactiveCount": inactive,
 	})
 }
 
@@ -280,7 +285,7 @@ func (a *App) merchantServicePayments(w http.ResponseWriter, r *http.Request) {
 		purchaseIDs[i] = p.ID
 	}
 	customData, _ := a.store.PurchaseCustomDataByPurchaseIDs(r.Context(), purchaseIDs)
-	a.renderMerchant(w, "merchant_service_payments.html", r, "Service payments", map[string]any{
+	a.renderMerchant(w, "merchant_service_payments.html", r, "Service payments", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Service": svc, "Purchases": purchases, "CustomData": customData,
 	})
 }
@@ -292,7 +297,21 @@ func (a *App) merchantInvoices(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_invoices.html", r, "Invoices", map[string]any{"Invoices": invoices})
+	var paid, open, other int
+	for _, inv := range invoices {
+		switch strings.ToLower(strings.TrimSpace(string(inv.Status))) {
+		case "paid", "settled", "completed":
+			paid++
+		case "open", "pending", "sent", "unpaid":
+			open++
+		default:
+			other++
+		}
+	}
+	a.renderMerchant(w, "merchant_invoices.html", r, "Invoices", map[string]any{
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Invoices": invoices, "TotalCount": len(invoices), "PaidCount": paid, "OpenCount": open, "OtherCount": other,
+	})
 }
 
 func (a *App) merchantPayments(w http.ResponseWriter, r *http.Request) {
@@ -302,7 +321,21 @@ func (a *App) merchantPayments(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_payments.html", r, "Payments", map[string]any{"Payments": payments})
+	var success, failed, pending int
+	for _, p := range payments {
+		switch strings.ToLower(strings.TrimSpace(string(p.Status))) {
+		case "success", "successful", "paid", "completed":
+			success++
+		case "failed", "abandoned", "expired":
+			failed++
+		default:
+			pending++
+		}
+	}
+	a.renderMerchant(w, "merchant_payments.html", r, "Payments", map[string]any{
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Payments": payments, "TotalCount": len(payments), "SuccessCount": success, "FailedCount": failed, "PendingCount": pending,
+	})
 }
 
 func (a *App) merchantSettings(w http.ResponseWriter, r *http.Request) {
@@ -338,6 +371,7 @@ func (a *App) merchantSettings(w http.ResponseWriter, r *http.Request) {
 	data["APIKeys"] = apiKeys
 	data["WebhookURL"] = webhookCfg.URL
 	data["WebhookSecretSet"] = webhookCfg.Secret != ""
+	data["GeneratedAtLabel"] = time.Now().UTC().Format("2 Jan 2006 15:04 UTC")
 	a.renderMerchant(w, "merchant_settings.html", r, "Payment settings", data)
 }
 
@@ -374,7 +408,7 @@ func (a *App) merchantProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_profile.html", r, "Business profile", map[string]any{"Merchant": merchant})
+	a.renderMerchant(w, "merchant_profile.html", r, "Business profile", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Merchant": merchant})
 }
 
 func (a *App) merchantUpdateProfile(w http.ResponseWriter, r *http.Request) {

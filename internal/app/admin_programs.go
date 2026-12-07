@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -40,7 +41,7 @@ func (a *App) adminPrograms(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "sponsors unavailable", http.StatusInternalServerError)
 		return
 	}
-	data := map[string]any{"Programs": programs, "Merchants": merchants, "Sponsors": sponsors}
+	data := map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Programs": programs, "Merchants": merchants, "Sponsors": sponsors}
 	if raw := strings.TrimSpace(r.URL.Query().Get("id")); raw != "" {
 		id, err := uuid.Parse(raw)
 		if err != nil {

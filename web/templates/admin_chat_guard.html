@@ -2,22 +2,21 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Compliance</p><h1>Chat content guard</h1>
-<p class="muted">Inbound chat messages are scanned for card numbers, PINs, CVVs, and OTPs. Xego never requests these in chat, so any match is refused and logged with the credential redacted ({{.Total}} total blocked attempts).</p></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Compliance</p><h1>Chat content guard</h1><p class="admin-page-subtitle">Inbound chat messages scanned for card numbers, PINs, CVVs and OTPs. {{.Total}} total blocked attempts.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Blocked attempts</h2>
-  <div class="table-wrap"><table><thead><tr><th>When</th><th>Channel</th><th>Sender</th><th>Category</th><th>Redacted message</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>When</th><th>Channel</th><th>Sender</th><th>Category</th><th>Redacted message</th></tr></thead><tbody>
   {{range .Events}}<tr>
     <td class="nowrap">{{.CreatedAt.Format "02 Jan 2006 15:04:05"}}</td>
     <td>{{.Channel}}</td>
     <td class="mono">{{.Sender}}{{if .Recipient}} → {{.Recipient}}{{end}}</td>
-    <td><span class="status warn">{{.Category}}</span></td>
+    <td><span class="status-chip status-chip--warning">{{.Category}}</span></td>
     <td class="truncate-32em" title="{{.RedactedText}}">{{.RedactedText}}</td>
   </tr>{{else}}<tr><td colspan="5">No blocked attempts yet.</td></tr>{{end}}
   </tbody></table></div>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

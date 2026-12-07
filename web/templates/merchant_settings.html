@@ -1,11 +1,11 @@
 {{define "merchant_settings.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main class="dashboard">
-  <h1>Payment settings</h1>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Merchant</p><h1>Payment settings</h1><p class="admin-page-subtitle">Payment and invoice settings.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
   {{if index . "Saved"}}<div class="alert success">Settings saved.</div>{{end}}
-  <section class="panel">
+  <section class="admin-panel">
     <form method="post" action="/merchant/settings">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
 
@@ -49,7 +49,7 @@
     </form>
   </section>
 
-  <section class="panel">
+  <section class="admin-panel">
     <h2>Two-factor authentication</h2>
     {{if .MFAEnforced}}<p>Two-step sign-in is <strong>required</strong> on this deployment, so every account passes a second step after its password.</p>{{end}}
     {{if .MFAEnrolled}}<p>Enrolled methods for your account: {{range $i, $method := .MFAMethods}}{{if $i}}, {{end}}{{$method.KindLabel}}{{end}}.</p>
@@ -57,7 +57,7 @@
     <p><a href="{{.MFAPath}}">Manage sign-in security</a></p>
   </section>
 
-  <section class="panel">
+  <section class="admin-panel">
     <h2>Partner API keys</h2>
     <p class="muted">Keys authenticate your server-to-server requests to <code>POST /api/v1/payments</code>. The full key is shown only once, right after creation.</p>
 
@@ -88,7 +88,7 @@
     </div>
     {{end}}
   </section>
-  <section class="panel">
+  <section class="admin-panel">
     <h2>Webhook notifications</h2>
     <p class="muted">We POST a signed <code>payment.succeeded</code> or <code>payment.failed</code> event to your callback URL whenever a payment terminalises. Verify the <code>X-Xego-Signature</code> header (HMAC-SHA256 of the raw body) before trusting the payload.</p>
 

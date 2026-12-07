@@ -19,7 +19,7 @@ func (a *App) merchantEventsList(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_events_list.html", r, "Events", map[string]any{
+	a.renderMerchant(w, "merchant_events_list.html", r, "Events", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Events": events,
 	})
 }
@@ -175,7 +175,7 @@ func (a *App) merchantEventTickets(w http.ResponseWriter, r *http.Request) {
 		purchaseIDs[i] = p.ID
 	}
 	customData, _ := a.store.EventPurchaseCustomDataByPurchaseIDs(r.Context(), purchaseIDs)
-	a.renderMerchant(w, "merchant_event_tickets.html", r, "Event tickets", map[string]any{
+	a.renderMerchant(w, "merchant_event_tickets.html", r, "Event tickets", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Event":      evt,
 		"Tiers":      tiers,
 		"Purchases":  purchases,

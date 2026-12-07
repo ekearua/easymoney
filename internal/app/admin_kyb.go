@@ -133,7 +133,8 @@ func (a *App) adminKYB(w http.ResponseWriter, r *http.Request) {
 		rows = append(rows, row)
 	}
 	a.renderAdmin(w, "admin_kyb.html", r, "KYB ladder & limits", map[string]any{
-		"Profiles": rows,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Profiles":         rows,
 		"Limits":   limits,
 		"Error":    r.URL.Query().Get("error"),
 		"Saved":    r.URL.Query().Get("saved"),

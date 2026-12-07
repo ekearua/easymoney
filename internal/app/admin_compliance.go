@@ -27,8 +27,9 @@ func (a *App) adminCompliance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.renderAdmin(w, "admin_compliance.html", r, "Compliance attestations", map[string]any{
-		"Cycles": cycles,
-		"Now":    time.Now(),
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Cycles":           cycles,
+		"Now":              time.Now(),
 	})
 }
 

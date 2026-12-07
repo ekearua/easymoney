@@ -1,6 +1,7 @@
 package app
 
 import (
+	"time"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -25,7 +26,7 @@ func (a *App) merchantBulkCenters(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_bulk_centers.html", r, "Payment locations", map[string]any{
+	a.renderMerchant(w, "merchant_bulk_centers.html", r, "Payment locations", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Centers": centers, "DefaultRadiusM": a.cfg.BulkRadiusM,
 		"Created": r.URL.Query().Get("created") == "1",
 	})
@@ -77,7 +78,7 @@ func (a *App) merchantBulkCenterDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_bulk_center_detail.html", r, center.Name, map[string]any{
+	a.renderMerchant(w, "merchant_bulk_center_detail.html", r, center.Name, map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Center": center, "Users": users, "Balance": balance,
 		"Error": r.URL.Query().Get("error"), "Saved": r.URL.Query().Get("saved") == "1",
 	})
@@ -200,7 +201,7 @@ func (a *App) merchantBulkBatches(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_bulk_batches.html", r, "Bulk payments", map[string]any{
+	a.renderMerchant(w, "merchant_bulk_batches.html", r, "Bulk payments", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Batches": batches, "Error": r.URL.Query().Get("error"),
 	})
 }
@@ -248,7 +249,7 @@ func (a *App) merchantBulkBatchDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	center, _ := a.store.MerchantCenterByID(r.Context(), merchantID, batch.CenterID)
-	a.renderMerchant(w, "merchant_bulk_batch_detail.html", r, "Batch "+batch.BatchNo, map[string]any{
+	a.renderMerchant(w, "merchant_bulk_batch_detail.html", r, "Batch "+batch.BatchNo, map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Batch": batch, "Items": bulkItemRows(items), "Center": center,
 	})
 }

@@ -1,12 +1,12 @@
 {{define "merchant_audit.html"}}<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} - {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Operations</p><h1>Audit log</h1></div></header>
+<title>{{.Title}} - {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Operations</p><h1>Audit log</h1><p class="admin-page-subtitle">Recent merchant audit activity.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Recent entries</h2>
-  <div class="table-wrap"><table><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Resource</th><th>IP</th><th>Details</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Resource</th><th>IP</th><th>Details</th></tr></thead><tbody>
   {{range .Entries}}<tr>
     <td class="nowrap">{{.OccurredAt.Format "02 Jan 2006 15:04:05"}}</td>
     <td>{{if .ActorEmail.Valid}}{{.ActorEmail.String}}{{else}}{{.ActorType}}{{end}}</td>

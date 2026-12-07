@@ -59,6 +59,15 @@ func (s *ConversationService) handleOnboarding(ctx context.Context, channel, rec
 		return s.sendText(ctx, channel, recipient,
 			"You're completing your profile in your browser — tap the link we sent to continue, or type CANCEL to stop.")
 	}
+	// Interswitch wallet creation requires a wallet PIN. Keep the credential out
+	// of chat entirely and force unfinished profiles through the TLS web flow.
+	if s.cfg.InterswitchWalletsEnabled && !user.OnboardingComplete {
+		if !s.WebFlowEnabled(channel, WebFlowOnboard) {
+			return s.sendText(ctx, channel, recipient,
+				"To finish setup with an Interswitch wallet, use the secure browser onboarding link. Wallet PINs cannot be collected in chat.")
+		}
+		return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowOnboard, "", "", nil)
+	}
 	if session.State == "onboard_confirm_account" {
 		return s.handleAccountConfirmation(ctx, channel, recipient, user, session, input)
 	}

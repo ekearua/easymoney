@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -32,9 +33,10 @@ func (a *App) adminPaymentScreenings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.renderAdmin(w, "admin_payment_screenings.html", r, "Payment screening", map[string]any{
-		"Holds":  holds,
-		"Recent": recent,
-		"CSRF":   csrfFromContext(r.Context()),
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Holds":            holds,
+		"Recent":           recent,
+		"CSRF":             csrfFromContext(r.Context()),
 	})
 }
 

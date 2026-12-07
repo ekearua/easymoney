@@ -668,6 +668,39 @@ func (s *Store) RequeueStalePayouts(ctx context.Context, olderThan time.Duration
 	return int(tag.RowsAffected()), nil
 }
 
+// ListProcessingPayouts returns stale processing payouts for authoritative
+// provider reconciliation before a retry can be considered.
+func (s *Store) ListProcessingPayouts(ctx context.Context, updatedBefore time.Time, limit int) ([]Payout, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT id,batch_id,merchant_id,destination_id,amount_kobo,status,
+		       COALESCE(external_ref,''),provider,attempts,last_error,ledger_journal,created_at,completed_at
+		FROM payouts
+		WHERE status='processing' AND updated_at <= $1
+		ORDER BY updated_at
+		LIMIT $2`, updatedBefore, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var payouts []Payout
+	for rows.Next() {
+		var payout Payout
+		if err := rows.Scan(
+			&payout.ID, &payout.BatchID, &payout.MerchantID, &payout.DestinationID,
+			&payout.AmountKobo, &payout.Status, &payout.ExternalRef, &payout.Provider,
+			&payout.Attempts, &payout.LastError, &payout.LedgerJournal, &payout.CreatedAt,
+			&payout.CompletedAt,
+		); err != nil {
+			return nil, err
+		}
+		payouts = append(payouts, payout)
+	}
+	return payouts, rows.Err()
+}
+
 // PayoutByID returns one payout with no joins.
 func (s *Store) PayoutByID(ctx context.Context, payoutID uuid.UUID) (Payout, error) {
 	var p Payout

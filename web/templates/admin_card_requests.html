@@ -2,21 +2,21 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Cards · issuer readiness</p><h1>Card requests</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Cards · issuer readiness</p><h1>Card requests</h1><p class="admin-page-subtitle">Physical card requests and issuer readiness gates.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-{{if .Error}}<section class="panel"><div class="alert">{{.Error}}</div></section>{{end}}
+{{if .Error}}<section class="admin-panel"><div class="alert">{{.Error}}</div></section>{{end}}
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Readiness gates
-    {{if .AllReady}}<span class="status ok">all evidenced</span>{{else}}<span class="status warn">blocked</span>{{end}}
+    {{if .AllReady}}<span class="status-chip status-chip--ok">all evidenced</span>{{else}}<span class="status-chip status-chip--warning">blocked</span>{{end}}
   </h2>
   <p class="muted">A physical card can only be marked ready when every gate below is evidenced. A gate is a statement that the underlying contract, review or procedure exists outside this platform — the console records who attested it, when, and where the evidence lives. Withdrawing a gate immediately blocks any further stock being marked ready; cards already issued can still be collected.</p>
-  <div class="table-wrap"><table><thead><tr><th>Gate</th><th>Status</th><th>Evidence</th><th>Attested</th><th>Record</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Gate</th><th>Status</th><th>Evidence</th><th>Attested</th><th>Record</th></tr></thead><tbody>
   {{range .Gates}}<tr>
     <td><strong>{{.Label}}</strong><br><span class="small-text">{{.Help}}</span></td>
-    <td>{{if .Ready}}<span class="status ok">ready</span>{{else}}<span class="status disabled">not ready</span>{{end}}</td>
+    <td>{{if .Ready}}<span class="status-chip status-chip--ok">ready</span>{{else}}<span class="status-chip status-chip--skipped">not ready</span>{{end}}</td>
     <td>{{if .EvidenceRef}}<span class="mono">{{.EvidenceRef}}</span>{{else}}—{{end}}{{if .Note}}<br><span class="small-text">{{.Note}}</span>{{end}}</td>
     <td>{{if .AttestedAt}}{{date .AttestedAt}}<br><span class="small-text">{{.AttestedBy}}</span>{{else}}—{{end}}</td>
     <td>
@@ -32,9 +32,9 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Awaiting review or handover ({{len .Requests}})</h2>
-  <div class="table-wrap"><table><thead><tr><th>Reference</th><th>Customer</th><th>Cardholder</th><th>Area</th><th>Status</th><th>Requested</th><th>Action</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Reference</th><th>Customer</th><th>Cardholder</th><th>Area</th><th>Status</th><th>Requested</th><th>Action</th></tr></thead><tbody>
   {{range .Requests}}<tr>
     <td class="mono">{{.Reference}}</td>
     <td><a class="mono" href="/admin/kyc/{{.UserID}}">{{printf "%.8s…" .UserID}}</a><br><span class="small-text">{{.Channel}}</span></td>
@@ -81,9 +81,9 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Issued stock awaiting collection ({{len .Ready}})</h2>
-  <div class="table-wrap"><table><thead><tr><th>Reference</th><th>Cardholder</th><th>Area</th><th>Agent</th><th>Issuer ref</th><th>Ready</th><th>Code</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Reference</th><th>Cardholder</th><th>Area</th><th>Agent</th><th>Issuer ref</th><th>Ready</th><th>Code</th></tr></thead><tbody>
   {{range .Ready}}<tr>
     <td class="mono">{{.Reference}}</td>
     <td>{{.CardholderName}}</td>
@@ -102,9 +102,9 @@
   <p class="muted">Codes are stored only as salted digests and are delivered to the customer through the encrypted outbox. The customer shows the code to the agent; the agent inspects a government photo ID and records only its type.</p>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Collected ({{len .Collected}})</h2>
-  <div class="table-wrap"><table><thead><tr><th>Reference</th><th>Cardholder</th><th>Area</th><th>Agent</th><th>ID inspected</th><th>Collected</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Reference</th><th>Cardholder</th><th>Area</th><th>Agent</th><th>ID inspected</th><th>Collected</th></tr></thead><tbody>
   {{range .Collected}}<tr>
     <td class="mono">{{.Reference}}</td>
     <td>{{.CardholderName}}</td>
@@ -116,5 +116,5 @@
   </tbody></table></div>
   <p class="muted">Only the ID type is recorded. Identity-document numbers are never captured, stored or displayed by this workflow.</p>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

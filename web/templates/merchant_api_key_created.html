@@ -1,10 +1,10 @@
 {{define "merchant_api_key_created.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main class="admin-main">
-  <h1>API key created</h1>
-  <section class="panel">
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Merchant</p><h1>API key created</h1><p class="admin-page-subtitle">Copy this key now; it will not be shown again.</p></div></header>
+  <section class="admin-panel">
     <div class="alert success">
       <p><strong>Copy this key now &mdash; it is shown only once and cannot be recovered.</strong></p>
     </div>

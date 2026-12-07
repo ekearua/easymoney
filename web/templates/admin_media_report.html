@@ -2,25 +2,36 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Operations</p><h1>Channel media extraction</h1>
-<p>OCR and speech-to-text outcomes for inbound customer media since {{.Report.Since.Format "02 Jan 2006 15:04"}}. Attempts are every image or voice message received; failures are provider errors and empty extractions. AI tokens are the provider's reported usage for the extraction calls.</p></div></header>
-<section class="metrics">
-  <article><span>Extraction attempts</span><strong>{{.Report.TotalAttempts}}</strong></article>
-  <article><span>AI tokens (7d)</span><strong>{{.Report.TotalTokens}}</strong></article>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Operations</p><h1>Channel media extraction</h1><p class="admin-page-subtitle">OCR and speech-to-text outcomes for inbound customer media.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
+<section class="admin-kpi-band" aria-label="Media extraction totals">
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Extraction attempts</span>
+    <strong class="admin-kpi-value">{{.Report.TotalAttempts}}</strong>
+    <span class="admin-kpi-note">Images and voice messages</span>
+  </article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">AI tokens (7d)</span>
+    <strong class="admin-kpi-value">{{.Report.TotalTokens}}</strong>
+    <span class="admin-kpi-note">Provider-reported usage</span>
+  </article>
   {{range .Report.Totals}}
-  <article><span>{{.Channel}} · {{.MediaKind}}</span><strong>{{.Successes}}/{{.Attempts}}</strong></article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">{{.Channel}} · {{.MediaKind}}</span>
+    <strong class="admin-kpi-value">{{.Successes}}/{{.Attempts}}</strong>
+    <span class="admin-kpi-note">Successes / attempts</span>
+  </article>
   {{end}}
 </section>
-<section class="panel">
+<section class="admin-panel">
   <h2>AI cost per day</h2>
   {{if .TokenTrend}}{{.TokenTrend}}{{else}}<p class="muted">No extraction window to chart yet.</p>{{end}}
   <p class="muted">Bars are per-day AI extraction cost; highlighted bars are near-peak spikes. Hover a bar for the exact tokens and the estimated naira figure.</p>
 </section>
-<section class="panel">
+<section class="admin-panel">
   <h2>Per channel · last 7 days</h2>
-  <div class="table-wrap"><table><thead><tr><th>Channel</th><th>Media</th><th>Attempts</th><th>Successes</th><th>Failures</th><th>Success rate</th><th>AI tokens</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Channel</th><th>Media</th><th>Attempts</th><th>Successes</th><th>Failures</th><th>Success rate</th><th>AI tokens</th></tr></thead><tbody>
   {{range .Report.Totals}}
     <tr>
       <td><strong>{{.Channel}}</strong></td><td>{{.MediaKind}}</td><td>{{.Attempts}}</td>
@@ -31,9 +42,9 @@
   {{end}}
   </tbody></table></div>
 </section>
-<section class="panel">
+<section class="admin-panel">
   <h2>Per day</h2>
-  <div class="table-wrap"><table><thead><tr><th>Day</th><th>Channel</th><th>Media</th><th>Attempts</th><th>Successes</th><th>Failures</th><th>AI tokens</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Day</th><th>Channel</th><th>Media</th><th>Attempts</th><th>Successes</th><th>Failures</th><th>AI tokens</th></tr></thead><tbody>
   {{range .Report.PerChannelDay}}
     <tr>
       <td>{{.Day.Format "02 Jan"}}</td><td>{{.Channel}}</td><td>{{.MediaKind}}</td>
@@ -44,5 +55,5 @@
   {{end}}
   </tbody></table></div>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

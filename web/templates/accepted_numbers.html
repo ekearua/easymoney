@@ -2,12 +2,12 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Configuration</p><h1>Accepted Invoice Numbers</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Configuration</p><h1>Accepted Invoice Numbers</h1><p class="admin-page-subtitle">Phone numbers that may receive demo invoices. Leave empty to accept all numbers.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
-  <p class="muted">Phone numbers listed here can receive demo invoices. One number per line. Leave empty to accept all numbers.</p>
+<section class="admin-panel">
+  <p class="admin-panel-note">One number per line.</p>
   <form method="post" action="/admin/accepted-numbers">
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">
     <label for="numbers">Accepted phone numbers (one per line)</label>
@@ -17,16 +17,16 @@
   </form>
 </section>
 
-<section class="panel">
-  <h2>Current list</h2>
+<section class="admin-panel">
+  <div class="admin-panel-heading"><div><p class="eyebrow">Current list</p><h2>Configured numbers</h2></div></div>
   {{if .Numbers}}
-  <table><thead><tr><th>Phone Number</th></tr></thead><tbody>
-  {{range .Numbers}}<tr><td class="mono">{{.}}</td></tr>
+  <div class="admin-table-wrap" role="region" aria-label="Accepted numbers" tabindex="0"><table class="admin-table"><thead><tr><th scope="col">Phone number</th></tr></thead><tbody>
+  {{range .Numbers}}<tr><td class="admin-table-ref">{{.}}</td></tr>
   {{else}}<tr><td>No numbers configured.</td></tr>{{end}}
-  </tbody></table>
+  </tbody></table></div>
   {{else}}
-  <p class="muted">No numbers configured. All phone numbers are currently accepted for invoices.</p>
+  <div class="admin-table-empty"><strong>No numbers configured.</strong><p>All phone numbers are currently accepted for invoices.</p></div>
   {{end}}
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

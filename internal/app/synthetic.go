@@ -68,6 +68,8 @@ type SyntheticPanel struct {
 	FailedRuns    int
 	FailingStages []string
 	Outbox        string
+	OutboxPending int64
+	OutboxOldest  string
 	OutboxStale   bool
 }
 
@@ -96,6 +98,10 @@ func buildSyntheticPanel(summary store.SyntheticCheckSummary, backlog store.Outb
 		Source:        summary.LastSource,
 		Title:         "Synthetic checks — no run recorded yet",
 		Outbox:        syntheticOutboxLabel(backlog, now),
+		OutboxPending: backlog.Pending,
+	}
+	if backlog.OldestPendingAt != nil {
+		panel.OutboxOldest = FormatAge(now.Sub(*backlog.OldestPendingAt))
 	}
 	if summary.LastRanAt != nil {
 		panel.RanAt = FormatAge(now.Sub(*summary.LastRanAt)) + " ago"

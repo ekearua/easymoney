@@ -22,6 +22,10 @@ whatsapp-payment-demo
 *.pdf
 *.png
 *.docx
+
+# Approved Instagram carousel exports
+!/docs/social\ media/instagram-refresh/*.png
+
 # Cloudflare tunnel debugging scratch
 *.ps1
 *.vbs

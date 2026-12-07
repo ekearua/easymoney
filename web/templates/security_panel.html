@@ -10,11 +10,11 @@
     <p class="muted">Two-step sign-in is not set up for your account yet.</p>
   {{end}}
 
-  <section class="panel">
+  <section class="admin-panel">
     <h2>Your sign-in methods</h2>
     {{if .Factors}}
-    <div class="table-wrap">
-    <table><thead><tr><th>Method</th><th>Name</th><th>Added</th><th>Last used</th><th></th></tr></thead><tbody>
+    <div class="admin-table-wrap">
+    <table class="admin-table"><thead><tr><th>Method</th><th>Name</th><th>Added</th><th>Last used</th><th></th></tr></thead><tbody>
       {{range .Factors}}
       <tr>
         <td>{{.KindLabel}}</td>
@@ -41,7 +41,7 @@
     {{end}}
   </section>
 
-  <section class="panel">
+  <section class="admin-panel">
     <h2>Add a method</h2>
     {{if .TotpAvailable}}
     <form method="post" action="{{.Paths.TOTPStart}}">
@@ -76,7 +76,7 @@
   </section>
 
   {{if .Factors}}
-  <section class="panel">
+  <section class="admin-panel">
     <h2>Lost a device?</h2>
     <p class="muted">Remove every method and enroll again from a device you still hold.</p>
     <form method="post" action="{{.Paths.RevokeAll}}">

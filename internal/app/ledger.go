@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"whatsapp-payment-demo/internal/store"
 )
@@ -37,7 +38,8 @@ func (a *App) adminLedger(w http.ResponseWriter, r *http.Request) {
 		total += b.NetKobo
 	}
 	a.renderAdmin(w, "admin_ledger.html", r, "Ledger", map[string]any{
-		"Entries":        entries,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Entries":          entries,
 		"Balances":       balances,
 		"ChainCount":     count,
 		"ChainBroken":    broken,

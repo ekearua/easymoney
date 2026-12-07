@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"whatsapp-payment-demo/internal/fraud"
 	"whatsapp-payment-demo/internal/store"
@@ -34,7 +35,8 @@ func (a *App) adminFraud(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.renderAdmin(w, "admin_fraud.html", r, "Fraud queue", map[string]any{
-		"Alerts":     alerts,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Alerts":           alerts,
 		"Cases":      cases,
 		"AlertRails": []string{fraud.RailPayment, fraud.RailDispute, fraud.RailRefund, fraud.RailPayout},
 		"AlertRail":  alertRail,

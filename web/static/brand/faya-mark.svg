@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 934 938" width="934" height="938" role="img" aria-label="Faya">
+  <title>Faya</title>
+  <defs>
+    <linearGradient id="fayaUpper" gradientUnits="userSpaceOnUse" x1="0" y1="225" x2="933" y2="115">
+      <stop offset="0" stop-color="#F96501"/><stop offset="1" stop-color="#D45501"/>
+    </linearGradient>
+    <linearGradient id="fayaLower" gradientUnits="userSpaceOnUse" x1="0" y1="821" x2="933" y2="606">
+      <stop offset="0" stop-color="#FFB130"/><stop offset="1" stop-color="#FB9F02"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fayaUpper)" d="M 53.0 565.5 A 59.1 59.1 0 0 1 -0.5 506.0 L -0.5 228.0 A 234.8 234.8 0 0 1 191.3 5.8 A 229.9 229.9 0 0 1 239.0 -0.5 L 822.0 -0.5 A 117.4 117.4 0 0 1 909.5 187.0 L 557.5 529.7 A 682.1 682.1 0 0 1 486.4 473.1 L 367.8 390.7 A 89.7 89.7 0 0 0 250.0 400.5 L 102.5 549.0 L 86.5 560.0 A 57.1 57.1 0 0 1 53.0 565.5 Z"/>
+  <path fill="url(#fayaLower)" d="M 695.0 937.5 L 96.1 936.4 A 112.7 112.7 0 0 1 25.5 753.0 L 276.8 504.3 L 290.0 500.5 L 306.5 502.0 L 318.0 507.5 L 328.3 519.2 L 333.5 537.0 A 380.2 380.2 0 0 0 335.0 602.5 L 344.0 619.5 L 358.8 629.7 L 371.0 632.5 L 565.9 631.4 A 121.9 121.9 0 0 0 632.5 594.0 L 853.2 378.7 L 873.1 371.6 L 894.3 373.2 A 51.8 51.8 0 0 1 916.0 385.5 L 927.7 402.8 L 932.5 421.0 L 933.5 695.0 A 246.6 246.6 0 0 1 695.0 937.5 Z"/>
+</svg>

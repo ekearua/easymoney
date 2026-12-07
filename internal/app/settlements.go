@@ -360,6 +360,7 @@ func (a *App) adminSettlements(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.renderAdmin(w, "admin_settlements.html", r, "Settlements", map[string]any{
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Accounts":         accounts,
 		"Batches":          batches,
 		"Payouts":          payouts,
@@ -461,10 +462,8 @@ func (a *App) runSettlementDispatcher(ctx context.Context) {
 	if err := a.settlements.DispatchPending(ctx); err != nil {
 		a.logger.WarnContext(ctx, "settlement dispatcher failed", "error", err)
 	}
-	if requeued, err := a.store.RequeueStalePayouts(ctx, 30*time.Minute); err != nil {
-		a.logger.WarnContext(ctx, "requeue stale payouts failed", "error", err)
-	} else if requeued > 0 {
-		a.logger.InfoContext(ctx, "requeued stale payouts", "count", requeued)
+	if err := a.settlements.ReconcileStalePayouts(ctx, 30*time.Minute); err != nil {
+		a.logger.WarnContext(ctx, "reconcile stale payouts failed", "error", err)
 	}
 	if a.walletPayouts != nil {
 		if err := a.walletPayouts.Maintain(ctx); err != nil {

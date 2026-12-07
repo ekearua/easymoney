@@ -2,17 +2,17 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Compliance</p><h1>Customer identity ladder</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Compliance</p><h1>Customer identity ladder</h1><p class="admin-page-subtitle">KYC profiles and risk bands.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Tier distribution</h2>
   <p>L0 {{index .ByTier "L0"}} · L1 {{index .ByTier "L1"}} · L2 {{index .ByTier "L2"}} · L3 {{index .ByTier "L3"}}</p>
   <p class="muted">CBN three-tier framework (L1 = CBN Tier 1, L2 = CBN Tier 2, L3 = CBN Tier 3). Ladder rules are enforced by <span class="mono">internal/kyc</span>: advancement is adjacent and evidence-gated; downgrades are audited. Risk bands drive CDD vs EDD. <a href="/admin/network">Trust network →</a></p>
 </section>
 
-{{if .Suggestions}}<section class="panel">
+{{if .Suggestions}}<section class="admin-panel">
   <h2>Rule tuning suggestions</h2>
   <p class="small-text">The feedback loop at work: rules whose labelled false-positive share over the last 7 days crossed the configured threshold. Suggestions never change limits on their own — thresholds are config-owned (TUNING_FP_PERCENT / TUNING_MIN_LABELLED).</p>
   <ul>
@@ -20,9 +20,9 @@
   </ul>
 </section>{{end}}
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Review queue</h2>
-  <div class="table-wrap"><table><thead><tr><th>Case</th><th>User</th><th>Requested tier</th><th>Reason</th><th>Opened</th><th>Decision</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Case</th><th>User</th><th>Requested tier</th><th>Reason</th><th>Opened</th><th>Decision</th></tr></thead><tbody>
   {{range .Cases}}<tr>
     <td>#{{.ID}} · {{.CaseType}}</td>
     <td><a class="mono" href="/admin/kyc/{{.UserID}}">{{.UserID}}</a></td>
@@ -61,14 +61,14 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Transaction alerts</h2>
   <p class="muted">Raised by the C14 monitoring engine across every rail — velocity, structuring (bounded by the CTR reporting threshold), round amounts, and high-risk counterparties. The reference opens the exact payment, bank credit, refund, or payout behind the alert.</p>
   <p class="muted">Rail:
     {{if .AlertRail}}<a href="/admin/kyc">all</a>{{else}}<strong>all</strong>{{end}}
     {{range .AlertRails}} · {{if eq . $.AlertRail}}<strong>{{.}}</strong>{{else}}<a href="/admin/kyc?rail={{.}}">{{.}}</a>{{end}}{{end}}
   </p>
-  <div class="table-wrap"><table><thead><tr><th>Rule</th><th>Rail</th><th>Severity</th><th>User</th><th>Reference</th><th>Status</th><th>Details</th><th>Raised</th><th>Action</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Rule</th><th>Rail</th><th>Severity</th><th>User</th><th>Reference</th><th>Status</th><th>Details</th><th>Raised</th><th>Action</th></tr></thead><tbody>
   {{range .Alerts}}<tr>
     <td class="mono">{{.Rule}}</td>
     <td class="mono">{{with index .Details "rails"}}{{printf "%v" .}}{{else}}—{{end}}</td>
@@ -107,9 +107,9 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Profiles</h2>
-  <div class="table-wrap"><table><thead><tr><th>User</th><th>Tier</th><th>Risk</th><th>Devices</th><th>Screening</th><th>Evidence</th><th>Updated</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>User</th><th>Tier</th><th>Risk</th><th>Devices</th><th>Screening</th><th>Evidence</th><th>Updated</th></tr></thead><tbody>
   {{range .Profiles}}<tr>
     <td><a class="mono" href="/admin/kyc/{{.UserID}}">{{printf "%.8s…" .UserID}}</a></td>
     <td><strong>{{.Tier}}</strong>{{if or .CountryISO .ExpectedVolumeBand}}<br><small class="muted">{{if .CountryISO}}{{.CountryISO}}{{else}}—{{end}} · {{if .ExpectedVolumeBand}}{{.ExpectedVolumeBand}}{{else}}—{{end}}</small>{{end}}</td>
@@ -122,5 +122,5 @@
   {{else}}<tr><td colspan="7">No KYC profiles yet.</td></tr>{{end}}
   </tbody></table></div>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

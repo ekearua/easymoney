@@ -239,10 +239,12 @@ func (a *App) securityPage(scope string) http.HandlerFunc {
 			"MFAPath":           summary["MFAPath"],
 		}
 		if scope == store.MFAScopeMerchant {
+			data["GeneratedAtLabel"] = time.Now().UTC().Format("2 Jan 2006 15:04 UTC")
 			a.renderMerchant(w, "merchant_security.html", r, "Sign-in security", data)
 			return
 		}
 		if scope == store.MFAScopeAgent {
+			data["GeneratedAtLabel"] = time.Now().UTC().Format("2 Jan 2006 15:04 UTC")
 			a.renderAgent(w, "agent_security.html", r, "Sign-in security", data)
 			return
 		}

@@ -63,6 +63,7 @@ type WalletPayoutService struct {
 	cfg          config.Config
 	store        *store.Store
 	provider     ports.PayoutProvider
+	reconciler   ports.PayoutReconciler
 	nameEnquirer AccountNameEnquirer
 	logger       *slog.Logger
 
@@ -93,6 +94,9 @@ func NewWalletPayoutService(cfg config.Config, repository *store.Store, provider
 	s := &WalletPayoutService{
 		cfg: cfg, store: repository, provider: provider,
 		nameEnquirer: nameEnquirer, logger: logger,
+	}
+	if reconciler, ok := provider.(ports.PayoutReconciler); ok {
+		s.reconciler = reconciler
 	}
 	for _, o := range opts {
 		o(s)
@@ -251,6 +255,18 @@ func (s *WalletPayoutService) Dispatch(ctx context.Context, payout store.WalletP
 		AmountKobo:    claim.PayoutKobo,
 		Currency:      "NGN",
 	})
+	request := ports.PayoutRequest{
+		Reference:  claim.ID.String(),
+		AmountKobo: claim.PayoutKobo,
+		Currency:   "NGN",
+	}
+	if s.reconciler != nil && (err != nil || result.Status == "succeeded" || result.Status == "pending") {
+		result, err = reconcilePayoutResult(ctx, s.reconciler, request)
+		if err != nil {
+			s.logger.WarnContext(ctx, "wallet cash-out reconciliation failed; leaving payout processing", "payout_id", claim.ID, "error", err)
+			return s.store.WalletPayoutByID(ctx, claim.ID)
+		}
+	}
 	if err != nil {
 		if errors.Is(err, ports.ErrPayoutPending) {
 			s.logger.InfoContext(ctx, "wallet cash-out pending provider confirmation", "payout_id", claim.ID)
@@ -260,6 +276,10 @@ func (s *WalletPayoutService) Dispatch(ctx context.Context, payout store.WalletP
 		if ferr := s.store.FailWalletPayout(ctx, claim.ID, err.Error()); ferr != nil {
 			s.logger.WarnContext(ctx, "record wallet cash-out failure", "payout_id", claim.ID, "error", ferr)
 		}
+		return s.store.WalletPayoutByID(ctx, claim.ID)
+	}
+	if result.Status == "pending" {
+		s.logger.InfoContext(ctx, "wallet cash-out remains pending provider confirmation", "payout_id", claim.ID, "message", result.Message)
 		return s.store.WalletPayoutByID(ctx, claim.ID)
 	}
 	if result.Status != "succeeded" {
@@ -297,10 +317,14 @@ func (s *WalletPayoutService) DispatchPending(ctx context.Context) error {
 // remain, reverse those that have exhausted their attempts (returning the money
 // to the wallet), requeue stale in-flight rows, and dispatch queued work.
 func (s *WalletPayoutService) Maintain(ctx context.Context) error {
-	if requeued, err := s.store.RequeueStaleWalletPayouts(ctx, 30*time.Minute); err != nil {
-		s.logger.WarnContext(ctx, "requeue stale wallet cash-outs failed", "error", err)
-	} else if requeued > 0 {
-		s.logger.InfoContext(ctx, "requeued stale wallet cash-outs", "count", requeued)
+	if s.reconciler == nil {
+		if requeued, err := s.store.RequeueStaleWalletPayouts(ctx, 30*time.Minute); err != nil {
+			s.logger.WarnContext(ctx, "requeue stale wallet cash-outs failed", "error", err)
+		} else if requeued > 0 {
+			s.logger.InfoContext(ctx, "requeued stale wallet cash-outs", "count", requeued)
+		}
+	} else if err := s.reconcileStaleWalletPayouts(ctx, 30*time.Minute); err != nil {
+		s.logger.WarnContext(ctx, "reconcile stale wallet cash-outs failed", "error", err)
 	}
 
 	failed, err := s.store.ListFailedWalletPayouts(ctx, 50)
@@ -322,6 +346,37 @@ func (s *WalletPayoutService) Maintain(ctx context.Context) error {
 		s.logger.InfoContext(ctx, "wallet cash-out reversed to wallet", "payout_id", payout.ID)
 	}
 	return s.DispatchPending(ctx)
+}
+
+func (s *WalletPayoutService) reconcileStaleWalletPayouts(ctx context.Context, olderThan time.Duration) error {
+	payouts, err := s.store.ListProcessingWalletPayouts(ctx, time.Now().Add(-olderThan), 100)
+	if err != nil {
+		return err
+	}
+	for _, payout := range payouts {
+		result, err := reconcilePayoutResult(ctx, s.reconciler, ports.PayoutRequest{
+			Reference:  payout.ID.String(),
+			AmountKobo: payout.PayoutKobo,
+			Currency:   "NGN",
+		})
+		if err != nil {
+			s.logger.WarnContext(ctx, "reconcile stale wallet cash-out", "payout_id", payout.ID, "error", err)
+			continue
+		}
+		switch result.Status {
+		case "succeeded":
+			if err := s.store.CompleteWalletPayout(ctx, payout.ID, result.ExternalRef); err != nil {
+				s.logger.WarnContext(ctx, "complete reconciled wallet cash-out", "payout_id", payout.ID, "error", err)
+			}
+		case "failed":
+			if err := s.store.FailWalletPayout(ctx, payout.ID, result.Message); err != nil {
+				s.logger.WarnContext(ctx, "fail reconciled wallet cash-out", "payout_id", payout.ID, "error", err)
+			}
+		default:
+			s.logger.InfoContext(ctx, "stale wallet cash-out remains pending", "payout_id", payout.ID, "message", result.Message)
+		}
+	}
+	return nil
 }
 
 // Reverse returns a failed cash-out to the customer's wallet.

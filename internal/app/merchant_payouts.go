@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -64,8 +65,22 @@ func (a *App) merchantPayouts(w http.ResponseWriter, r *http.Request) {
 		rows = append(rows, row)
 	}
 	notice := r.URL.Query().Get("notice")
+	var paid, pending, failed int
+	for _, row := range rows {
+		switch strings.ToLower(strings.TrimSpace(row.PayoutStatus)) {
+		case "paid", "completed", "success":
+			paid++
+		case "failed", "rejected", "cancelled":
+			failed++
+		case "":
+			// no payout requested yet
+		default:
+			pending++
+		}
+	}
 	a.renderMerchant(w, "merchant_payouts.html", r, "Payouts", map[string]any{
-		"Rows":            rows,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Rows":             rows, "TotalCount": len(rows), "PaidCount": paid, "PendingCount": pending, "FailedCount": failed,
 		"BatchNo":         strings.TrimSpace(r.URL.Query().Get("batch")),
 		"Notice":          merchantPayoutNotice(notice),
 		"ShowStepUp":      notice == "step-up-required",

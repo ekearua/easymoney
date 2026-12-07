@@ -176,8 +176,8 @@ func (a *App) interswitchCheckout(w http.ResponseWriter, r *http.Request) {
 }
 
 // transferInstructions renders the DVA details (account number, bank, expiry)
-// the customer transfers into. Confirmation still arrives through the
-// Interswitch webhook + authoritative requery path.
+// the customer transfers into. The return page or webhook is only a signal;
+// payment verification queries the dedicated virtual-account status endpoint.
 func (a *App) transferInstructions(w http.ResponseWriter, r *http.Request) {
 	reference := strings.TrimSpace(chi.URLParam(r, "reference"))
 	payment, err := a.store.PaymentByReference(r.Context(), reference)

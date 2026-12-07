@@ -1,12 +1,11 @@
 {{define "merchant_scan.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main class="dashboard">
-  <h1>Receipt scanner</h1>
-  <p class="muted">Scan a customer's QR code with your camera or enter the code manually.</p>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Merchant</p><h1>Receipt scanner</h1><p class="admin-page-subtitle">Scan a customer's QR code with your camera or enter the code manually.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-  <section class="panel">
+  <section class="admin-panel">
     <h2>Scan with camera</h2>
     <p class="muted" id="scan-status">Position a receipt QR code inside the frame. The scan validates automatically.</p>
     <div class="scanner-wrapper">
@@ -18,7 +17,7 @@
     </div>
   </section>
 
-  <section class="panel">
+  <section class="admin-panel">
     <h2>Enter code manually</h2>
     <form method="post" action="/merchant/scan" id="scan-form">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
@@ -32,8 +31,8 @@
   {{if .Error}}<div class="alert">{{.Error}}</div>{{end}}
 
   {{if .Result}}
-  <section class="panel">
-    <h2>Result: <span class="status {{statusClass .Result.Status}}">{{.Result.Status}}</span></h2>
+  <section class="admin-panel">
+    <h2>Result: <span class="status-chip">{{.Result.Status}}</span></h2>
     <dl class="result-dl">
       <div><dt>Receipt type</dt><dd>{{.Result.ReceiptType}}</dd></div>
       <div><dt>Service</dt><dd>{{.Result.ServiceName}}</dd></div>

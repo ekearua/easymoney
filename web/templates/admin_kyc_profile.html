@@ -1,11 +1,11 @@
 {{define "admin_kyc_profile.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Trust Fabric · profile</p><h1>{{if .DisplayName}}{{.DisplayName}}{{else}}Profile{{end}}</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Trust Fabric</p><h1>Profile</h1><p class="admin-page-subtitle">Customer identity profile.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
+<section class="admin-panel">
   <p><span class="mono">{{.UserID}}</span></p>
   <p>Tier <strong>{{.Profile.Tier}}</strong> · Risk band <span class="status {{if or (eq .Profile.RiskBand "medium") (eq .Profile.RiskBand "high")}}warn{{else}}ok{{end}}">{{.Profile.RiskBand}}</span> · score {{.Profile.RiskScore | printf "%.0f"}} · last screening {{if .Profile.LastScreeningDecision}}{{.Profile.LastScreeningDecision}}{{else}}—{{end}}</p>
   <p>Country of residence {{if .Profile.CountryISO}}<span class="mono">{{.Profile.CountryISO}}</span>{{else}}—{{end}} · Expected volume band {{if .Profile.ExpectedVolumeBand}}{{.Profile.ExpectedVolumeBand}}{{else}}—{{end}}</p>
@@ -14,10 +14,10 @@
 </section>
 
 {{if .SubjectLinks}}
-<section class="panel">
+<section class="admin-panel">
   <h2>Identity links</h2>
   <p class="small-text">This subject shares a device, settlement account, or channel identifier value with another identity. See the full picture at <a href="/admin/network">Trust network</a>.</p>
-  <div class="table-wrap"><table><thead><tr><th>Kind</th><th>Shared fact</th><th>Linked identity</th><th>Last seen</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Kind</th><th>Shared fact</th><th>Linked identity</th><th>Last seen</th></tr></thead><tbody>
   {{range .SubjectLinks}}<tr>
     <td>{{.LinkKind}}</td>
     <td class="mono">{{.MaskedValue}}</td>
@@ -29,10 +29,10 @@
 {{end}}
 
 {{if .HasPaymentPrefs}}
-<section class="panel">
+<section class="admin-panel">
   <h2>Saved payment methods</h2>
   <p class="small-text">The rails the payer was last offered first. These are choices only — no card data is stored.</p>
-  <div class="table-wrap"><table><thead><tr><th>Rail</th><th>Surface</th><th>Scope</th><th>Merchant</th><th>Updated</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Rail</th><th>Surface</th><th>Scope</th><th>Merchant</th><th>Updated</th></tr></thead><tbody>
   {{range .PaymentPrefs}}<tr>
     <td>{{if eq .Rail "interswitch"}}Card checkout{{else if eq .Rail "bank_transfer"}}Bank transfer{{else if eq .Rail "wallet"}}Wallet{{else}}{{.Rail}}{{end}}</td>
     <td>{{if eq .Channel "whatsapp"}}chat{{else}}{{.Channel}}{{end}}</td>
@@ -44,16 +44,16 @@
 </section>
 {{end}}
 {{if not .HasPaymentPrefs}}
-<section class="panel">
+<section class="admin-panel">
   <h2>Saved payment methods</h2>
   <p class="small-text">No remembered rails yet for this payer.</p>
 </section>
 {{end}}
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Trust timeline</h2>
   {{if not .Timeline}}<p>No alerts, device sightings, or audit entries for this profile yet.</p>{{end}}
-  {{if .Timeline}}<div class="table-wrap"><table><thead><tr><th>When</th><th>Kind</th><th>Event</th><th>Detail</th></tr></thead><tbody>
+  {{if .Timeline}}<div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>When</th><th>Kind</th><th>Event</th><th>Detail</th></tr></thead><tbody>
   {{range .Timeline}}<tr>
     <td class="nowrap">{{.When.Format "02 Jan 2006 15:04"}}</td>
     <td><span class="status {{if eq .Kind "alert"}}warn{{else if eq .Kind "device"}}{{else}}ok{{end}}">{{.Kind}}</span></td>
@@ -62,5 +62,5 @@
   </tr>{{end}}
   </tbody></table></div>{{end}}
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

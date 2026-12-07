@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -51,7 +52,8 @@ func (a *App) merchantRecords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.renderMerchant(w, "merchant_records.html", r, "Recipient records", map[string]any{
-		"Rows": rows, "Filter": filter, "Count": count, "Centers": centers,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Rows":             rows, "Filter": filter, "Count": count, "Centers": centers,
 		"LocationEnabled": settings.LocationRequired,
 		"Page":            page, "HasNext": page*pageSize < count,
 		"Saved": r.URL.Query().Get("saved"), "Error": r.URL.Query().Get("error"),
@@ -79,7 +81,7 @@ func (a *App) merchantRecordDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "record unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_record_detail.html", r, recipient.DisplayName+" · record", map[string]any{
+	a.renderMerchant(w, "merchant_record_detail.html", r, recipient.DisplayName+" � record", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Recipient": recipient, "Summary": summary, "History": history, "Centers": centers,
 		"LocationEnabled": settings.LocationRequired,
 		"Saved":           r.URL.Query().Get("saved") == "1", "Error": r.URL.Query().Get("error"),

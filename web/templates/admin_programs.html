@@ -2,11 +2,11 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Restricted funds</p><h1>Programs</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Restricted funds</p><h1>Programs</h1><p class="admin-page-subtitle">Restricted program funds.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
+<section class="admin-panel">
   <p class="muted">A program is a sponsor's restricted money: the sponsor funds it, enrolled beneficiaries each hold a <strong>purse</strong>, and that purse can only be spent at the merchants on this allow-list. Money in a purse cannot be withdrawn to a bank account or sent to another person — it is a separate ledger account precisely so that is true by construction.</p>
   <form method="post" action="/admin/programs" class="stack">
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">
@@ -26,7 +26,7 @@
   {{if not .Sponsors}}<p class="muted">No sponsors approved yet — approve one below before creating a program.</p>{{end}}
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Sponsor merchants</h2>
   <p class="muted">Only approved sponsors can own restricted-fund programs and use the sponsor console. Approving a merchant here is what enables its access; revoking removes the console without touching its programs or balances.</p>
   <form method="post" action="/admin/programs/sponsor" class="stack">
@@ -61,7 +61,7 @@
   {{else}}<p class="muted">No sponsors approved yet.</p>{{end}}
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Existing programs</h2>
   {{if .Programs}}
   <table>
@@ -74,7 +74,7 @@
         <td>{{.SponsorName}}</td>
         <td>{{.PurposeLabel}}</td>
         <td>{{if .DefaultValidityDays}}{{.DefaultValidityDays}} days{{else}}no expiry{{end}}</td>
-        <td><span class="status {{statusClass .Status}}">{{.Status}}</span></td>
+        <td><span class="status-chip">{{.Status}}</span></td>
         <td><a href="/admin/programs?id={{.ID}}">Open</a></td>
       </tr>
     {{end}}
@@ -84,7 +84,7 @@
 </section>
 
 {{with .Program}}
-<section class="panel">
+<section class="admin-panel">
   <h2>{{.Name}} <span class="muted">({{.Code}})</span></h2>
   <p class="muted">Sponsor: <strong>{{.SponsorName}}</strong>{{if .PurposeLabel}} · {{.PurposeLabel}}{{end}}{{if .Description}} · {{.Description}}{{end}}</p>
   <form method="post" action="/admin/programs/{{.ID}}/status" class="stack">
@@ -101,7 +101,7 @@
 </section>
 
 {{with $.Summary}}
-<section class="panel">
+<section class="admin-panel">
   <h2>Roll-up</h2>
   <table>
     <tbody>
@@ -117,7 +117,7 @@
 </section>
 {{end}}
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Approved merchants</h2>
   <p class="muted">Only these merchants can be paid from this program's purses. Blocking is immediate and applies to payments already drafted.</p>
   <form method="post" action="/admin/programs/{{.ID}}/merchants" class="stack">
@@ -139,7 +139,7 @@
         <td>{{.MerchantName}} <span class="muted">{{.MerchantSlug}}</span></td>
         <td>
           {{if .RemovedAt}}<span class="status">removed</span>
-          {{else}}<span class="status {{statusClass .Status}}">{{.Status}}</span>{{end}}
+          {{else}}<span class="status-chip">{{.Status}}</span>{{end}}
         </td>
         <td>{{.BlockReason}}</td>
         <td>
@@ -162,7 +162,7 @@
   {{else}}<p class="muted">No merchants approved yet — this program cannot fund anything until at least one is.</p>{{end}}
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Beneficiaries</h2>
   <p class="muted">A beneficiary must be enrolled before a purse can be opened for them. Removing an enrollment does not claw back money already granted.</p>
   <form method="post" action="/admin/programs/{{.ID}}/enroll" class="stack">
@@ -178,7 +178,7 @@
       <tr>
         <td>{{if .UserName}}{{.UserName}}{{else}}{{.UserID}}{{end}}</td>
         <td>{{.UserPhone}}</td>
-        <td><span class="status {{statusClass .Status}}">{{.Status}}</span></td>
+        <td><span class="status-chip">{{.Status}}</span></td>
         <td>{{date .EnrolledAt}}</td>
       </tr>
     {{end}}
@@ -187,7 +187,7 @@
   {{else}}<p class="muted">No beneficiaries enrolled yet.</p>{{end}}
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Purses</h2>
   {{if $.Purses}}
   <table>
@@ -200,7 +200,7 @@
         <td>{{money .BalanceKobo}}</td>
         <td>{{if .ExpiresAt}}{{date .ExpiresAt}}{{else}}no expiry{{end}}</td>
         <td>{{money .ReturnedKobo}}</td>
-        <td><span class="status {{statusClass .Status}}">{{.Status}}</span></td>
+        <td><span class="status-chip">{{.Status}}</span></td>
       </tr>
     {{end}}
     </tbody>
@@ -208,5 +208,5 @@
   {{else}}<p class="muted">No purses opened yet. A purse is created automatically the first time a disbursement reaches an enrolled beneficiary.</p>{{end}}
 </section>
 {{end}}
-</main></body></html>
+</main></div></body></html>
 {{end}}

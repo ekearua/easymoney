@@ -629,6 +629,30 @@ func (s *Store) ListPayments(ctx context.Context, limit int) ([]PaymentView, err
 	return s.listPayments(ctx, `ORDER BY p.created_at DESC LIMIT $1`, limit)
 }
 
+// ListPaymentsByFilter returns recent attempts for one dashboard status
+// filter. Unrecognized filters fall back to the unfiltered list so a stale or
+// hand-edited URL can never hide every row.
+func (s *Store) ListPaymentsByFilter(ctx context.Context, filter string, limit int) ([]PaymentView, error) {
+	return s.listPayments(ctx, paymentFilterClause(filter)+` ORDER BY p.created_at DESC LIMIT $1`, limit)
+}
+
+// paymentFilterClause maps a dashboard filter to a WHERE fragment. "failed"
+// deliberately includes abandoned and expired attempts: they are unsuccessful
+// outcomes an operator needs to see together, while the KPI counts only rows
+// whose status is literally failed.
+func paymentFilterClause(filter string) string {
+	switch filter {
+	case "succeeded":
+		return `WHERE p.status='succeeded'`
+	case "pending":
+		return `WHERE p.status IN ('draft','awaiting_confirmation','initialized','pending')`
+	case "failed":
+		return `WHERE p.status IN ('failed','abandoned','expired')`
+	default:
+		return ``
+	}
+}
+
 func (s *Store) listPayments(ctx context.Context, suffix string, args ...any) ([]PaymentView, error) {
 	query := `
 		SELECT p.id,p.user_id,p.merchant_id,p.amount_kobo,p.currency,p.status,p.provider,
@@ -664,7 +688,7 @@ func (s *Store) listPayments(ctx context.Context, suffix string, args ...any) ([
 // UnresolvedPayments returns initialized attempts that need provider reconciliation.
 func (s *Store) UnresolvedPayments(ctx context.Context, olderThan time.Time, limit int) ([]PaymentView, error) {
 	return s.listPayments(ctx, `
-		WHERE p.provider='interswitch' AND p.status IN ('initialized','pending') AND p.updated_at < $1
+		WHERE p.provider IN ('interswitch','bank_transfer') AND p.status IN ('initialized','pending') AND p.updated_at < $1
 		ORDER BY p.updated_at LIMIT $2`, olderThan, limit)
 }
 

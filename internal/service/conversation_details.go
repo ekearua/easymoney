@@ -191,6 +191,9 @@ func (s *ConversationService) standingAccountNote(ctx context.Context, userID uu
 	if err != nil || strings.TrimSpace(account.AccountNumber) == "" {
 		return "Your standing account number is being provisioned."
 	}
+	if s.cfg.InterswitchWalletsEnabled && account.ProvisioningStatus != "provisioned" {
+		return "Your Interswitch wallet and linked account are still being provisioned. No deposit account number is ready yet."
+	}
 	bank := strings.TrimSpace(account.BankName)
 	if bank == "" {
 		bank = "Interswitch"

@@ -1,13 +1,15 @@
 {{define "merchant_bulk_centers.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main class="dashboard">
-  <header class="page-header"><div><p class="eyebrow">Merchant</p><h1>Payment locations</h1></div>
-    <a class="btn-scan" href="/merchant/bulk/batches">Bulk batches</a>
-  </header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Merchant</p><h1>Payment locations</h1><p class="admin-page-subtitle">Bulk payment locations and recipients.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}<a class="admin-button admin-button-secondary" href="/merchant/bulk/batches">Bulk batches</a></div></header>
+<section class="admin-kpi-band" aria-label="Payment location summary">
+  <article class="admin-kpi-card"><p class="admin-kpi-label">Locations</p><p class="admin-kpi-value">{{len .Centers}}</p></article>
+</section>
+
   {{if .Created}}<div class="alert success">Location saved.</div>{{end}}
-  <div class="panel">
+  <div class="admin-panel">
     <h2>New location</h2>
     <form method="post" action="/merchant/bulk/centers">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
@@ -19,7 +21,7 @@
     </form>
   </div>
   {{if .Centers}}
-  <div class="table-wrap"><table><thead><tr><th>Name</th><th>Coordinates</th><th>Radius</th><th>Recipients</th><th>Actions</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Name</th><th>Coordinates</th><th>Radius</th><th>Recipients</th><th>Actions</th></tr></thead><tbody>
   {{range .Centers}}<tr>
     <td><strong>{{.Name}}</strong></td>
     <td>{{.Latitude}}, {{.Longitude}}</td>
@@ -33,6 +35,6 @@
       </form>
     </td>
   </tr>{{end}}</tbody></table></div>
-  {{else}}<div class="panel"><p class="muted">No locations yet. Add one to start a bulk payment.</p></div>{{end}}
+  {{else}}<div class="admin-panel"><p class="muted">No locations yet. Add one to start a bulk payment.</p></div>{{end}}
 </main></div></body></html>
 {{end}}

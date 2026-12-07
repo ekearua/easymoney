@@ -46,7 +46,8 @@ func (a *App) adminSIEM(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.renderAdmin(w, "admin_siem.html", r, "SIEM Event Log", map[string]any{
-		"Events":        events,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Events":           events,
 		"Filter":        filter,
 		"MerchantNames": merchantNames,
 		"Result":        r.URL.Query().Get("result"),

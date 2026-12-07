@@ -29,10 +29,11 @@ var ErrStepUpRequired = errors.New("step-up authentication required")
 // SettlementService orchestrates the settlement lifecycle for merchants and
 // the dispatch worker.
 type SettlementService struct {
-	store    *store.Store
-	provider ports.PayoutProvider
-	feeBps   int
-	logger   *slog.Logger
+	store      *store.Store
+	provider   ports.PayoutProvider
+	reconciler ports.PayoutReconciler
+	feeBps     int
+	logger     *slog.Logger
 
 	payoutMinKobo      int64
 	payoutMaxKobo      int64
@@ -62,6 +63,9 @@ func NewSettlementService(repository *store.Store, provider ports.PayoutProvider
 		logger = slog.Default()
 	}
 	s := &SettlementService{store: repository, provider: provider, feeBps: feeBps, logger: logger}
+	if reconciler, ok := provider.(ports.PayoutReconciler); ok {
+		s.reconciler = reconciler
+	}
 	for _, o := range opts {
 		o(s)
 	}
@@ -283,6 +287,13 @@ func (s *SettlementService) dispatch(ctx context.Context, payout store.Payout) (
 		Currency:      "NGN",
 	}
 	result, err := s.provider.Payout(ctx, req)
+	if s.reconciler != nil && (err != nil || result.Status == "succeeded" || result.Status == "pending") {
+		result, err = reconcilePayoutResult(ctx, s.reconciler, req)
+		if err != nil {
+			s.logger.Warn("payout reconciliation failed; leaving payout processing", "payout_id", payout.ID, "error", err)
+			return s.store.PayoutByID(ctx, payout.ID)
+		}
+	}
 	if err != nil {
 		if errors.Is(err, ports.ErrPayoutPending) {
 			s.logger.Info("payout pending provider confirmation", "batch", claim.Batch.BatchNo)
@@ -290,6 +301,10 @@ func (s *SettlementService) dispatch(ctx context.Context, payout store.Payout) (
 		}
 		s.logger.Error("payout provider call failed", "batch", claim.Batch.BatchNo, "error", err)
 		_ = s.store.FailPayout(ctx, payout.ID, err.Error())
+		return s.store.PayoutByID(ctx, payout.ID)
+	}
+	if result.Status == "pending" {
+		s.logger.Info("payout remains pending provider confirmation", "batch", claim.Batch.BatchNo, "message", result.Message)
 		return s.store.PayoutByID(ctx, payout.ID)
 	}
 	if result.Status != "succeeded" {
@@ -306,6 +321,46 @@ func (s *SettlementService) dispatch(ctx context.Context, payout store.Payout) (
 	}
 	s.logger.Info("payout settled", "batch", claim.Batch.BatchNo, "external_ref", result.ExternalRef)
 	return s.store.PayoutByID(ctx, payout.ID)
+}
+
+// ReconcileStalePayouts checks ambiguous processing rows before they can be
+// re-dispatched. When the rail cannot report a final, matching outcome, the
+// payout remains processing for another reconciliation pass.
+func (s *SettlementService) ReconcileStalePayouts(ctx context.Context, olderThan time.Duration) error {
+	if s.reconciler == nil {
+		_, err := s.store.RequeueStalePayouts(ctx, olderThan)
+		return err
+	}
+
+	cutoff := time.Now().Add(-olderThan)
+	payouts, err := s.store.ListProcessingPayouts(ctx, cutoff, 100)
+	if err != nil {
+		return err
+	}
+	for _, payout := range payouts {
+		result, err := reconcilePayoutResult(ctx, s.reconciler, ports.PayoutRequest{
+			Reference:  payout.ID.String(),
+			AmountKobo: payout.AmountKobo,
+			Currency:   "NGN",
+		})
+		if err != nil {
+			s.logger.Warn("stale payout reconciliation failed", "payout_id", payout.ID, "error", err)
+			continue
+		}
+		switch result.Status {
+		case "succeeded":
+			if err := s.store.CompletePayout(ctx, payout.ID, result.ExternalRef); err != nil {
+				s.logger.Warn("complete reconciled payout", "payout_id", payout.ID, "error", err)
+			}
+		case "failed":
+			if err := s.store.FailPayout(ctx, payout.ID, result.Message); err != nil {
+				s.logger.Warn("fail reconciled payout", "payout_id", payout.ID, "error", err)
+			}
+		default:
+			s.logger.Info("stale payout remains pending", "payout_id", payout.ID, "message", result.Message)
+		}
+	}
+	return nil
 }
 
 // DispatchPending settles every queued payout. It is called by the worker tick

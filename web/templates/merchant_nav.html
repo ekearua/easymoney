@@ -8,9 +8,9 @@
     <div class="admin-sidebar-header">
       <label for="merchant-sidebar-toggle" class="admin-sidebar-close" aria-label="Close menu">✕</label>
       {{if $isBulk}}
-        {{if or (eq $role "owner") (eq $role "payments")}}<a class="admin-sidebar-brand" href="/merchant/payables">{{.AppName}}</a>{{else if eq $role "records"}}<a class="admin-sidebar-brand" href="/merchant/records">{{.AppName}}</a>{{else}}<a class="admin-sidebar-brand" href="/merchant/payables">{{.AppName}}</a>{{end}}
+        {{if or (eq $role "owner") (eq $role "payments")}}<a class="admin-sidebar-brand" href="/merchant/payables"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{else if eq $role "records"}}<a class="admin-sidebar-brand" href="/merchant/records"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{else}}<a class="admin-sidebar-brand" href="/merchant/payables"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{end}}
       {{else}}
-        {{if eq $role "records"}}<a class="admin-sidebar-brand" href="/merchant/records">{{.AppName}}</a>{{else if eq $role "payments"}}<a class="admin-sidebar-brand" href="/merchant/payables">{{.AppName}}</a>{{else}}<a class="admin-sidebar-brand" href="/merchant/scanner">{{.AppName}}</a>{{end}}
+        {{if eq $role "records"}}<a class="admin-sidebar-brand" href="/merchant/records"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{else if eq $role "payments"}}<a class="admin-sidebar-brand" href="/merchant/payables"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{else}}<a class="admin-sidebar-brand" href="/merchant/scanner"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{end}}
       {{end}}
     </div>
     <nav class="admin-sidebar-nav">

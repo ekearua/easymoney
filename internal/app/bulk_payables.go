@@ -1,6 +1,7 @@
 package app
 
 import (
+	"time"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -23,7 +24,7 @@ func (a *App) merchantAudit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "audit unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_audit.html", r, "Audit log", map[string]any{
+	a.renderMerchant(w, "merchant_audit.html", r, "Audit log", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Entries": entries,
 	})
 }
@@ -56,7 +57,7 @@ func (a *App) merchantPayables(w http.ResponseWriter, r *http.Request) {
 	if merchant, err := a.store.MerchantByID(r.Context(), merchantID); err == nil && strings.TrimSpace(merchant.WalletAccountNumber) != "" {
 		merchantWalletAccount = merchant.WalletAccountNumber
 	}
-	a.renderMerchant(w, "merchant_payables.html", r, "Payable recipients", map[string]any{
+	a.renderMerchant(w, "merchant_payables.html", r, "Payable recipients", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Rows": rows, "Filter": filter, "Count": count, "Settings": settings,
 		"Error": r.URL.Query().Get("error"), "Role": merchantRoleFromContext(r.Context()),
 		"WalletBalance": summary.WalletBalance, "HasWallet": summary.HasWallet,
@@ -89,7 +90,7 @@ func (a *App) merchantPayableDetail(w http.ResponseWriter, r *http.Request) {
 	summary, _ := a.store.RecipientPaymentSummary(r.Context(), merchantID, id)
 	history, _ := a.store.RecipientPaymentHistory(r.Context(), merchantID, id, 50)
 	settings, _ := a.store.MerchantBulkSettings(r.Context(), merchantID)
-	a.renderMerchant(w, "merchant_payable_detail.html", r, "Recipient payments", map[string]any{
+	a.renderMerchant(w, "merchant_payable_detail.html", r, "Recipient payments", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Recipient": recipient, "Summary": summary, "History": history,
 		"LocationEnabled": settings.LocationRequired,
 	})
@@ -164,7 +165,7 @@ func (a *App) merchantPayableBatchReview(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "batch unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_payable_batch.html", r, "Batch "+batch.BatchNo, map[string]any{
+	a.renderMerchant(w, "merchant_payable_batch.html", r, "Batch "+batch.BatchNo, map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Batch": batch, "Approval": approval, "Items": bulkItemRows(items),
 		"Error": r.URL.Query().Get("error"), "Approved": r.URL.Query().Get("approved") == "1",
 	})

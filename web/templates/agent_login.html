@@ -5,11 +5,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Agent login · {{.AppName}}</title>
-  <link rel="stylesheet" href="/static/styles.css">
-</head>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css">
+<script src="/static/htmx.min.js" defer></script></head>
 <body class="login-body">
-  <main class="login-card">
-    <p class="eyebrow">Agent console</p>
+  <main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+    <img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32" class="login-mark"><p class="eyebrow">Agent console</p>
     <h1>{{.AppName}}</h1>
     <p class="muted">Sign in to pay out cash pickups.</p>
     {{if .Error}}<div class="alert">{{.Error}}</div>{{end}}

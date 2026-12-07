@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net/http"
 	"strings"
+	"time"
 
 	"whatsapp-payment-demo/internal/domain"
 	"whatsapp-payment-demo/internal/store"
@@ -29,8 +30,9 @@ func (a *App) adminMediaReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.renderAdmin(w, "admin_media_report.html", r, "Channel media", map[string]any{
-		"Report":     report,
-		"TokenTrend": mediaTokenTrendSVG(tokenDays, a.cfg.AITokensPerNGN),
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Report":           report,
+		"TokenTrend":       mediaTokenTrendSVG(tokenDays, a.cfg.AITokensPerNGN),
 	})
 }
 

@@ -137,7 +137,15 @@
     input.parentNode.insertBefore(wrapper, input.nextSibling);
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('input[type="date"], input[type="datetime-local"]').forEach(enhance);
+  function enhanceAll(root) {
+    (root || document).querySelectorAll('input[type="date"], input[type="datetime-local"]').forEach(enhance);
+  }
+
+  // htmx swaps the admin main region without reloading the page, so date
+  // inputs that arrive in the new content must be enhanced here as well.
+  window.fayaEnhanceDatePickers = enhanceAll;
+  document.addEventListener('DOMContentLoaded', function () { enhanceAll(document); });
+  document.addEventListener('htmx:afterSwap', function (event) {
+    enhanceAll(event.detail && event.detail.target ? event.detail.target : document);
   });
 })();

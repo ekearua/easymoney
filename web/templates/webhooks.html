@@ -1,9 +1,57 @@
 {{define "webhooks.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main"><header class="page-header"><div><p class="eyebrow">Provider events</p><h1>Webhooks</h1></div></header>
-<div class="table-wrap"><table><thead><tr><th>Provider</th><th>Event key</th><th>Signature</th><th>Processing</th><th>Error</th><th>Received</th></tr></thead><tbody>
-{{range .Webhooks}}<tr><td>{{.Provider}}</td><td class="mono">{{.EventKey}}</td><td>{{if .SignatureValid}}Valid{{else}}Rejected{{end}}</td><td>{{.ProcessingStatus}}</td><td>{{.ErrorMessage}}</td><td>{{.ReceivedAt.Format "02 Jan 2006 15:04:05"}}</td></tr>
-{{else}}<tr><td colspan="6">No webhook deliveries yet.</td></tr>{{end}}</tbody></table></div></main></body></html>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content">
+<span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header">
+  <div>
+    <p class="eyebrow">Provider events</p>
+    <h1>Webhooks</h1>
+    <p class="admin-page-subtitle">Inbound provider notifications and their processing outcome.</p>
+  </div>
+  <div class="admin-page-actions">
+    {{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}
+    <a class="admin-button admin-button--secondary" href="/admin/metrics">Metrics</a>
+  </div>
+</header>
+
+{{if .WebhooksUnavailable}}
+<section class="admin-availability-notice" aria-label="Data availability">
+  <strong>Some data is unavailable.</strong>
+  <span>Webhook deliveries could not be loaded; this is not an empty inbox.</span>
+</section>
+{{end}}
+
+<section class="admin-panel admin-panel--wide" aria-labelledby="webhooks-title">
+  <div class="admin-panel-heading">
+    <div><p class="eyebrow">Delivery log</p><h2 id="webhooks-title">Webhook deliveries</h2></div>
+    <span class="admin-window">Latest 100</span>
+  </div>
+  {{if .WebhooksUnavailable}}
+  <div class="admin-unavailable"><strong>Webhook deliveries could not be loaded.</strong><p>Retry, or check the server logs for the failed query.</p></div>
+  {{else if .Webhooks}}
+  <div class="admin-table-wrap" role="region" aria-label="Webhook deliveries" tabindex="0">
+    <table class="admin-table">
+      <thead><tr><th scope="col">Provider</th><th scope="col">Event key</th><th scope="col">Signature</th><th scope="col">Processing</th><th scope="col">Error</th><th scope="col">Received</th></tr></thead>
+      <tbody>
+      {{range .Webhooks}}<tr>
+        <td><strong class="admin-table-strong">{{.Provider}}</strong></td>
+        <td class="admin-table-ref">{{.EventKey}}</td>
+        <td><span class="status-chip {{if .SignatureValid}}status-chip--ok{{else}}status-chip--failed{{end}}"><span aria-hidden="true">{{if .SignatureValid}}✓{{else}}×{{end}}</span> {{if .SignatureValid}}Valid{{else}}Rejected{{end}}</span></td>
+        <td><span class="status-chip">{{.ProcessingStatus}}</span></td>
+        <td>{{if .ErrorMessage}}{{.ErrorMessage}}{{else}}<span class="admin-table-muted">—</span>{{end}}</td>
+        <td class="admin-table-date">{{.ReceivedAt.Format "02 Jan 2006 15:04:05"}}</td>
+      </tr>{{else}}<tr><td colspan="6">No webhook deliveries yet.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="admin-table-empty">
+    <strong>No webhook deliveries yet.</strong>
+    <p>Provider notifications appear here as they are received and verified.</p>
+  </div>
+  {{end}}
+</section>
+</main></div></body></html>
 {{end}}

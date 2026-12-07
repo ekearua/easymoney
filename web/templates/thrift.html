@@ -1,23 +1,29 @@
 {{define "thrift.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main"><header class="page-header"><div><p class="eyebrow">Rotational contributions</p><h1>Thrift</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span><header class="admin-page-header"><div><p class="eyebrow">Rotational contributions</p><h1>Thrift</h1><p class="admin-page-subtitle">Thrift groups, contributions and simulated payouts.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section><h2>Groups</h2>
-<div class="table-wrap"><table><thead><tr><th>Name</th><th>Creator</th><th>Invite</th><th>Amount</th><th>Frequency</th><th>Members</th><th>Status</th><th>Cycle</th></tr></thead><tbody>
-{{range .Groups}}<tr><td>{{.Name}}</td><td>{{.CreatorName}}</td><td class="mono">{{.InviteCode}}</td><td>{{money .ContributionAmountKobo}}</td><td>{{.Frequency}}</td><td>{{.MemberCount}}/{{.TargetMemberCount}}</td><td><span class="status {{statusClass .Status}}">{{.Status}}</span></td><td>{{.CurrentCycle}}</td></tr>
-{{else}}<tr><td colspan="8">No thrift groups yet.</td></tr>{{end}}</tbody></table></div></section>
+<section class="admin-panel admin-panel--wide">
+  <div class="admin-panel-heading"><div><p class="eyebrow">Groups</p><h2>Thrift groups</h2></div><span class="admin-window">All</span></div>
+  <div class="admin-table-wrap" role="region" aria-label="Thrift groups" tabindex="0"><table class="admin-table"><thead><tr><th scope="col">Name</th><th scope="col">Creator</th><th scope="col">Invite</th><th scope="col" class="admin-table-num">Amount</th><th scope="col">Frequency</th><th scope="col">Members</th><th scope="col">Status</th><th scope="col">Cycle</th></tr></thead><tbody>
+  {{range .Groups}}<tr><td><strong class="admin-table-strong">{{.Name}}</strong></td><td>{{.CreatorName}}</td><td class="admin-table-ref">{{.InviteCode}}</td><td class="admin-table-num">{{money .ContributionAmountKobo}}</td><td>{{.Frequency}}</td><td>{{.MemberCount}}/{{.TargetMemberCount}}</td><td><span class="status-chip">{{.Status}}</span></td><td>{{.CurrentCycle}}</td></tr>
+  {{else}}<tr><td colspan="8">No thrift groups yet.</td></tr>{{end}}</tbody></table></div>
+</section>
 
-<section><h2>Contributions</h2>
-<div class="table-wrap"><table><thead><tr><th>Group</th><th>Cycle</th><th>Member</th><th>Amount</th><th>Status</th><th>Payment</th><th>Updated</th></tr></thead><tbody>
-{{range .Contributions}}<tr><td>{{.GroupName}}</td><td>{{.CycleNumber}}</td><td>{{.MemberName}}</td><td>{{money .AmountKobo}}</td><td><span class="status {{statusClass .Status}}">{{.Status}}</span></td><td>{{if .PaymentID.Valid}}{{.PaymentStatus}}{{else}}Not started{{end}}</td><td>{{.UpdatedAt.Format "02 Jan 2006 15:04"}}</td></tr>
-{{else}}<tr><td colspan="7">No thrift contributions yet.</td></tr>{{end}}</tbody></table></div></section>
+<section class="admin-panel admin-panel--wide">
+  <div class="admin-panel-heading"><div><p class="eyebrow">Contributions</p><h2>Contributions</h2></div><span class="admin-window">All</span></div>
+  <div class="admin-table-wrap" role="region" aria-label="Thrift contributions" tabindex="0"><table class="admin-table"><thead><tr><th scope="col">Group</th><th scope="col">Cycle</th><th scope="col">Member</th><th scope="col" class="admin-table-num">Amount</th><th scope="col">Status</th><th scope="col">Payment</th><th scope="col">Updated</th></tr></thead><tbody>
+  {{range .Contributions}}<tr><td>{{.GroupName}}</td><td>{{.CycleNumber}}</td><td>{{.MemberName}}</td><td class="admin-table-num">{{money .AmountKobo}}</td><td><span class="status-chip">{{.Status}}</span></td><td>{{if .PaymentID.Valid}}{{.PaymentStatus}}{{else}}Not started{{end}}</td><td class="admin-table-date">{{.UpdatedAt.Format "02 Jan 2006 15:04"}}</td></tr>
+  {{else}}<tr><td colspan="7">No thrift contributions yet.</td></tr>{{end}}</tbody></table></div>
+</section>
 
-<section><h2>Simulated payouts</h2>
-<div class="table-wrap"><table><thead><tr><th>Group</th><th>Cycle</th><th>Recipient</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>
-{{range .Payouts}}<tr><td>{{.GroupName}}</td><td>{{.CycleNumber}}</td><td>{{.PayoutMemberName}}</td><td>{{money .AmountKobo}}</td><td><span class="status {{statusClass .Status}}">{{.Status}}</span></td><td>{{if eq .Status "pending"}}<form method="post" action="/admin/thrift/payouts/{{.ID}}/complete"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button type="submit">Mark completed</button></form>{{else}}Completed{{end}}</td></tr>
-{{else}}<tr><td colspan="6">No simulated payouts yet.</td></tr>{{end}}</tbody></table></div></section>
+<section class="admin-panel admin-panel--wide">
+  <div class="admin-panel-heading"><div><p class="eyebrow">Payouts</p><h2>Simulated payouts</h2></div><span class="admin-window">All</span></div>
+  <div class="admin-table-wrap" role="region" aria-label="Simulated payouts" tabindex="0"><table class="admin-table"><thead><tr><th scope="col">Group</th><th scope="col">Cycle</th><th scope="col">Recipient</th><th scope="col" class="admin-table-num">Amount</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
+  {{range .Payouts}}<tr><td>{{.GroupName}}</td><td>{{.CycleNumber}}</td><td>{{.PayoutMemberName}}</td><td class="admin-table-num">{{money .AmountKobo}}</td><td><span class="status-chip">{{.Status}}</span></td><td>{{if eq .Status "pending"}}<form method="post" action="/admin/thrift/payouts/{{.ID}}/complete"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button type="submit" class="admin-button admin-button--secondary">Mark completed</button></form>{{else}}Completed{{end}}</td></tr>
+  {{else}}<tr><td colspan="6">No simulated payouts yet.</td></tr>{{end}}</tbody></table></div>
+</section>
 
-</main></body></html>
+</main></div></body></html>
 {{end}}

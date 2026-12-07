@@ -250,7 +250,8 @@ func (a *App) adminReports(w http.ResponseWriter, r *http.Request) {
 	_ = reports.AIFCSV(&aifBuf, bundle.AIF, bundle.GeneratedAt)
 	clocks, overdue := a.filingClockViews(r.Context(), time.Now().UTC())
 	a.renderAdmin(w, "admin_reports.html", r, "Regulator reports", map[string]any{
-		"Bundle":       bundle,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Bundle":           bundle,
 		"AIF":          bundle.AIF,
 		"STRCSV":       strBuf.String(),
 		"CTRCSV":       ctrBuf.String(),

@@ -1,9 +1,80 @@
 {{define "users.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main"><header class="page-header"><div><p class="eyebrow">Read only</p><h1>Users</h1></div></header>
-<div class="table-wrap"><table><thead><tr><th>Name</th><th>Level</th><th>WhatsApp</th><th>Telegram</th><th>Email</th><th>Verification</th><th>Onboarded</th><th>Created</th></tr></thead><tbody>
-{{range .Users}}<tr><td>{{.DisplayName}}</td><td>{{.AccountLevel}}</td><td>{{maskPII .WhatsAppNumber}}</td><td>{{if .TelegramUsername}}@{{.TelegramUsername}}{{else if .TelegramChatID.Valid}}{{maskPII .TelegramChatID.String}}{{end}}</td><td>{{maskPII .Email}}</td><td>{{.VerificationLevel}}</td><td>{{if .OnboardingComplete}}Yes{{else}}No{{end}}</td><td>{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td></tr>
-{{else}}<tr><td colspan="8">No users yet.</td></tr>{{end}}</tbody></table></div></main></body></html>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content">
+<span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header">
+  <div>
+    <p class="eyebrow">Customers</p>
+    <h1>Users</h1>
+    <p class="admin-page-subtitle">Customer accounts across WhatsApp, Telegram, email and the other inbound channels.</p>
+  </div>
+  <div class="admin-page-actions">
+    {{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}
+    <a class="admin-button" href="/admin/users">Refresh</a>
+    <a class="admin-button admin-button--secondary" href="/admin/metrics">Metrics</a>
+  </div>
+</header>
+
+{{if or .SummaryUnavailable .UsersUnavailable}}
+<section class="admin-availability-notice" aria-label="Data availability">
+  <strong>Some data is unavailable.</strong>
+  <span>Unavailable panels are marked explicitly; zero values are not being used as a substitute for missing data.</span>
+</section>
+{{end}}
+
+<section class="admin-kpi-band" aria-label="Customer totals">
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Users</span>
+    {{if .SummaryUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Totals could not be loaded.</span>{{else}}<strong class="admin-kpi-value">{{.Summary.Total}}</strong><span class="admin-kpi-note">All time</span>{{end}}
+  </article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Profile complete</span>
+    {{if .SummaryUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Onboarding totals could not be loaded.</span>{{else}}<strong class="admin-kpi-value">{{.Summary.Onboarded}}</strong><span class="admin-kpi-note">Onboarding finished</span>{{end}}
+  </article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Confirmed channel</span>
+    {{if .SummaryUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Verification totals could not be loaded.</span>{{else}}<strong class="admin-kpi-value">{{.Summary.Confirmed}}</strong><span class="admin-kpi-note">At least one confirmed channel</span>{{end}}
+  </article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Joined (7d)</span>
+    {{if .SummaryUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Recent signups could not be loaded.</span>{{else}}<strong class="admin-kpi-value">{{.Summary.Joined7d}}</strong><span class="admin-kpi-note">Last seven days</span>{{end}}
+  </article>
+</section>
+
+<section class="admin-panel admin-panel--wide" aria-labelledby="users-table-title">
+  <div class="admin-panel-heading">
+    <div><p class="eyebrow">Directory</p><h2 id="users-table-title">Customer accounts</h2></div>
+    <span class="admin-window">Latest 100</span>
+  </div>
+  {{if .UsersUnavailable}}
+  <div class="admin-unavailable"><strong>Customer accounts could not be loaded.</strong><p>This is not an empty directory. Retry, or check the server logs for the failed query.</p></div>
+  {{else if .Users}}
+  <div class="admin-table-wrap" role="region" aria-label="Customer accounts" tabindex="0">
+    <table class="admin-table admin-table--users">
+      <thead><tr><th scope="col">Name</th><th scope="col">Level</th><th scope="col">WhatsApp</th><th scope="col">Telegram</th><th scope="col">Email</th><th scope="col">Verification</th><th scope="col">Onboarded</th><th scope="col">Joined</th></tr></thead>
+      <tbody>
+      {{range .Users}}<tr>
+        <td><strong class="admin-table-strong">{{if .DisplayName}}{{.DisplayName}}{{else}}<span class="admin-table-muted">Unnamed</span>{{end}}</strong></td>
+        <td>{{if .AccountLevel}}{{.AccountLevel}}{{else}}<span class="admin-table-muted">—</span>{{end}}</td>
+        <td>{{if .WhatsAppNumber}}{{maskPII .WhatsAppNumber}}{{else}}<span class="admin-table-muted">—</span>{{end}}</td>
+        <td>{{if .TelegramUsername}}@{{.TelegramUsername}}{{else if .TelegramChatID.Valid}}{{maskPII .TelegramChatID.String}}{{else}}<span class="admin-table-muted">—</span>{{end}}</td>
+        <td>{{if .Email}}{{maskPII .Email}}{{else}}<span class="admin-table-muted">—</span>{{end}}</td>
+        <td><span class="status-chip {{.VerificationVariant}}"><span aria-hidden="true">{{.VerificationIcon}}</span> {{.VerificationLabel}}</span></td>
+        <td><span class="status-chip {{.OnboardedVariant}}"><span aria-hidden="true">{{.OnboardedIcon}}</span> {{.OnboardedLabel}}</span></td>
+        <td class="admin-table-date">{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td>
+      </tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="admin-table-empty">
+    <strong>No users yet.</strong>
+    <p>Customers appear here after their first inbound message on any connected channel.</p>
+  </div>
+  {{end}}
+  <p class="admin-panel-note">The table shows the latest 100 accounts; the totals above cover all time. Handles are masked.</p>
+</section>
+</main></div></body></html>
 {{end}}

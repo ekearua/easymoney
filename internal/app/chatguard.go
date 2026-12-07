@@ -6,6 +6,7 @@ package app
 
 import (
 	"net/http"
+	"time"
 )
 
 // adminChatGuard renders the blocked-attempt log.
@@ -23,7 +24,8 @@ func (a *App) adminChatGuard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.renderAdmin(w, "admin_chat_guard.html", r, "Chat guard", map[string]any{
-		"Events": events,
-		"Total":  total,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Events":           events,
+		"Total":            total,
 	})
 }

@@ -70,7 +70,7 @@
             {{if eq .Type "amount"}}
               <input id="{{.Name}}" name="{{.Name}}" type="text" inputmode="decimal" autocomplete="off" value="{{.Value}}" {{if .Required}}required{{end}} placeholder="e.g. 5000">
             {{else}}
-              <input id="{{.Name}}" name="{{.Name}}" type="{{.Type}}" value="{{.Value}}" {{if .Required}}required{{end}}>
+              <input id="{{.Name}}" name="{{.Name}}" type="{{.Type}}" value="{{.Value}}" {{if .Autocomplete}}autocomplete="{{.Autocomplete}}"{{end}} {{if .InputMode}}inputmode="{{.InputMode}}"{{end}} {{if .Required}}required{{end}}>
             {{end}}
             {{if .Hint}}<p class="muted">{{.Hint}}</p>{{end}}
           {{end}}

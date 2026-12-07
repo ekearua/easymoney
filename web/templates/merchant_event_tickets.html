@@ -1,14 +1,12 @@
 {{define "merchant_event_tickets.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main><header class="page-header"><div><p class="eyebrow">Merchant</p><h1>Event tickets</h1><p class="muted">{{.Event.Name}}</p></div>
-  <a href="/merchant/events">← Back to events</a>
-</header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span><header class="admin-page-header"><div><p class="eyebrow">Merchant</p><h1>Event tickets</h1><p class="admin-page-subtitle">{{.Event.Name}}</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}<a class="admin-button admin-button-secondary" href="/merchant/events">Back to events</a></div></header>
 
 <section class="panel mb-16">
   <h3>Ticket tiers</h3>
-  <div class="table-wrap"><table><thead><tr><th>Tier</th><th>Price</th><th>Sold</th><th>Capacity</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Tier</th><th>Price</th><th>Sold</th><th>Capacity</th></tr></thead><tbody>
   {{range .Tiers}}<tr>
     <td>{{.Name}}</td>
     <td>{{money .PriceKobo}}</td>
@@ -17,7 +15,7 @@
   </tr>{{else}}<tr><td colspan="4">No tiers configured.</td></tr>{{end}}</tbody></table></div>
 </section>
 
-<div class="table-wrap"><table><thead><tr><th>Customer</th><th>Tier</th><th>Qty</th><th>Unit price</th><th>Total</th><th>Custom data</th><th>Date</th></tr></thead><tbody>
+<div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Customer</th><th>Tier</th><th>Qty</th><th>Unit price</th><th>Total</th><th>Custom data</th><th>Date</th></tr></thead><tbody>
 {{range .Purchases}}<tr>
   <td>{{.UserName}}<br><span class="mono">{{.WhatsAppNumber}}</span></td>
   <td>{{.TierName}}</td>

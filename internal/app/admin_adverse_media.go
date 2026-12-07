@@ -7,6 +7,7 @@ package app
 
 import (
 	"net/http"
+	"time"
 )
 
 // adminAdverseMedia renders recent adverse-media screenings (newest first).
@@ -19,6 +20,7 @@ func (a *App) adminAdverseMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	a.logger.InfoContext(r.Context(), "adverse-media queue rendered", "count", len(screenings))
 	a.renderAdmin(w, "admin_adverse_media.html", r, "Adverse media", map[string]any{
-		"Screenings": screenings,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Screenings":       screenings,
 	})
 }

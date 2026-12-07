@@ -1,13 +1,18 @@
 {{define "merchant_payables.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main class="admin-main">
-  <header class="page-header"><div><p class="eyebrow">Payments</p><h1>Dashboard</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Payments</p><h1>Dashboard</h1><p class="admin-page-subtitle">Payable recipients, settlement, and payment activity.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
+<section class="admin-kpi-band" aria-label="Payables summary">
+  <article class="admin-kpi-card"><p class="admin-kpi-label">Recipients</p><p class="admin-kpi-value">{{len .Rows}}</p></article>
+  <article class="admin-kpi-card"><p class="admin-kpi-label">Total records</p><p class="admin-kpi-value">{{.Count}}</p></article>
+</section>
+
   {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
 
   {{if or .Settlement .MerchantWalletAccount}}
-  <div class="panel">
+  <div class="admin-panel">
     <h2>Merchant account number</h2>
     {{if .Settlement}}
     <p class="muted">{{.Settlement.BankCode}} · {{.Settlement.AccountNumber}} · {{.Settlement.AccountName}}</p>
@@ -26,7 +31,7 @@
   </section>
 
   {{if or .Settlement .MerchantWalletAccount}}
-  <div class="panel">
+  <div class="admin-panel">
     <h2>Merchant account number</h2>
     {{if .Settlement}}
     <p class="muted">{{.Settlement.BankCode}} · {{.Settlement.AccountNumber}} · {{.Settlement.AccountName}}</p>
@@ -37,7 +42,7 @@
   </div>
   {{end}}
 
-  <div class="panel">
+  <div class="admin-panel">
     <p class="muted">Verified records only · payout {{.Settings.PayoutMode}} ·
       {{if .Settings.LocationRequired}}location verification on{{else}}direct payment{{end}}</p>
     <form method="get" action="/merchant/payables" class="form-grid">
@@ -51,7 +56,7 @@
     <p class="muted">{{.Count}} verified recipient(s) match this filter.</p>
   </div>
 
-  <div class="panel">
+  <div class="admin-panel">
     <h2>Build a batch from this filter</h2>
     <p class="muted">Every verified recipient matching the filter above is included — not just this page.</p>
     <form method="post" action="/merchant/payables/batches">
@@ -67,7 +72,7 @@
   </div>
 
   {{if .Rows}}
-  <div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>State</th><th>LGA</th><th>Ward</th><th>Booth</th><th>Last paid</th><th>Last amount</th><th></th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Name</th><th>Phone</th><th>State</th><th>LGA</th><th>Ward</th><th>Booth</th><th>Last paid</th><th>Last amount</th><th></th></tr></thead><tbody>
   {{range .Rows}}<tr>
     <td>{{if .DisplayName}}{{.DisplayName}}{{else}}—{{end}}</td>
     <td>{{.PhoneE164}}</td>
@@ -79,7 +84,7 @@
     <td>{{if .LastPaidAt}}{{money .LastPaidAmountKobo}}{{else}}—{{end}}</td>
     <td><a href="/merchant/payables/{{.ID}}">History</a></td>
   </tr>{{end}}</tbody></table></div>
-  {{else}}<div class="panel"><p class="muted">No verified recipients match this filter.</p></div>{{end}}
+  {{else}}<div class="admin-panel"><p class="muted">No verified recipients match this filter.</p></div>{{end}}
 </main></div></body></html>
 {{end}}
 

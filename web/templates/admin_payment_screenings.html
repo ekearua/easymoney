@@ -2,15 +2,14 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Compliance</p><h1>Payment screening</h1>
-<p>Payment-time counterparty screening on the money-out rails (spec G2). Ambiguous hits hold the movement with its allowance reserved; confirmed hits are interdicted outright.</p></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Compliance</p><h1>Payment screening</h1><p class="admin-page-subtitle">Sanctions screening of payments.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Open holds</h2>
   <p>Review each ambiguous screen and dispose of it. Release re-queues the payout for dispatch (the screening is marked manually cleared). Reject fails it permanently, releases the reserved allowance, and reopens the batch so it can be settled to a different destination.</p>
-  <div class="table-wrap"><table><thead><tr><th>Screened</th><th>Rail</th><th>Movement</th><th>Counterparty</th><th>Account</th><th>Amount</th><th>Decision</th><th>Detail</th><th>Disposition</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Screened</th><th>Rail</th><th>Movement</th><th>Counterparty</th><th>Account</th><th>Amount</th><th>Decision</th><th>Detail</th><th>Disposition</th></tr></thead><tbody>
   {{range .Holds}}<tr>
     <td class="nowrap">{{date .CreatedAt}}</td>
     <td>{{.Rail}}</td>
@@ -31,9 +30,9 @@
   <p class="muted">Withdrawal holds are not dispositioned here: the customer's reservation expires by its own window and the withdrawal is re-attempted once the screening record shows a clean decision.</p>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Recent screenings</h2>
-  <div class="table-wrap"><table><thead><tr><th>Screened</th><th>Rail</th><th>Movement</th><th>Counterparty</th><th>Amount</th><th>Decision</th><th>Provider</th><th>Detail</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Screened</th><th>Rail</th><th>Movement</th><th>Counterparty</th><th>Amount</th><th>Decision</th><th>Provider</th><th>Detail</th></tr></thead><tbody>
   {{range .Recent}}<tr>
     <td class="nowrap">{{date .CreatedAt}}</td>
     <td>{{.Rail}}</td>
@@ -46,5 +45,5 @@
   </tr>{{else}}<tr><td colspan="8">No screens recorded yet — the queue fills as payouts and withdrawals move.</td></tr>{{end}}
   </tbody></table></div>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

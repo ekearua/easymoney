@@ -1,12 +1,12 @@
 {{define "merchant_payouts.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main><header class="page-header"><div><p class="eyebrow">Merchant</p><h1>Payouts</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span><header class="admin-page-header"><div><p class="eyebrow">Merchant</p><h1>Payouts</h1><p class="admin-page-subtitle">Payout requests and disbursements.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-{{if .Notice}}<section class="panel"><p class="muted">{{.Notice}}</p></section>{{end}}
+{{if .Notice}}<section class="admin-panel"><p class="muted">{{.Notice}}</p></section>{{end}}
 
-{{if .ShowStepUp}}<section class="panel">
+{{if .ShowStepUp}}<section class="admin-panel">
   <h2>Confirm your identity</h2>
   {{if .StepUpAvailable}}
   <p class="muted">This payout is in the high-risk band. Enter a fresh code from your authenticator app to authorise it.</p>
@@ -21,15 +21,15 @@
   {{end}}
 </section>{{end}}
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Settlement batches</h2>
   <p class="muted">Payouts release a settled batch to your verified destination account. A batch owned by a high-risk profile needs a fresh authenticator code first (G13 step-up).</p>
-  <div class="table-wrap"><table><thead><tr><th>Batch</th><th>Net amount</th><th>Batch status</th><th>Payout</th><th>Payout ID</th><th></th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Batch</th><th>Net amount</th><th>Batch status</th><th>Payout</th><th>Payout ID</th><th></th></tr></thead><tbody>
   {{range .Rows}}<tr>
     <td class="mono">{{.BatchNo}}</td>
     <td>{{money .NetKobo}}</td>
-    <td><span class="status {{statusClass .Status}}">{{.Status}}</span></td>
-    <td>{{if .PayoutStatus}}<span class="status {{statusClass .PayoutStatus}}">{{.PayoutStatus}}</span>{{if .PayoutError}} · {{.PayoutError}}{{end}}{{else}}—{{end}}</td>
+    <td><span class="status-chip"><span aria-hidden="true">&#9679;</span>{{.Status}}</span></td>
+    <td>{{if .PayoutStatus}}<span class="status-chip">{{.PayoutStatus}}</span>{{if .PayoutError}} · {{.PayoutError}}{{end}}{{else}}—{{end}}</td>
     <td class="mono">{{if .PayoutID}}{{.PayoutID}}{{else}}—{{end}}</td>
     <td>{{if .CanRequest}}
       <form method="post" action="/merchant/payouts/{{.BatchNo}}/request" class="inline-block">

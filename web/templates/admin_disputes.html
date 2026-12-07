@@ -2,23 +2,22 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Finance</p><h1>Disputes</h1>
-<p class="muted">Provider-initiated chargebacks and complaints. Resolving a dispute as lost should trigger a refund of the underlying payment.</p></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Finance</p><h1>Disputes</h1><p class="admin-page-subtitle">Provider chargebacks and complaints. Resolving a dispute as lost should trigger a refund of the underlying payment.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
 {{if .Result}}<div class="notice ok">Action recorded.</div>{{end}}
 {{if .Error}}<div class="notice error">{{.Error}}</div>{{end}}
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Disputes</h2>
-  <div class="table-wrap"><table><thead><tr><th>Dispute ID</th><th>Payment</th><th>Merchant</th><th>Reason</th><th>Status</th><th>Created</th><th>Resolved</th><th>Actions</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Dispute ID</th><th>Payment</th><th>Merchant</th><th>Reason</th><th>Status</th><th>Created</th><th>Resolved</th><th>Actions</th></tr></thead><tbody>
   {{range .Disputes}}<tr>
     <td class="mono compact">{{.ID}}</td>
     <td class="mono compact">{{.PaymentID}}</td>
     <td>{{index $.MerchantNames .MerchantID}}</td>
     <td>{{.Reason}}</td>
-    <td><span class="status {{if eq .Status "won"}}ok{{else if eq .Status "open"}}warn{{else}}error{{end}}">{{.Status}}</span></td>
+    <td><span class="status-chip {{if eq .Status "won"}}status-chip--ok{{else if eq .Status "open"}}status-chip--warning{{else}}status-chip--failed{{end}}">{{.Status}}</span></td>
     <td class="nowrap">{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td>
     <td>{{if .ResolvedAt}}{{.ResolvedAt.Format "02 Jan 2006 15:04"}}{{else}}—{{end}}</td>
     <td>
@@ -30,5 +29,5 @@
   </tr>{{else}}<tr><td colspan="8">No disputes yet.</td></tr>{{end}}
   </tbody></table></div>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

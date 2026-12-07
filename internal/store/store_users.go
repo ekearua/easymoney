@@ -15,34 +15,34 @@ import (
 
 // User is a WhatsApp customer profile.
 type User struct {
-	ID                   uuid.UUID
-	WhatsAppNumber       string
-	DisplayName          string
-	Email                string
-	OnboardingComplete   bool
-	WhatsAppVerifiedAt   sql.NullTime
-	NumberConfirmedAt    sql.NullTime
-	EmailVerifiedAt      sql.NullTime
-	VerificationLevel    string
-	AccountLevel         string
-	TelegramChatID       sql.NullString
-	TelegramUserID       sql.NullString
-	TelegramUsername     string
-	TelegramVerifiedAt   sql.NullTime
-	TelegramConfirmedAt  sql.NullTime
-	InstagramIGSID       sql.NullString
-	InstagramUsername    string
-	InstagramVerifiedAt  sql.NullTime
-	InstagramConfirmedAt sql.NullTime
-	FacebookMessengerPSID       sql.NullString
+	ID                           uuid.UUID
+	WhatsAppNumber               string
+	DisplayName                  string
+	Email                        string
+	OnboardingComplete           bool
+	WhatsAppVerifiedAt           sql.NullTime
+	NumberConfirmedAt            sql.NullTime
+	EmailVerifiedAt              sql.NullTime
+	VerificationLevel            string
+	AccountLevel                 string
+	TelegramChatID               sql.NullString
+	TelegramUserID               sql.NullString
+	TelegramUsername             string
+	TelegramVerifiedAt           sql.NullTime
+	TelegramConfirmedAt          sql.NullTime
+	InstagramIGSID               sql.NullString
+	InstagramUsername            string
+	InstagramVerifiedAt          sql.NullTime
+	InstagramConfirmedAt         sql.NullTime
+	FacebookMessengerPSID        sql.NullString
 	FacebookMessengerUsername    string
 	FacebookMessengerVerifiedAt  sql.NullTime
 	FacebookMessengerConfirmedAt sql.NullTime
-	TikTokOpenID         sql.NullString
-	TikTokUnionID        sql.NullString
-	TikTokUsername       string
-	TikTokVerifiedAt     sql.NullTime
-	TikTokConfirmedAt    sql.NullTime
+	TikTokOpenID                 sql.NullString
+	TikTokUnionID                sql.NullString
+	TikTokUsername               string
+	TikTokVerifiedAt             sql.NullTime
+	TikTokConfirmedAt            sql.NullTime
 	// MergedIntoID points at the surviving account row when this row is a
 	// tombstone produced by cross-channel account linking. The customer's
 	// handles, payments, and wallet live on the primary row.
@@ -719,6 +719,34 @@ func (s *Store) GetOrCreateTikTokUser(ctx context.Context, openID, unionID, user
 		&user.CreatedAt, &user.UpdatedAt,
 	)
 	return user, err
+}
+
+// UserSummary aggregates the customer counters shown on the users page.
+type UserSummary struct {
+	Total     int64
+	Onboarded int64
+	Confirmed int64
+	Joined7d  int64
+}
+
+// UserSummary returns platform-wide customer counters. "Confirmed" counts a
+// user with at least one confirmed channel, not merely an inbound handle: the
+// inbound columns are set the moment a message arrives and must not be read as
+// verification.
+func (s *Store) UserSummary(ctx context.Context) (UserSummary, error) {
+	var summary UserSummary
+	err := s.pool.QueryRow(ctx, `
+		SELECT count(*),
+		       count(*) FILTER (WHERE onboarding_complete),
+		       count(*) FILTER (WHERE number_confirmed_at IS NOT NULL
+		           OR email_verified_at IS NOT NULL
+		           OR telegram_confirmed_at IS NOT NULL
+		           OR instagram_confirmed_at IS NOT NULL
+		           OR facebook_confirmed_at IS NOT NULL
+		           OR tiktok_confirmed_at IS NOT NULL),
+		       count(*) FILTER (WHERE created_at >= now() - interval '7 days')
+		FROM users`).Scan(&summary.Total, &summary.Onboarded, &summary.Confirmed, &summary.Joined7d)
+	return summary, err
 }
 
 // ListUsers returns recent customers for the read-only dashboard.

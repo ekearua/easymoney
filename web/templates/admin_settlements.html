@@ -2,17 +2,16 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Finance</p><h1>Settlements</h1>
-<p class="muted">Merchant payout destinations, settlement cuts, and outbound payouts. Cuts move merchant_payable (3100) to settlement_payable (3200); payouts move funds from the operating bank (1100).</p></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Finance</p><h1>Settlements</h1><p class="admin-page-subtitle">Settlement batches and payouts.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
 {{if .Result}}<div class="notice ok">Action recorded.</div>{{end}}
 {{if .Error}}<div class="notice error">{{.Error}}</div>{{end}}
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Settlement accounts</h2>
-  <div class="table-wrap"><table><thead><tr><th>Merchant</th><th>Bank</th><th>Account number</th><th>Name</th><th>Default</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Merchant</th><th>Bank</th><th>Account number</th><th>Name</th><th>Default</th><th>Status</th><th>Actions</th></tr></thead><tbody>
   {{range .Accounts}}<tr>
     <td>{{index $.AccountMerchants .ID}}</td>
     <td class="mono">{{.BankCode}}</td>
@@ -32,9 +31,9 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Batches</h2>
-  <div class="table-wrap"><table><thead><tr><th>Batch</th><th>Merchant</th><th>Cutoff</th><th>Total</th><th>Fee</th><th>Payout</th><th>Lines</th><th>Status</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Batch</th><th>Merchant</th><th>Cutoff</th><th>Total</th><th>Fee</th><th>Payout</th><th>Lines</th><th>Status</th></tr></thead><tbody>
   {{range .Batches}}<tr>
     <td class="mono">{{.BatchNo}}</td>
     <td>{{index $.MerchantNames .MerchantID}}</td>
@@ -48,9 +47,9 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Payouts</h2>
-  <div class="table-wrap"><table><thead><tr><th>Merchant</th><th>Amount</th><th>Provider ref</th><th>Attempts</th><th>Status</th><th>Error</th><th>Actions</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Merchant</th><th>Amount</th><th>Provider ref</th><th>Attempts</th><th>Status</th><th>Error</th><th>Actions</th></tr></thead><tbody>
   {{range .Payouts}}<tr>
     <td>{{index $.MerchantNames .MerchantID}}</td>
     <td>{{money .AmountKobo}}</td>
@@ -69,5 +68,5 @@
   </tr>{{else}}<tr><td colspan="7">No payouts yet.</td></tr>{{end}}
   </tbody></table></div>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

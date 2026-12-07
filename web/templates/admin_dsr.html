@@ -2,12 +2,11 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Compliance</p><h1>Data subject rights</h1>
-<p>NDPR access / erasure requests, consent records and data inventory. Erasure runs a 30-day cooling-off legal hold before the account is archived and deleted.</p></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Compliance</p><h1>Data subject rights</h1><p class="admin-page-subtitle">NDPR access and erasure requests, consent records and data inventory.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Customer lookup</h2>
   <form method="get" action="/admin/data-subjects" class="inline-form">
     <input type="text" name="lookup" value="{{.Lookup}}" placeholder="WhatsApp number, e.g. +2348000000000" required>
@@ -19,7 +18,7 @@
   <p><a href="/admin/data-subjects/export?user_id={{.Found.ID}}">Download full data export (JSON)</a></p>
 
   <h3>Data inventory</h3>
-  <div class="table-wrap"><table><thead><tr><th>Category</th><th>Rows</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Category</th><th>Rows</th></tr></thead><tbody>
     <tr><td>Payments</td><td>{{index .Counts "Payments"}}</td></tr>
     <tr><td>Data orders</td><td>{{index .Counts "DataOrders"}}</td></tr>
     <tr><td>Invoices created</td><td>{{index .Counts "Invoices"}}</td></tr>
@@ -29,7 +28,7 @@
   </tbody></table></div>
 
   <h3>Consent records</h3>
-  <div class="table-wrap"><table><thead><tr><th>Purpose</th><th>Status</th><th>Source</th><th>Granted</th><th>Revoked</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Purpose</th><th>Status</th><th>Source</th><th>Granted</th><th>Revoked</th></tr></thead><tbody>
   {{range .Consents}}<tr>
     <td>{{.Purpose}}</td><td>{{.Status}}</td><td>{{.Source}}</td>
     <td class="nowrap">{{.GrantedAt.Format "02 Jan 2006 15:04:05"}}</td>
@@ -51,9 +50,9 @@
   {{end}}
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Request queue</h2>
-  <div class="table-wrap"><table><thead><tr><th>Requested</th><th>Type</th><th>Status</th><th>Reason</th><th>Requested by</th><th>Reviewed by</th><th>Action</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Requested</th><th>Type</th><th>Status</th><th>Reason</th><th>Requested by</th><th>Reviewed by</th><th>Action</th></tr></thead><tbody>
   {{range .Requests}}<tr>
     <td class="nowrap">{{.RequestedAt.Format "02 Jan 2006 15:04:05"}}</td>
     <td>{{.RequestType}}{{if eq .RequestType "erasure"}} <span class="status">30-day hold</span>{{end}}</td>
@@ -73,5 +72,5 @@
   {{else}}<tr><td colspan="7">No data subject requests yet.</td></tr>{{end}}
   </tbody></table></div>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

@@ -11,9 +11,9 @@ package app
 // the /transfer/:ref instruction page.
 //
 // Money-in cannot be proven programmatically here (a human must actually move
-// funds to the minted virtual account), so the confirmation leg stays covered
-// by the requery path proven in TestLiveInterswitchPaymentLedger and by the
-// webhook tests. This test proves the collection-instruction leg live.
+// funds to the minted virtual account), but the dedicated dynamic-transfer
+// status endpoint is checked while the account is still unpaid. This test proves
+// both the collection-instruction and pending-confirmation legs live.
 //
 //	TEST_DATABASE_URL=postgres://... \
 //	INTERSWITCH_SANDBOX_SMOKE=1 \
@@ -27,13 +27,11 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
 	"whatsapp-payment-demo/internal/config"
+	"whatsapp-payment-demo/internal/domain"
 	whatsappkyc "whatsapp-payment-demo/internal/kyc"
 	"whatsapp-payment-demo/internal/ports"
 	"whatsapp-payment-demo/internal/providers/interswitch"
@@ -151,7 +149,7 @@ func TestLiveInterswitchDVATransfer(t *testing.T) {
 		t.Fatalf("virtual account number %q is not a 10-digit NUBAN", instruction.AccountNumber)
 	}
 	if instruction.ProviderReference != payment.ProviderReference {
-		t.Fatalf("instruction reference %q != payment provider reference %q (requery key must match)",
+		t.Fatalf("instruction reference %q != payment provider reference %q (status-query key must match)",
 			instruction.ProviderReference, payment.ProviderReference)
 	}
 	if instruction.ExpiresAt.Before(time.Now()) {
@@ -163,33 +161,28 @@ func TestLiveInterswitchDVATransfer(t *testing.T) {
 
 	fmt.Printf("  ✅ Virtual account minted: %s (%s, %s)\n",
 		instruction.AccountNumber, instruction.AccountName, instruction.BankName)
-	fmt.Printf("  ✅ Instruction persisted; payment pending; valid until %s\n",
-		instruction.ExpiresAt.Format(time.RFC3339))
+	fmt.Printf("  ✅ Instruction persisted; payment %s; valid until %s\n",
+		updated.Status, instruction.ExpiresAt.Format(time.RFC3339))
 	fmt.Printf("  Ref: %s | /transfer page: %s\n", payment.ProviderReference, updated.CheckoutURL)
 
-	// Sanity: the signed requery machinery answers for the minted reference.
-	// An UNPAID DVA has no transaction to find — the sandbox answers HTTP 500
-	// (code 10500) rather than a clean not-found — which still proves the
-	// signature and host are accepted (an auth failure would be 401). The
-	// production confirmation leg for DVA payments is the webhook path, not
-	// the reconcile requery (UnresolvedPayments only picks provider
-	// 'interswitch'), so this probe must not drive VerifyAndApply.
-	if _, err := gateway.Verify(ctx, payment.ProviderReference, payment.AmountKobo); err != nil {
-		msg := err.Error()
-		if strings.Contains(msg, "401") || strings.Contains(msg, "Unauthorized") || strings.Contains(msg, "signature") {
-			t.Fatalf("signed requery rejected (credential problem): %v", err)
-		}
-		fmt.Printf("  ✅ Signed requery answered: gateway reports no funds yet (%.60s…) — webhook confirms on payment\n", msg)
-	} else {
-		fmt.Printf("  ✅ Signed requery answered: reference resolvable\n")
+	// The create response only says the account was generated. The dedicated
+	// DVA status query must remain pending until a payer actually transfers funds.
+	confirmed, changed, err := payments.VerifyAndApply(ctx, payment.ProviderReference, "interswitch.dva_status")
+	if err != nil {
+		t.Fatalf("VerifyAndApply (dedicated DVA status): %v", err)
+	}
+	if confirmed.Status != domain.StatusPending || !changed {
+		t.Fatalf("unpaid DVA confirmation = %q, changed=%v; want pending and transitioned", confirmed.Status, changed)
 	}
 	after, err := repository.PaymentByID(ctx, payment.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fmt.Printf("  Payment remains %s until the customer transfers — proven instruction leg complete\n", after.Status)
+	if after.Status != domain.StatusPending {
+		t.Fatalf("payment status after unpaid DVA query = %q, want pending", after.Status)
+	}
+	fmt.Printf("  Payment remains %s until the customer transfers — dedicated DVA status query confirmed the pending state\n", after.Status)
 
-	_ = uuid.New // keep uuid import if the draft path changes shape later
 }
 
 // domain_FormatNGN avoids importing domain only for the formatter in the

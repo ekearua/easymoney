@@ -657,7 +657,7 @@ func (s *PaymentService) InitializeCheckout(ctx context.Context, payment store.P
 	// Bank-transfer payments collected through Interswitch DVA generate a
 	// one-time virtual account instead of a card checkout page. The payment's
 	// provider reference is reused as the DVA transaction reference so the
-	// existing webhook + requery confirmation path applies unchanged.
+	// dedicated virtual-account status query can confirm the credit.
 	if payment.Provider == ProviderBankTransfer && s.cfg.BankTransferMode == "interswitch" {
 		return s.initializeDVACheckout(ctx, payment, gateway, input)
 	}
@@ -709,7 +709,16 @@ func (s *PaymentService) VerifyAndApply(ctx context.Context, reference, source s
 	if gateway == nil {
 		return payment, false, fmt.Errorf("no gateway configured for provider %q", payment.Provider)
 	}
-	verification, err := gateway.Verify(ctx, reference, payment.AmountKobo)
+	var verification ports.Verification
+	if payment.Provider == ProviderBankTransfer && s.cfg.BankTransferMode == "interswitch" {
+		confirmer, ok := gateway.(ports.DynamicTransferVerifier)
+		if !ok {
+			return payment, false, fmt.Errorf("interswitch bank-transfer gateway does not support dynamic-transfer verification")
+		}
+		verification, err = confirmer.VerifyDynamicTransfer(ctx, reference, payment.AmountKobo)
+	} else {
+		verification, err = gateway.Verify(ctx, reference, payment.AmountKobo)
+	}
 	if err != nil {
 		return payment, false, err
 	}

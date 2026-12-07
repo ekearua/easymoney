@@ -2,6 +2,7 @@ package app
 
 import (
 	"net/http"
+	"time"
 )
 
 // adminBulkMetrics shows bulk payment metrics and tracking across merchants.
@@ -19,8 +20,9 @@ func (a *App) adminBulkMetrics(w http.ResponseWriter, r *http.Request) {
 		a.logger.WarnContext(r.Context(), "load bulk batches failed", "error", err)
 	}
 	a.renderAdmin(w, "admin_bulk_metrics.html", r, "Bulk Metrics", map[string]any{
-		"Overview":  overview,
-		"Merchants": merchants,
-		"Batches":   batches,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Overview":         overview,
+		"Merchants":        merchants,
+		"Batches":          batches,
 	})
 }

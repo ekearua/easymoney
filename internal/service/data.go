@@ -16,14 +16,30 @@ const ProviderSimulatedData = "simulated_data"
 
 // DataService coordinates catalog lookup, payment linking, and provider fulfilment.
 type DataService struct {
-	store    *store.Store
-	payments *PaymentService
-	provider ports.DataProvider
+	store                        *store.Store
+	payments                     *PaymentService
+	provider                     ports.DataProvider
+	providerName                 string
+	interswitchReferencePrefix   string
+	requiresInterswitchReference bool
 }
 
 // NewDataService creates the mobile-data order coordinator.
 func NewDataService(repository *store.Store, payments *PaymentService, provider ports.DataProvider) *DataService {
 	return &DataService{store: repository, payments: payments, provider: provider}
+}
+
+// SetInterswitchReferencePrefix configures the four-digit Quickteller prefix
+// and enables write-ahead request-reference allocation for Interswitch orders.
+func (s *DataService) SetInterswitchReferencePrefix(prefix string) {
+	s.interswitchReferencePrefix = strings.TrimSpace(prefix)
+	s.requiresInterswitchReference = true
+}
+
+// SetProviderName records the configured data rail on new orders and ensures
+// pending orders are reconciled only with the provider that accepted them.
+func (s *DataService) SetProviderName(provider string) {
+	s.providerName = strings.ToLower(strings.TrimSpace(provider))
 }
 
 // CreateOrder stores a data order in draft state for a validated plan and phone number.
@@ -32,9 +48,19 @@ func (s *DataService) CreateOrder(ctx context.Context, user store.User, channel,
 	if err != nil {
 		return store.DataOrderView{}, err
 	}
+	if validator, ok := s.provider.(ports.DataPlanValidator); ok {
+		if err := validator.ValidateDataPlan(plan.Code, plan.ProviderSKU, plan.PriceKobo); err != nil {
+			return store.DataOrderView{}, err
+		}
+	}
 	phone, err := domain.NormalizeNigerianPhone(beneficiaryPhone)
 	if err != nil {
 		return store.DataOrderView{}, err
+	}
+	if validator, ok := s.provider.(ports.DataCustomerValidator); ok {
+		if err := validator.ValidateDataCustomer(ctx, plan.ProviderSKU, phone); err != nil {
+			return store.DataOrderView{}, errors.New("the mobile number could not be validated; no payment was started")
+		}
 	}
 	for i := 0; i < 5; i++ {
 		code, err := domain.NewDataRequestCode()
@@ -45,7 +71,7 @@ func (s *DataService) CreateOrder(ctx context.Context, user store.User, channel,
 		if orderChannel == "" {
 			orderChannel = ChannelWhatsApp
 		}
-		order, err := s.store.CreateDataOrder(ctx, user.ID, orderChannel, recipient, phone, plan, code)
+		order, err := s.store.CreateDataOrder(ctx, user.ID, orderChannel, recipient, phone, plan, code, s.providerName)
 		if err == nil {
 			return order, nil
 		}
@@ -73,50 +99,133 @@ func (s *DataService) CreatePaymentForOrder(ctx context.Context, user store.User
 	return payment, order, nil
 }
 
-// ProcessFulfilments fulfils settled data orders exactly once in bounded batches.
+// ProcessFulfilments submits newly paid orders once and reconciles persisted
+// provider references without repeating an ambiguous money-moving request.
 func (s *DataService) ProcessFulfilments(ctx context.Context, limit int) error {
+	if s.requiresInterswitchReference && !validInterswitchReferencePrefix(s.interswitchReferencePrefix) {
+		return errors.New("interswitch VTU request-reference prefix is not configured")
+	}
 	orders, err := s.store.ClaimFulfillableDataOrders(ctx, limit)
 	if err != nil {
 		return err
 	}
+	var reconciliationErr error
 	for _, order := range orders {
-		result, err := s.provider.FulfilData(ctx, ports.DataFulfilmentRequest{
-			OrderID:           order.ID.String(),
-			RequestCode:       order.RequestCode,
-			ProviderReference: order.ProviderReference,
-			NetworkCode:       order.NetworkCode,
-			PlanCode:          order.PlanCode,
-			ProviderSKU:       order.ProviderSKU,
-			BeneficiaryPhone:  order.BeneficiaryPhone,
-			AmountKobo:        order.AmountKobo,
-		})
-		status := domain.DataOrderFulfilled
-		message := result.Message
-		if err != nil {
-			status = domain.DataOrderFailed
-			message = err.Error()
-		} else if !strings.EqualFold(result.Status, "fulfilled") && !strings.EqualFold(result.Status, "success") {
-			if strings.EqualFold(result.Status, "pending") || strings.EqualFold(result.Status, "processing") || strings.EqualFold(result.Status, "queued") {
-				if err := s.store.DeferDataOrderFulfilment(ctx, order.ID, result.ProviderReference, result.Message, s.pendingOutbox(order, result.Message)); err != nil {
+		providerReference := strings.TrimSpace(order.ProviderReference)
+		isPendingOrderOwnedByAnotherProvider := providerReference != "" && order.Provider != s.providerName
+		isUnsubmittedOrderOwnedByAnotherProvider := providerReference == "" && order.Provider != "" &&
+			order.Provider != ProviderSimulatedData && order.Provider != s.providerName
+		if s.providerName != "" && (isPendingOrderOwnedByAnotherProvider || isUnsubmittedOrderOwnedByAnotherProvider) {
+			return fmt.Errorf("data order %s belongs to provider %q, not configured provider %q", order.RequestCode, order.Provider, s.providerName)
+		}
+		var result ports.DataFulfilmentResult
+		var providerErr error
+		if providerReference != "" {
+			result, providerErr = s.provider.CheckDataStatus(ctx, providerReference)
+		} else {
+			if validator, ok := s.provider.(ports.DataPlanValidator); ok {
+				if err := validator.ValidateDataPlan(order.PlanCode, order.ProviderSKU, order.AmountKobo); err != nil {
+					if completeErr := s.store.CompleteDataOrderFulfilment(
+						ctx, order.ID, domain.DataOrderFailed, "", "provider catalog item is not valid",
+						s.resultOutbox(order, domain.DataOrderFailed, "This data plan is unavailable. Please contact support."),
+					); completeErr != nil {
+						return completeErr
+					}
+					continue
+				}
+			}
+			if s.requiresInterswitchReference {
+				providerReference, err = s.store.NextInterswitchDataReference(ctx, s.interswitchReferencePrefix)
+				if err != nil {
+					return err
+				}
+				if err := s.store.SetDataOrderProviderReference(ctx, order.ID, providerReference); err != nil {
+					return err
+				}
+				order.ProviderReference = providerReference
+				order.Provider = "interswitch"
+			} else if s.providerName != "" {
+				if err := s.store.SetDataOrderProvider(ctx, order.ID, s.providerName); err != nil {
+					return err
+				}
+				order.Provider = s.providerName
+			}
+			result, providerErr = s.provider.FulfilData(ctx, ports.DataFulfilmentRequest{
+				OrderID:           order.ID.String(),
+				RequestCode:       order.RequestCode,
+				ProviderReference: providerReference,
+				NetworkCode:       order.NetworkCode,
+				PlanCode:          order.PlanCode,
+				ProviderSKU:       order.ProviderSKU,
+				BeneficiaryPhone:  order.BeneficiaryPhone,
+				CustomerEmail:     order.UserEmail,
+				AmountKobo:        order.AmountKobo,
+			})
+		}
+		if result.ProviderReference != "" {
+			providerReference = result.ProviderReference
+		}
+		if providerErr != nil {
+			if providerReference == "" {
+				if err := s.store.CompleteDataOrderFulfilment(ctx, order.ID, domain.DataOrderFailed, "", providerErr.Error(), s.resultOutbox(order, domain.DataOrderFailed, "The data order could not be submitted. Please contact support.")); err != nil {
 					return err
 				}
 				continue
 			}
-			status = domain.DataOrderFailed
-			if message == "" {
-				message = "provider did not fulfil the data order"
+			message := "provider outcome is unknown; checking status before any resubmission"
+			requiresManualReview, err := s.deferFulfilment(ctx, order, providerReference, message)
+			if err != nil {
+				return err
 			}
+			if reconciliationErr == nil {
+				if requiresManualReview {
+					reconciliationErr = fmt.Errorf("data order %s requires manual provider reconciliation: %w", order.RequestCode, providerErr)
+				} else {
+					reconciliationErr = fmt.Errorf("check data order %s with provider reference %s: %w", order.RequestCode, providerReference, providerErr)
+				}
+			}
+			continue
 		}
-		if err := s.store.CompleteDataOrderFulfilment(ctx, order.ID, status, result.ProviderReference, message, s.resultOutbox(order, status, message)); err != nil {
+		status := mapProviderDataStatus(result.Status)
+		if status == "" {
+			message := firstNonEmptyData(result.Message, "provider outcome is not definitive; awaiting status confirmation")
+			requiresManualReview, err := s.deferFulfilment(ctx, order, providerReference, message)
+			if err != nil {
+				return err
+			}
+			if requiresManualReview && reconciliationErr == nil {
+				reconciliationErr = fmt.Errorf("data order %s requires manual provider reconciliation", order.RequestCode)
+			}
+			continue
+		}
+		message := result.Message
+		if err := s.store.CompleteDataOrderFulfilment(ctx, order.ID, status, providerReference, message, s.resultOutbox(order, status, message)); err != nil {
 			return err
 		}
 	}
-	return nil
+	return reconciliationErr
+}
+
+func (s *DataService) deferFulfilment(ctx context.Context, order store.DataOrderView, providerReference, message string) (bool, error) {
+	if err := s.store.DeferDataOrderFulfilment(ctx, order.ID, providerReference, message, s.pendingOutbox(order, message)); err != nil {
+		return false, err
+	}
+	updated, err := s.store.DataOrderByID(ctx, order.ID)
+	if err != nil {
+		return false, err
+	}
+	return updated.Status == domain.DataOrderManualReview, nil
 }
 
 // ApplyProviderResult resolves a pending data order from a provider webhook or requery result.
 func (s *DataService) ApplyProviderResult(ctx context.Context, providerReference, providerStatus, message string) (store.DataOrderView, bool, error) {
-	order, err := s.store.DataOrderByProviderReference(ctx, providerReference)
+	var order store.DataOrderView
+	var err error
+	if s.providerName == "" {
+		order, err = s.store.DataOrderByProviderReference(ctx, providerReference)
+	} else {
+		order, err = s.store.DataOrderByProviderAndReference(ctx, s.providerName, providerReference)
+	}
 	if err != nil {
 		return store.DataOrderView{}, false, err
 	}
@@ -136,11 +245,34 @@ func mapProviderDataStatus(status string) domain.DataOrderStatus {
 	switch status {
 	case "delivered", "successful", "transaction successful", "success", "fulfilled":
 		return domain.DataOrderFulfilled
-	case "failed", "reversed", "cancelled":
+	case "complete", "completed":
+		return domain.DataOrderFulfilled
+	case "failed", "reversed", "cancelled", "canceled", "declined", "rejected":
 		return domain.DataOrderFailed
 	default:
 		return ""
 	}
+}
+
+func validInterswitchReferencePrefix(prefix string) bool {
+	if len(prefix) != 4 {
+		return false
+	}
+	for _, digit := range prefix {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func firstNonEmptyData(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
 }
 
 func (s *DataService) resultOutbox(order store.DataOrderView, status domain.DataOrderStatus, message string) store.OutboxSpec {
@@ -262,7 +394,11 @@ func (s *DataService) handleParsedSMS(ctx context.Context, sender string, comman
 		if err != nil {
 			return "We could not find that Xego request code. Check the code and try again.", command.RequestCode, nil
 		}
-		return fmt.Sprintf("Xego %s: %s %s for %s is %s.", order.RequestCode, order.NetworkName, order.PlanName, order.BeneficiaryPhone, strings.ToUpper(string(order.Status))), order.RequestCode, nil
+		status := strings.ToUpper(string(order.Status))
+		if order.Status == domain.DataOrderManualReview {
+			status = "PROCESSING (SUPPORT REVIEW)"
+		}
+		return fmt.Sprintf("Xego %s: %s %s for %s is %s.", order.RequestCode, order.NetworkName, order.PlanName, order.BeneficiaryPhone, status), order.RequestCode, nil
 	case "data":
 		network, err := s.store.DataNetworkByCode(ctx, command.NetworkCode)
 		if err != nil {

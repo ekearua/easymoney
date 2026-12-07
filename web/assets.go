@@ -5,5 +5,5 @@ import "embed"
 
 // Assets contains the server-rendered UI and locally served HTMX runtime.
 //
-//go:embed templates/*.html static/*
+//go:embed templates/*.html all:static
 var Assets embed.FS

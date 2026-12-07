@@ -382,6 +382,33 @@ func (s *Store) RequeueStaleWalletPayouts(ctx context.Context, olderThan time.Du
 	return int(tag.RowsAffected()), nil
 }
 
+// ListProcessingWalletPayouts returns stale processing cash-outs for provider
+// reconciliation before a retry can be considered.
+func (s *Store) ListProcessingWalletPayouts(ctx context.Context, updatedBefore time.Time, limit int) ([]WalletPayout, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT `+walletPayoutCols+`
+		FROM wallet_payouts
+		WHERE status='processing' AND updated_at <= $1
+		ORDER BY updated_at
+		LIMIT $2`, updatedBefore, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var payouts []WalletPayout
+	for rows.Next() {
+		payout, err := scanWalletPayout(rows)
+		if err != nil {
+			return nil, err
+		}
+		payouts = append(payouts, payout)
+	}
+	return payouts, rows.Err()
+}
+
 // WalletPayoutsByUser returns a user's cash-outs, newest first.
 func (s *Store) WalletPayoutsByUser(ctx context.Context, userID uuid.UUID, limit int) ([]WalletPayout, error) {
 	if limit <= 0 || limit > 100 {

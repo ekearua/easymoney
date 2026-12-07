@@ -93,10 +93,11 @@ func (a *App) renderAdminMessaging(w http.ResponseWriter, r *http.Request, sent,
 	delivery := a.emailDelivery()
 	delivery.Recipient = strings.TrimSpace(adminEmailFromContext(r.Context()))
 	a.renderAdmin(w, "admin_messaging.html", r, "Messaging cost", map[string]any{
-		"Summary":    summary,
-		"Email":      delivery,
-		"EmailSent":  sent,
-		"EmailError": failure,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Summary":          summary,
+		"Email":            delivery,
+		"EmailSent":        sent,
+		"EmailError":       failure,
 	})
 }
 

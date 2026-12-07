@@ -2,6 +2,7 @@ package app
 
 import (
 	"net/http"
+	"time"
 
 	"whatsapp-payment-demo/internal/store"
 )
@@ -42,7 +43,8 @@ func (a *App) adminScreeningCost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.renderAdmin(w, "admin_screening_cost.html", r, "Onboarding & screening cost", map[string]any{
-		"Summary": summary,
-		"Rates":   newScreeningCostRates(summary),
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Summary":          summary,
+		"Rates":            newScreeningCostRates(summary),
 	})
 }

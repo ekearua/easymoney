@@ -316,6 +316,9 @@ func (a *App) processGatewayWebhooks(ctx context.Context) {
 
 // processVTPassWebhooks claims pending VTPass webhooks and applies the results.
 func (a *App) processVTPassWebhooks(ctx context.Context) {
+	if a.cfg.DataProvider != "" && !strings.EqualFold(a.cfg.DataProvider, "vtpass") {
+		return
+	}
 	events, err := a.store.ClaimGatewayWebhooks(ctx, "vtpass", 20)
 	if err != nil {
 		a.logger.WarnContext(ctx, "claim VTPass webhooks", "error", err)

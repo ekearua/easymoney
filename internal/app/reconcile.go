@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"whatsapp-payment-demo/internal/domain"
 	"whatsapp-payment-demo/internal/store"
@@ -32,10 +33,11 @@ func (a *App) adminReconciliation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.renderAdmin(w, "admin_reconciliation.html", r, "Reconciliation", map[string]any{
-		"Runs":  runs,
-		"Items": items,
-		"Result": r.URL.Query().Get("result"),
-		"Error":  r.URL.Query().Get("error"),
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Runs":             runs,
+		"Items":            items,
+		"Result":           r.URL.Query().Get("result"),
+		"Error":            r.URL.Query().Get("error"),
 	})
 }
 

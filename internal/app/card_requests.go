@@ -139,16 +139,19 @@ func (a *App) renderAdminCardRequests(w http.ResponseWriter, r *http.Request, fa
 	}
 
 	data := map[string]any{
-		"AppName":   a.cfg.AppName,
-		"Title":     "Card requests",
-		"CSRF":      csrfFromContext(ctx),
-		"AdminRole": adminRoleFromContext(ctx),
-		"Gates":     cardGateViews(gates),
-		"AllReady":  allReady,
-		"Requests":  views,
-		"Ready":     readyViews,
-		"Collected": collectedViews,
-		"Error":     failure,
+		"AppName":          a.cfg.AppName,
+		"Title":            "Card requests",
+		"CSRF":             csrfFromContext(ctx),
+		"AdminRole":        adminRoleFromContext(ctx),
+		"AdminEmail":       adminEmailFromContext(ctx),
+		"Path":             r.URL.Path,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Gates":            cardGateViews(gates),
+		"AllReady":         allReady,
+		"Requests":         views,
+		"Ready":            readyViews,
+		"Collected":        collectedViews,
+		"Error":            failure,
 	}
 	a.renderStatus(w, "admin_card_requests.html", data, status)
 }
@@ -398,9 +401,10 @@ func (a *App) agentCardData(r *http.Request, failure, success string) map[string
 	ctx := r.Context()
 	agentMerchantID := agentMerchantIDFromContext(ctx)
 	data := map[string]any{
-		"Error":   failure,
-		"Success": success,
-		"Cards":   []store.CardRequest{},
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Error":            failure,
+		"Success":          success,
+		"Cards":            []store.CardRequest{},
 	}
 	if cards, err := a.store.AgentCardRequests(ctx, agentMerchantID, 50); err != nil {
 		a.logger.WarnContext(ctx, "agent card requests", "error", err)

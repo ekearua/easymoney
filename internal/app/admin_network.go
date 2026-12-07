@@ -60,7 +60,8 @@ func (a *App) adminNetwork(w http.ResponseWriter, r *http.Request) {
 		scored[i].HasCase = caseByKey[scored[i].MembersKeyOf()].Status != ""
 	}
 	a.renderAdmin(w, "admin_network.html", r, "Trust network", map[string]any{
-		"Links":      links,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Links":            links,
 		"Rings":      scored,
 		"Cases":      cases,
 		"MinMembers": minMembers,
@@ -191,6 +192,7 @@ func (a *App) adminKYCProfile(w http.ResponseWriter, r *http.Request) {
 		prefLines = append(prefLines, name+" — "+surface+" (default) updated "+p.UpdatedAt.Format("02 Jan 2006 15:04"))
 	}
 	a.renderAdmin(w, "admin_kyc_profile.html", r, "KYC profile", map[string]any{
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Profile":          profile,
 		"UserID":           id,
 		"DisplayName":      displayName,

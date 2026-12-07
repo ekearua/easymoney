@@ -1,13 +1,18 @@
 {{define "merchant_records.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main class="admin-main">
-  <header class="page-header"><div><p class="eyebrow">Records</p><h1>Recipient records</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Records</p><h1>Recipient records</h1><p class="admin-page-subtitle">Customer records for this merchant.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
+<section class="admin-kpi-band" aria-label="Records summary">
+  <article class="admin-kpi-card"><p class="admin-kpi-label">Records</p><p class="admin-kpi-value">{{len .Rows}}</p></article>
+  <article class="admin-kpi-card"><p class="admin-kpi-label">Total</p><p class="admin-kpi-value">{{.Count}}</p></article>
+</section>
+
   {{if .Saved}}<div class="alert success">{{.Saved}} record(s) saved.</div>{{end}}
   {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
 
-  <div class="panel">
+  <div class="admin-panel">
     <h2>Filter</h2>
     <form method="get" action="/merchant/records" class="form-grid">
       <label>State <input type="text" name="state" value="{{.Filter.State}}"></label>
@@ -28,7 +33,7 @@
     <p class="muted">{{.Count}} record(s) match.</p>
   </div>
 
-  <div class="panel">
+  <div class="admin-panel">
     <h2>Upload the Records Template</h2>
     <p class="muted">CSV or XLSX with headers: Name, Phone Number, BVN, NIN, VIN, Account Number, Bank Name, Account Name, State, LGA, Ward, Polling Unit/Booth, Source File. Blank cells are allowed.</p>
     <form method="post" action="/merchant/records/import" enctype="multipart/form-data">
@@ -44,7 +49,7 @@
     </form>
   </div>
 
-  <div class="panel">
+  <div class="admin-panel">
     <h2>Add one record</h2>
     <form method="post" action="/merchant/records/save">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
@@ -73,7 +78,7 @@
   </div>
 
   {{if .Rows}}
-  <div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>State</th><th>LGA</th><th>Ward</th><th>Booth</th>{{if .LocationEnabled}}<th>Location</th>{{end}}<th>Verified</th><th></th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Name</th><th>Phone</th><th>State</th><th>LGA</th><th>Ward</th><th>Booth</th>{{if .LocationEnabled}}<th>Location</th>{{end}}<th>Verified</th><th></th></tr></thead><tbody>
   {{range .Rows}}<tr>
     <td>{{if .DisplayName}}{{.DisplayName}}{{else}}—{{end}}</td>
     <td>{{.PhoneE164}}</td>
@@ -86,7 +91,7 @@
     <td><a href="/merchant/records/{{.ID}}">Open</a></td>
   </tr>{{end}}</tbody></table></div>
   <p class="muted">Page {{.Page}}{{if .HasNext}} · <a href="/merchant/records?page={{.Page}}&state={{.Filter.State}}&lga={{.Filter.LGA}}&ward={{.Filter.Ward}}&polling_unit={{.Filter.PollingUnit}}&verification={{.Filter.Verification}}&q={{.Filter.Query}}">Next page</a>{{end}}</p>
-  {{else}}<div class="panel"><p class="muted">No records match this filter.</p></div>{{end}}
+  {{else}}<div class="admin-panel"><p class="muted">No records match this filter.</p></div>{{end}}
 </main></div></body></html>
 {{end}}
 

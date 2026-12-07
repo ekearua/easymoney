@@ -1,9 +1,89 @@
 {{define "payments.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main"><header class="page-header"><div><p class="eyebrow">Read only</p><h1>Payments</h1></div></header>
-<div class="table-wrap"><table><thead><tr><th>Reference</th><th>Provider</th><th>User</th><th>Merchant</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>
-{{range .Payments}}<tr><td class="mono">{{.ProviderReference}}</td><td>{{.Provider}}</td><td>{{.UserName}}</td><td>{{.MerchantName}}</td><td>{{money .AmountKobo}}</td><td><span class="status {{statusClass .Status}}">{{.Status}}</span></td><td>{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td></tr>
-{{else}}<tr><td colspan="7">No payments yet.</td></tr>{{end}}</tbody></table></div></main></body></html>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content">
+<span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header">
+  <div>
+    <p class="eyebrow">Money movement</p>
+    <h1>Payments</h1>
+    <p class="admin-page-subtitle">Every payment attempt across providers, newest first.</p>
+  </div>
+  <div class="admin-page-actions">
+    {{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}
+    <a class="admin-button" href="/admin/payments{{if ne .PaymentFilter "all"}}?status={{.PaymentFilter}}{{end}}">Refresh</a>
+    <a class="admin-button admin-button--secondary" href="/admin/metrics">Metrics</a>
+  </div>
+</header>
+
+{{if or .SummaryUnavailable .PaymentsUnavailable}}
+<section class="admin-availability-notice" aria-label="Data availability">
+  <strong>Some data is unavailable.</strong>
+  <span>Unavailable panels are marked explicitly; zero values are not being used as a substitute for missing data.</span>
+</section>
+{{end}}
+
+<section class="admin-kpi-band" aria-label="Payment totals">
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">All attempts</span>
+    {{if .SummaryUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Totals could not be loaded.</span>{{else}}<strong class="admin-kpi-value">{{.Summary.Payments}}</strong><span class="admin-kpi-note">All time</span>{{end}}
+  </article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Succeeded</span>
+    {{if .SummaryUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Totals could not be loaded.</span>{{else}}<strong class="admin-kpi-value">{{.Summary.Succeeded}}</strong><span class="admin-kpi-note">{{.Summary.Failed}} failed · {{.Summary.Pending}} pending</span>{{end}}
+  </article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Success rate</span>
+    {{if .SummaryUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Success rate could not be loaded.</span>{{else if .Summary.Payments}}<strong class="admin-kpi-value">{{percent .Summary.SuccessRate}}</strong><span class="admin-kpi-note">Succeeded ÷ all attempts</span>{{else}}<strong class="admin-kpi-value">No payments yet</strong><span class="admin-kpi-note">A rate appears after the first attempt.</span>{{end}}
+  </article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Processed volume</span>
+    {{if .SummaryUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Volume could not be loaded.</span>{{else}}<strong class="admin-kpi-value admin-kpi-value--money">{{money .Summary.VolumeKobo}}</strong><span class="admin-kpi-note">Succeeded payments · all time</span>{{end}}
+  </article>
+</section>
+
+<section class="admin-filter-bar" aria-label="Filter payments by status">
+  <span class="admin-filter-label">Status</span>
+  {{range .PaymentFilters}}<a class="admin-filter-link" href="{{.URL}}" hx-get="{{.URL}}" hx-target="#payments-list" hx-select="#payments-list" hx-swap="outerHTML" hx-push-url="true"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+</section>
+
+<section class="admin-panel admin-panel--wide" aria-labelledby="payments-table-title" id="payments-list">
+  <div class="admin-panel-heading">
+    <div><p class="eyebrow">Ledger view</p><h2 id="payments-table-title">Recent attempts</h2></div>
+    <span class="admin-window">Latest 100</span>
+  </div>
+  {{if .PaymentsUnavailable}}
+  <div class="admin-unavailable"><strong>Payment attempts could not be loaded.</strong><p>This is not an empty ledger. Retry, or check the server logs for the failed query.</p></div>
+  {{else if .Payments}}
+  <div class="admin-table-wrap" role="region" aria-label="Payment attempts" tabindex="0">
+    <table class="admin-table">
+      <thead><tr><th scope="col">Reference</th><th scope="col">Provider</th><th scope="col">User</th><th scope="col">Merchant</th><th scope="col" class="admin-table-num">Amount</th><th scope="col">Status</th><th scope="col">Created</th></tr></thead>
+      <tbody>
+      {{range .Payments}}<tr>
+        <td class="admin-table-ref">{{if .ProviderReference}}{{.ProviderReference}}{{else}}<span class="admin-table-muted">Not issued</span>{{end}}</td>
+        <td>{{if .Provider}}{{.Provider}}{{else}}<span class="admin-table-muted">—</span>{{end}}</td>
+        <td><strong class="admin-table-strong">{{.UserName}}</strong>{{if .UserEmail}}<span class="admin-table-meta">{{.UserEmail}}</span>{{end}}</td>
+        <td>{{.MerchantName}}</td>
+        <td class="admin-table-num">{{money .AmountKobo}}</td>
+        <td><span class="status-chip {{.StatusVariant}}"><span aria-hidden="true">{{.StatusIcon}}</span> {{.StatusLabel}}</span></td>
+        <td class="admin-table-date">{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td>
+      </tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="admin-table-empty">
+    {{if eq .PaymentFilter "all"}}
+    <strong>No payments yet.</strong>
+    <p>Attempts appear here as soon as a customer starts a checkout or sends a payment command.</p>
+    {{else}}
+    <strong>No {{.PaymentFilterLabel}} payments in the latest 100 attempts.</strong>
+    <p>The filter only looks at the most recent 100 attempts. <a href="/admin/payments">Show all payments</a>.</p>
+    {{end}}
+  </div>
+  {{end}}
+  <p class="admin-panel-note">The table shows the latest 100 attempts; the totals above cover all time.</p>
+</section>
+</main></div></body></html>
 {{end}}

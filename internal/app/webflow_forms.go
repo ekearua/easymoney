@@ -3,11 +3,14 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"whatsapp-payment-demo/internal/domain"
 	"whatsapp-payment-demo/internal/kyc"
@@ -590,6 +593,26 @@ func (a *App) wfOnboardStep(r *http.Request, flow store.WebFlow, user store.User
 			page.Review = append(page.Review, webFlowLine{Term: "Expected volume band", Desc: flow.Payload["expected_volume_band"]})
 		}
 		page.Intro = "Faya uses your WhatsApp number as your account identity. Confirm to finish setup at CBN Tier 1."
+		if a.cfg.InterswitchWalletsEnabled {
+			account, err := a.store.StandingAccountByUser(r.Context(), user.ID)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return webFlowPage{}, fmt.Errorf("load provider wallet state: %w", err)
+			}
+			if err == nil && account.ProvisioningStatus == "provisioned" {
+				page.Review = append(page.Review, webFlowLine{Term: "Interswitch wallet", Desc: account.AccountNumber + " · " + account.BankName})
+			} else if err == nil && account.ProvisioningStatus != "not_started" {
+				page.Error = "Wallet creation is being checked. Please contact support before retrying."
+			} else {
+				page.Intro += " Create your Interswitch wallet PIN below; it is sent securely to Interswitch and is never saved by Faya."
+				page.Fields = append(page.Fields,
+					webFlowField{Name: "wallet_pin", Label: "Create a 4-digit wallet PIN", Type: "password", Required: true, Autocomplete: "new-password", InputMode: "numeric"},
+					webFlowField{Name: "wallet_pin_confirm", Label: "Confirm wallet PIN", Type: "password", Required: true, Autocomplete: "new-password", InputMode: "numeric"},
+				)
+				if user.WhatsAppNumber == "" {
+					page.Fields = append(page.Fields, webFlowField{Name: "wallet_mobile", Label: "Mobile number", Type: "tel", Required: true, Autocomplete: "tel"})
+				}
+			}
+		}
 		page.Actions = []webFlowAction{{Name: "confirm", Label: "Confirm my account"}}
 		return page, nil
 	case "return_channel":
@@ -707,6 +730,31 @@ func (a *App) wfOnboardSubmit(w http.ResponseWriter, r *http.Request, flow store
 		if action != "confirm" {
 			return a.wfPageWithError(flow, page, "Tap Confirm to finish."), nil
 		}
+		walletPIN := ""
+		walletMobile := user.WhatsAppNumber
+		if a.cfg.InterswitchWalletsEnabled {
+			account, err := a.store.StandingAccountByUser(r.Context(), user.ID)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return a.wfPageWithError(flow, page, "Could not check wallet status. Please try again."), nil
+			}
+			walletProvisioned := err == nil && account.ProvisioningStatus == "provisioned"
+			if err == nil && account.ProvisioningStatus != "not_started" && !walletProvisioned {
+				return a.wfPageWithError(flow, page, "Wallet creation is being checked. Please contact support before retrying."), nil
+			}
+			if !walletProvisioned {
+				walletPIN = strings.TrimSpace(r.FormValue("wallet_pin"))
+				confirmPIN := strings.TrimSpace(r.FormValue("wallet_pin_confirm"))
+				if !isFourDigitPIN(walletPIN) || walletPIN != confirmPIN {
+					return a.wfOnboardPageWithError(r, flow, user, "Enter and confirm the same 4-digit PIN. Do not send this PIN in chat."), nil
+				}
+				if walletMobile == "" {
+					walletMobile = strings.TrimSpace(r.FormValue("wallet_mobile"))
+				}
+				if !validWalletMobile(walletMobile) {
+					return a.wfOnboardPageWithError(r, flow, user, "Enter a valid mobile number for your Interswitch wallet."), nil
+				}
+			}
+		}
 		if err := a.store.ConfirmUserNumber(r.Context(), user.ID); err != nil {
 			return a.wfPageWithError(flow, page, "Could not confirm your account. Please try again."), nil
 		}
@@ -722,6 +770,14 @@ func (a *App) wfOnboardSubmit(w http.ResponseWriter, r *http.Request, flow store
 				return a.wfPageWithError(flow, page, "Could not save your country and expected volume. Please try again."), nil
 			}
 		}
+		if a.cfg.InterswitchWalletsEnabled {
+			if err := a.provisionInterswitchWallet(
+				r.Context(), user, flow.Payload["name"], flow.Payload["email"], walletMobile, walletPIN,
+			); err != nil {
+				a.logger.WarnContext(r.Context(), "Interswitch wallet provisioning did not complete", "user_id", user.ID, "error", err)
+				return a.wfOnboardPageWithError(r, flow, user, "We couldn't confirm your Interswitch wallet yet. Do not retry wallet creation; please contact support."), nil
+			}
+		}
 		// Completing onboarding reaches the base KYC tier (L1: channel + CBN
 		// Tier-1 data confirmed), which activates the wallet, provisions a
 		// standing account number, and unlocks every wallet option. Idempotent
@@ -733,6 +789,12 @@ func (a *App) wfOnboardSubmit(w http.ResponseWriter, r *http.Request, flow store
 			return a.wfPageWithError(flow, page, "Could not provision your standing account number. Try again."), nil
 		}
 		msg := "You're all set. Your account is confirmed (CBN Tier 1) and your Faya wallet is now active. Send MENU anytime to pay merchants, buy data, run thrift groups and more."
+		if a.cfg.InterswitchWalletsEnabled {
+			if account, err := a.store.StandingAccountByUser(r.Context(), user.ID); err == nil && account.ProvisioningStatus == "provisioned" {
+				walletAccount := account.AccountNumber + " (" + account.BankName + ")"
+				msg += "\n\nYour Interswitch wallet account is " + walletAccount + "."
+			}
+		}
 		payload := clonePayload(flow.Payload)
 		payload["completion_message"] = msg
 		if payload["preferred_channel"] == "" {
@@ -791,6 +853,14 @@ func (a *App) wfOnboardSubmit(w http.ResponseWriter, r *http.Request, flow store
 		return &done, nil
 	}
 	return a.wfPageWithError(flow, page, "This flow has finished. Reopen it from WhatsApp."), nil
+}
+
+func (a *App) wfOnboardPageWithError(r *http.Request, flow store.WebFlow, user store.User, message string) *webFlowPage {
+	page, err := a.wfOnboardStep(r, flow, user)
+	if err != nil {
+		page = a.wfPage(flow)
+	}
+	return a.wfPageWithError(flow, page, message)
 }
 
 func validWebEmail(input string) (string, bool) {

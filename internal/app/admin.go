@@ -23,35 +23,45 @@ import (
 )
 
 func (a *App) adminMetrics(w http.ResponseWriter, r *http.Request) {
+	now := time.Now()
+	data := a.securitySummaryData(r.Context(), store.MFAScopeAdmin, adminIDFromContext(r.Context()))
+	data["GeneratedAtLabel"] = now.UTC().Format("2 Jan 2006 15:04 UTC")
+
 	metrics, err := a.store.Metrics(r.Context())
 	if err != nil {
-		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
-		return
+		a.logger.WarnContext(r.Context(), "metrics stats failed", "error", err)
+		data["MetricsUnavailable"] = true
+	} else {
+		data["Metrics"] = metrics
 	}
+
 	// The dashboard surfaces the same 7-day AI extraction spend the media
-	// report charts, so the operations headline carries the cost without a
-	// detour: tokens summed across both rails, priced with AI_TOKENS_PER_NGN.
+	// report charts. A failed query is marked unavailable rather than being
+	// rendered as a genuine zero-spend week.
 	tokenDays, err := a.store.DailyTokens(r.Context(), 7)
 	if err != nil {
 		a.logger.WarnContext(r.Context(), "daily token stats failed", "error", err)
-		// The dashboard still renders; the tile just shows the zero state.
+		data["AIUnavailable"] = true
 	}
 	var weekTokens int64
 	for _, day := range tokenDays {
 		weekTokens += day.Tokens
 	}
-	// Kobo math keeps sub-naira weeks honest (100 tokens at 250/₦ ≈ ₦0.40);
-	// the money template func takes kobo like everywhere else.
 	var spendKobo int64
 	if a.cfg.AITokensPerNGN > 0 {
 		spendKobo = weekTokens * 100 / a.cfg.AITokensPerNGN
 	}
-	// M5 intelligence KPIs: false-positive rate, resolution speed, signal
-	// coverage and the risk-band mix, straight from the Trust Fabric plan.
+	data["AITokens7d"] = weekTokens
+	data["AITokensPerNGN"] = a.cfg.AITokensPerNGN
+	data["AIRateConfigured"] = a.cfg.AITokensPerNGN > 0
+	data["AISpendKobo"] = spendKobo
+
 	kpis, err := a.store.TrustFabricKPIs(r.Context(), 7*24*time.Hour)
 	if err != nil {
 		a.logger.WarnContext(r.Context(), "trust KPI stats failed", "error", err)
-		// The dashboard still renders; the tile just shows the zero state.
+		data["TrustUnavailable"] = true
+	} else {
+		data["TrustKPIs"] = kpis
 	}
 	resolutionLabel := "—"
 	if mins := kpis.MedianAlertResolutionMins; mins > 0 {
@@ -61,66 +71,100 @@ func (a *App) adminMetrics(w http.ResponseWriter, r *http.Request) {
 			resolutionLabel = fmt.Sprintf("%.0f sec", mins*60)
 		}
 	}
-	data := a.securitySummaryData(r.Context(), store.MFAScopeAdmin, adminIDFromContext(r.Context()))
-	data["Metrics"] = metrics
-	data["AITokens7d"] = weekTokens
-	data["AITokensPerNGN"] = a.cfg.AITokensPerNGN
-	data["AISpendKobo"] = spendKobo
-	data["TrustKPIs"] = kpis
 	data["MedianResolutionLabel"] = resolutionLabel
-	// Backup/PITR health: age the scheduler's heartbeats against the
-	// staleness thresholds so a dead WAL ship or missed drill is visible
-	// here, not at restore time. Failure degrades the panel, never the
-	// page — an operator still needs the rest of the dashboard when the
-	// backup table itself is unreachable.
-	backupHealth, err := a.store.BackupHealth(r.Context())
-	if err != nil {
-		a.logger.WarnContext(r.Context(), "backup health", "error", err)
+
+	// Backup/PITR health is independent of the rest of the dashboard. Keep an
+	// unavailable query distinct from a scheduler that has genuinely never run.
+	var backupPanel BackupPanel
+	backupHealth, backupErr := a.store.BackupHealth(r.Context())
+	if backupErr != nil {
+		a.logger.WarnContext(r.Context(), "backup health", "error", backupErr)
+		data["BackupUnavailable"] = true
+	} else {
+		backupPanel = buildBackupPanel(backupHealth, now,
+			a.cfg.BackupBaseStaleAfter, a.cfg.WALShipStaleAfter, a.cfg.RestoreDrillStaleAfter)
+		if backupHealth.LastBaseBackupAt == nil && backupHealth.LastWALShipAt == nil && backupHealth.ArchiverUnavailable == "" {
+			data["BackupNeverRun"] = true
+		}
+		data["BackupPanel"] = backupPanel
 	}
-	backupPanel := buildBackupPanel(backupHealth, time.Now(),
-		a.cfg.BackupBaseStaleAfter, a.cfg.WALShipStaleAfter, a.cfg.RestoreDrillStaleAfter)
-	if backupHealth.LastBaseBackupAt == nil && backupHealth.LastWALShipAt == nil && backupHealth.ArchiverUnavailable == "" {
-		// First boot / harness: no heartbeats recorded yet. The panel still
-		// renders (everything "never"), but the page-level nudge says why.
-		data["BackupNeverRun"] = true
+
+	// Synthetic history and outbox depth are separate signals: either query may
+	// fail without making the other look empty.
+	syntheticSummary, syntheticErr := a.store.SyntheticCheckSummary(r.Context(), 7*24*time.Hour)
+	if syntheticErr != nil {
+		a.logger.WarnContext(r.Context(), "synthetic check stats failed", "error", syntheticErr)
+		data["SyntheticUnavailable"] = true
 	}
-	data["BackupPanel"] = backupPanel
-	// Post-deploy synthetic checks: the last rollout's stages plus the trailing
-	// pass rate, and the outbox backlog the checks assert on. A store failure
-	// degrades the panel, never the page.
-	syntheticSummary, err := a.store.SyntheticCheckSummary(r.Context(), 7*24*time.Hour)
-	if err != nil {
-		a.logger.WarnContext(r.Context(), "synthetic check stats failed", "error", err)
+	outboxBacklog, outboxErr := a.store.OutboxBacklog(r.Context())
+	if outboxErr != nil {
+		a.logger.WarnContext(r.Context(), "outbox backlog stats failed", "error", outboxErr)
+		data["OutboxUnavailable"] = true
 	}
-	outboxBacklog, err := a.store.OutboxBacklog(r.Context())
-	if err != nil {
-		a.logger.WarnContext(r.Context(), "outbox backlog stats failed", "error", err)
-	}
-	data["SyntheticPanel"] = buildSyntheticPanel(syntheticSummary, outboxBacklog, time.Now(), a.cfg.SyntheticOutboxMaxAge)
-	// Saved-methods evidence (docs/payments/SAVED_CARD_METHODS_PLAN.md Phase 0.5): the figures
-	// behind the card-on-file decision, so it rests on the funnel rather than on
-	// how annoying re-entering card details sounds. A store failure degrades the
-	// panel, never the page.
+	syntheticPanel := buildSyntheticPanel(syntheticSummary, outboxBacklog, now, a.cfg.SyntheticOutboxMaxAge)
+	data["SyntheticPanel"] = syntheticPanel
+
+	// Saved-method evidence remains a 30-day decision aid. The aggregate can
+	// still be useful when only the merchant breakdown is unavailable.
 	const reentryWindow = 30 * 24 * time.Hour
-	reentryMetrics, err := a.store.CardReentryMetricsSince(r.Context(), time.Now().Add(-reentryWindow))
+	reentryMetrics, err := a.store.CardReentryMetricsSince(r.Context(), now.Add(-reentryWindow))
 	if err != nil {
 		a.logger.WarnContext(r.Context(), "card re-entry metrics failed", "error", err)
+		data["ReentryUnavailable"] = true
+	} else {
+		reentryByMerchant, err := a.store.CardReentryMetricsByMerchant(r.Context(), now.Add(-reentryWindow), 8)
+		if err != nil {
+			a.logger.WarnContext(r.Context(), "card re-entry metrics by merchant failed", "error", err)
+			data["ReentryMerchantsUnavailable"] = true
+		}
+		data["ReentryPanel"] = buildReentryPanel(reentryMetrics, reentryByMerchant, reentryWindow)
 	}
-	reentryByMerchant, err := a.store.CardReentryMetricsByMerchant(r.Context(), time.Now().Add(-reentryWindow), 8)
-	if err != nil {
-		a.logger.WarnContext(r.Context(), "card re-entry metrics by merchant failed", "error", err)
-	}
-	data["ReentryPanel"] = buildReentryPanel(reentryMetrics, reentryByMerchant, reentryWindow)
+
+	data["SystemAttention"] = metricsSystemAttention(backupPanel, backupErr == nil, syntheticPanel, syntheticErr == nil, outboxErr == nil)
 	a.renderAdmin(w, "metrics.html", r, "Metrics", data)
 }
 
+// metricsSystemAttention names only current, actionable health failures. Missing
+// data is reported separately as unavailable and must never masquerade as health.
+func metricsSystemAttention(backup BackupPanel, backupOK bool, synthetic SyntheticPanel, syntheticOK, outboxOK bool) string {
+	var alerts []string
+	if backupOK {
+		if backup.AnyStale {
+			alerts = append(alerts, "backup heartbeat stale")
+		}
+		if backup.ArchiverFailing {
+			alerts = append(alerts, "WAL archiver failing")
+		}
+	}
+	if syntheticOK && synthetic.HasRun && !synthetic.LastOK {
+		alerts = append(alerts, "synthetic check failed")
+	}
+	if outboxOK && synthetic.OutboxStale {
+		alerts = append(alerts, "outbox backlog stale")
+	}
+	return strings.Join(alerts, " · ")
+}
+
 func (a *App) adminUsers(w http.ResponseWriter, r *http.Request) {
+	data := map[string]any{
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Summary":          store.UserSummary{},
+	}
 	users, err := a.store.ListUsers(r.Context(), 100)
 	if err != nil {
-		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
-		return
+		a.logger.WarnContext(r.Context(), "list users failed", "error", err)
+		data["UsersUnavailable"] = true
+	} else {
+		data["Users"] = adminUserRows(users)
 	}
-	a.renderAdmin(w, "users.html", r, "Users", map[string]any{"Users": users})
+	summary, summaryErr := a.store.UserSummary(r.Context())
+	if summaryErr != nil {
+		a.logger.WarnContext(r.Context(), "user summary failed", "error", summaryErr)
+		data["SummaryUnavailable"] = true
+	} else {
+		data["Summary"] = summary
+	}
+	a.renderAdmin(w, "users.html", r, "Users", data)
 }
 
 func (a *App) adminMerchants(w http.ResponseWriter, r *http.Request) {
@@ -171,9 +215,10 @@ func (a *App) adminMerchants(w http.ResponseWriter, r *http.Request) {
 		inviteLink = strings.TrimRight(a.cfg.BaseURL, "/") + "/merchant/invite?token=" + token
 	}
 	data := map[string]any{
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Merchants": merchants, "Registrations": registrations, "BulkEnabled": bulkEnabled,
 		"Members": members, "Settings": settings, "InviteLink": inviteLink,
-		"Error": r.URL.Query().Get("error"),
+		"Error":             r.URL.Query().Get("error"),
 		"BulkWalletBalance": bulkWallet, "BulkTotalSpent": bulkSpent,
 		"BulkCompletedBatches": bulkCompleted, "BulkTotalBatches": bulkTotal,
 		"BulkRecipientsPaid": bulkPaid,
@@ -411,7 +456,7 @@ func (a *App) adminAdmins(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderAdmin(w, "admin_users.html", r, "Admin accounts", map[string]any{"Admins": users, "CurrentAdminID": adminIDFromContext(r.Context())})
+	a.renderAdmin(w, "admin_users.html", r, "Admin accounts", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Admins": users, "CurrentAdminID": adminIDFromContext(r.Context())})
 }
 
 // adminAuditLog renders the tamper-evident audit trail with chain status.
@@ -439,7 +484,8 @@ func (a *App) adminAuditLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.renderAdmin(w, "admin_audit.html", r, "Audit log", map[string]any{
-		"Entries":       entries,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Entries":          entries,
 		"ChainCount":    count,
 		"ChainBroken":   broken,
 		"ChainChecks":   chainChecks,
@@ -456,7 +502,7 @@ func (a *App) adminArchive(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "archive unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderAdmin(w, "admin_archive.html", r, "Retention archive", map[string]any{"Entries": entries})
+	a.renderAdmin(w, "admin_archive.html", r, "Retention archive", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Entries": entries})
 }
 
 // adminLegalHolds lists retention-exempt subjects (C29).
@@ -467,7 +513,7 @@ func (a *App) adminLegalHolds(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "legal holds unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderAdmin(w, "admin_legal_holds.html", r, "Legal holds", map[string]any{"Holds": holds})
+	a.renderAdmin(w, "admin_legal_holds.html", r, "Legal holds", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Holds": holds})
 }
 
 // adminAddLegalHold freezes a subject so retention never purges it.
@@ -580,7 +626,8 @@ func (a *App) adminKYC(w http.ResponseWriter, r *http.Request) {
 		devices = map[uuid.UUID]store.DeviceSummary{}
 	}
 	a.renderAdmin(w, "admin_kyc.html", r, "KYC ladder", map[string]any{
-		"Profiles": profiles,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Profiles":         profiles,
 		"Cases":    cases,
 		"Alerts":   alerts,
 		"ByTier":   byTier,
@@ -649,7 +696,7 @@ func (a *App) adminOnboardingReminders(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderAdmin(w, "admin_onboarding_reminders.html", r, "Onboarding reminders", map[string]any{"Stats": stats})
+	a.renderAdmin(w, "admin_onboarding_reminders.html", r, "Onboarding reminders", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Stats": stats})
 }
 
 func (a *App) adminKYCReview(w http.ResponseWriter, r *http.Request) {
@@ -1108,12 +1155,29 @@ func (a *App) adminSetPhoneWhitelist(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) adminPayments(w http.ResponseWriter, r *http.Request) {
-	payments, err := a.store.ListPayments(r.Context(), 100)
-	if err != nil {
-		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
-		return
+	filter := paymentFilter(r.URL.Query().Get("status"))
+	data := map[string]any{
+		"GeneratedAtLabel":   time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"PaymentFilter":      filter,
+		"PaymentFilterLabel": paymentFilterLabel(filter),
+		"PaymentFilters":     paymentFilterTabs(filter),
+		"Summary":            store.Metrics{},
 	}
-	a.renderAdmin(w, "payments.html", r, "Payments", map[string]any{"Payments": payments})
+	payments, err := a.store.ListPaymentsByFilter(r.Context(), filter, 100)
+	if err != nil {
+		a.logger.WarnContext(r.Context(), "list payments failed", "error", err)
+		data["PaymentsUnavailable"] = true
+	} else {
+		data["Payments"] = adminPaymentRows(payments)
+	}
+	summary, summaryErr := a.store.Metrics(r.Context())
+	if summaryErr != nil {
+		a.logger.WarnContext(r.Context(), "payment summary failed", "error", summaryErr)
+		data["SummaryUnavailable"] = true
+	} else {
+		data["Summary"] = summary
+	}
+	a.renderAdmin(w, "payments.html", r, "Payments", data)
 }
 
 func (a *App) adminDataOrders(w http.ResponseWriter, r *http.Request) {
@@ -1127,7 +1191,7 @@ func (a *App) adminDataOrders(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderAdmin(w, "data_orders.html", r, "Data Orders", map[string]any{"Orders": orders, "SMSRequests": smsRequests})
+	a.renderAdmin(w, "data_orders.html", r, "Data Orders", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Orders": orders, "SMSRequests": smsRequests})
 }
 
 func (a *App) adminThrift(w http.ResponseWriter, r *http.Request) {
@@ -1146,7 +1210,7 @@ func (a *App) adminThrift(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderAdmin(w, "thrift.html", r, "Thrift", map[string]any{"Groups": groups, "Contributions": contributions, "Payouts": payouts})
+	a.renderAdmin(w, "thrift.html", r, "Thrift", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Groups": groups, "Contributions": contributions, "Payouts": payouts})
 }
 
 func (a *App) adminCompleteThriftPayout(w http.ResponseWriter, r *http.Request) {
@@ -1170,7 +1234,7 @@ func (a *App) adminCompleteThriftPayout(w http.ResponseWriter, r *http.Request) 
 
 func (a *App) adminAcceptedNumbers(w http.ResponseWriter, r *http.Request) {
 	numbers := a.conversation.AcceptedInvoiceNumbers()
-	a.renderAdmin(w, "accepted_numbers.html", r, "Accepted Invoice Numbers", map[string]any{"Numbers": numbers})
+	a.renderAdmin(w, "accepted_numbers.html", r, "Accepted Invoice Numbers", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"), "Numbers": numbers})
 }
 
 func (a *App) adminUpdateAcceptedNumbers(w http.ResponseWriter, r *http.Request) {
@@ -1284,8 +1348,9 @@ func (a *App) renderScanningAdmin(w http.ResponseWriter, r *http.Request, extra 
 		return
 	}
 	data := map[string]any{
-		"Services": services, "Readers": readers, "Tokens": tokens,
-		"Attempts": attempts, "Merchants": merchants,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Services":         services, "Readers": readers, "Tokens": tokens,
+		"Attempts":         attempts, "Merchants": merchants,
 	}
 	for key, value := range extra {
 		data[key] = value
@@ -1296,24 +1361,44 @@ func (a *App) renderScanningAdmin(w http.ResponseWriter, r *http.Request, extra 
 func (a *App) adminWebhooks(w http.ResponseWriter, r *http.Request) {
 	webhooks, err := a.store.ListWebhooks(r.Context(), 100)
 	if err != nil {
-		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
+		a.logger.WarnContext(r.Context(), "list webhooks failed", "error", err)
+		a.renderAdmin(w, "webhooks.html", r, "Webhooks", map[string]any{
+			"GeneratedAtLabel":    time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+			"WebhooksUnavailable": true,
+		})
 		return
 	}
-	a.renderAdmin(w, "webhooks.html", r, "Webhooks", map[string]any{"Webhooks": webhooks})
+	a.renderAdmin(w, "webhooks.html", r, "Webhooks", map[string]any{
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Webhooks":         webhooks,
+	})
 }
 
 func (a *App) adminDeadLetter(w http.ResponseWriter, r *http.Request) {
 	webhooks, err := a.store.ListFailedWebhooks(r.Context(), 200)
 	if err != nil {
-		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
+		a.logger.WarnContext(r.Context(), "list failed webhooks", "error", err)
+		a.renderAdmin(w, "dead_letter.html", r, "Dead-Letter Queue", map[string]any{
+			"GeneratedAtLabel":    time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+			"DeadLetterUnavailable": true,
+		})
 		return
 	}
 	events, err := a.store.ListFailedBusinessEvents(r.Context(), 200)
 	if err != nil {
-		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
+		a.logger.WarnContext(r.Context(), "list failed business events", "error", err)
+		a.renderAdmin(w, "dead_letter.html", r, "Dead-Letter Queue", map[string]any{
+			"GeneratedAtLabel":    time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+			"Webhooks":            webhooks,
+			"DeadLetterUnavailable": true,
+		})
 		return
 	}
-	a.renderAdmin(w, "dead_letter.html", r, "Dead-Letter Queue", map[string]any{"Webhooks": webhooks, "Events": events})
+	a.renderAdmin(w, "dead_letter.html", r, "Dead-Letter Queue", map[string]any{
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Webhooks":         webhooks,
+		"Events":           events,
+	})
 }
 
 func (a *App) adminDeadLetterReplay(w http.ResponseWriter, r *http.Request) {

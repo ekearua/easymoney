@@ -41,6 +41,19 @@ func TestWebFlowEnabledGlobalAndPerFlowSwitch(t *testing.T) {
 	}
 }
 
+func TestWalletOnboardingRequiresSupportedSecureWebFlow(t *testing.T) {
+	cfg := config.Config{InterswitchWalletsEnabled: true, WebFlowsEnabled: false}
+	svc := NewConversationService(cfg, nil, nil, nil, nil, nil, nil, nil)
+	for _, channel := range []string{ChannelWhatsApp, ChannelInstagram, ChannelFacebookMessenger, ChannelTelegram, ChannelTikTok} {
+		if !svc.WebFlowEnabled(channel, WebFlowOnboard) {
+			t.Errorf("wallet onboarding should force secure browser flow for %q", channel)
+		}
+	}
+	if svc.WebFlowEnabled("sms", WebFlowOnboard) {
+		t.Fatal("unsupported channels must not collect wallet PINs through chat")
+	}
+}
+
 func TestMessageFlowTagging(t *testing.T) {
 	cases := map[string]string{
 		"menu":                   "menu",

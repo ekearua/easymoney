@@ -14,6 +14,8 @@ import (
 	"whatsapp-payment-demo/internal/redact"
 )
 
+const maxDataProviderReconciliationAttempts = 12
+
 // DataNetwork is a supported Nigerian mobile network.
 type DataNetwork struct {
 	ID        uuid.UUID
@@ -238,6 +240,192 @@ func (s *Store) UpsertDataPlanFromProvider(ctx context.Context, networkCode, cod
 	return err
 }
 
+// ReplaceDataPlansFromProvider atomically replaces active plans for every
+// requested network, deactivating networks omitted from the validated snapshot.
+func (s *Store) ReplaceDataPlansFromProvider(ctx context.Context, networkCodes []string, plans []DataPlan) error {
+	if len(networkCodes) == 0 || len(plans) == 0 {
+		return fmt.Errorf("data catalog: refusing to replace plans with an incomplete snapshot")
+	}
+	networks := make(map[string]struct{}, len(networkCodes))
+	for _, networkCode := range networkCodes {
+		networkCode = strings.ToUpper(strings.TrimSpace(networkCode))
+		if networkCode == "" {
+			return fmt.Errorf("data catalog: network code is required")
+		}
+		networks[networkCode] = struct{}{}
+	}
+	for _, plan := range plans {
+		if strings.TrimSpace(plan.NetworkCode) == "" || strings.TrimSpace(plan.Code) == "" ||
+			strings.TrimSpace(plan.ProviderSKU) == "" || strings.TrimSpace(plan.DisplayName) == "" || plan.PriceKobo <= 0 {
+			return fmt.Errorf("data catalog: plan has incomplete identity or price")
+		}
+		if _, ok := networks[strings.ToUpper(strings.TrimSpace(plan.NetworkCode))]; !ok {
+			return fmt.Errorf("data catalog: plan network %q is outside the replacement snapshot", plan.NetworkCode)
+		}
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("data catalog: begin replacement: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	for networkCode := range networks {
+		if _, err := tx.Exec(ctx, `
+			UPDATE data_plans p
+			SET active=false, updated_at=now()
+			FROM data_networks n
+			WHERE p.network_id=n.id AND upper(n.code)=upper($1) AND p.active=true`, networkCode); err != nil {
+			return fmt.Errorf("data catalog: deactivate %s plans: %w", networkCode, err)
+		}
+	}
+	for _, plan := range plans {
+		tag, err := tx.Exec(ctx, `
+			INSERT INTO data_plans (network_id, code, display_name, data_size, validity, price_kobo, provider_sku, active, sort_order)
+			SELECT n.id, $2, $3, $4, $5, $6, $7, true, $8
+			FROM data_networks n WHERE upper(n.code)=upper($1)
+			ON CONFLICT (code) DO UPDATE SET
+				network_id=EXCLUDED.network_id,
+				display_name=EXCLUDED.display_name,
+				data_size=EXCLUDED.data_size,
+				validity=EXCLUDED.validity,
+				price_kobo=EXCLUDED.price_kobo,
+				provider_sku=EXCLUDED.provider_sku,
+				active=true,
+				sort_order=EXCLUDED.sort_order,
+				updated_at=now()`,
+			plan.NetworkCode, plan.Code, plan.DisplayName, plan.DataSize,
+			plan.Validity, plan.PriceKobo, plan.ProviderSKU, plan.SortOrder)
+		if err != nil {
+			return fmt.Errorf("data catalog: upsert %s/%s: %w", plan.NetworkCode, plan.Code, err)
+		}
+		if tag.RowsAffected() == 0 {
+			return fmt.Errorf("data catalog: unknown network %q", plan.NetworkCode)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("data catalog: commit replacement: %w", err)
+	}
+	return nil
+}
+
+// NextInterswitchDataReference reserves a monotonically unique 12-digit
+// Quickteller request reference with the configured four-digit merchant prefix.
+func (s *Store) NextInterswitchDataReference(ctx context.Context, prefix string) (string, error) {
+	if len(prefix) != 4 {
+		return "", fmt.Errorf("interswitch VTU: request-reference prefix must be four digits")
+	}
+	for _, digit := range prefix {
+		if digit < '0' || digit > '9' {
+			return "", fmt.Errorf("interswitch VTU: request-reference prefix must be four digits")
+		}
+	}
+	for attempt := 0; attempt < 1000; attempt++ {
+		var suffix int64
+		if err := s.pool.QueryRow(ctx, `SELECT nextval('data_order_provider_reference_seq')`).Scan(&suffix); err != nil {
+			return "", fmt.Errorf("interswitch VTU: reserve request reference: %w", err)
+		}
+		reference := fmt.Sprintf("%s%08d", prefix, suffix)
+		var exists bool
+		if err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM data_orders WHERE provider_reference=$1)`, reference).Scan(&exists); err != nil {
+			return "", fmt.Errorf("interswitch VTU: check request reference uniqueness: %w", err)
+		}
+		if !exists {
+			return reference, nil
+		}
+	}
+	return "", fmt.Errorf("interswitch VTU: could not allocate an unused request reference")
+}
+
+// SetDataOrderProviderReference persists the idempotency reference before any
+// provider submission. A claimed order cannot be dispatched without this write.
+func (s *Store) SetDataOrderProviderReference(ctx context.Context, orderID uuid.UUID, reference string) error {
+	if strings.TrimSpace(reference) == "" {
+		return fmt.Errorf("data order: provider reference is required")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("data order: begin provider-reference write: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `
+		UPDATE data_orders
+		SET provider='interswitch', provider_reference=$2, updated_at=now()
+		WHERE id=$1 AND status='fulfilling' AND provider_reference=''
+		  AND (provider='' OR provider='simulated_data' OR provider='interswitch')`, orderID, reference)
+	if err != nil {
+		return fmt.Errorf("data order: persist provider reference: %w", err)
+	}
+	var currentReference, status, provider string
+	if tag.RowsAffected() == 0 {
+		if err := tx.QueryRow(ctx, `SELECT provider_reference, status, provider FROM data_orders WHERE id=$1`, orderID).Scan(&currentReference, &status, &provider); err != nil {
+			return fmt.Errorf("data order: confirm provider reference: %w", err)
+		}
+		if status == string(domain.DataOrderFulfilling) && currentReference == reference && provider == "interswitch" {
+			return nil
+		}
+		return fmt.Errorf("data order: cannot persist provider reference while status is %q", status)
+	}
+	detail, err := json.Marshal(map[string]string{"provider": "interswitch", "provider_reference": reference})
+	if err != nil {
+		return fmt.Errorf("data order: encode provider-reference event: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO data_order_events(data_order_id,from_status,to_status,source,detail)
+		VALUES($1,$2,$2,'data.provider.reference_prepared',$3)`, orderID, domain.DataOrderFulfilling, detail); err != nil {
+		return fmt.Errorf("data order: record provider-reference event: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("data order: commit provider reference: %w", err)
+	}
+	return nil
+}
+
+// SetDataOrderProvider records which data rail owns a claimed order before any
+// external request is made. A provider cannot change after a reference exists.
+func (s *Store) SetDataOrderProvider(ctx context.Context, orderID uuid.UUID, provider string) error {
+	provider = strings.TrimSpace(provider)
+	if provider == "" {
+		return fmt.Errorf("data order: provider is required")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("data order: begin provider selection: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `
+		UPDATE data_orders
+		SET provider=$2, updated_at=now()
+		WHERE id=$1 AND status='fulfilling' AND provider_reference=''
+		  AND (provider='' OR provider='simulated_data' OR provider=$2)`, orderID, provider)
+	if err != nil {
+		return fmt.Errorf("data order: persist provider selection: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		var currentProvider, currentReference, status string
+		if err := tx.QueryRow(ctx, `SELECT provider, provider_reference, status FROM data_orders WHERE id=$1`, orderID).Scan(&currentProvider, &currentReference, &status); err != nil {
+			return fmt.Errorf("data order: confirm provider selection: %w", err)
+		}
+		if status == string(domain.DataOrderFulfilling) && currentProvider == provider && currentReference == "" {
+			return nil
+		}
+		return fmt.Errorf("data order: provider %q cannot claim order owned by %q", provider, currentProvider)
+	}
+	detail, err := json.Marshal(map[string]string{"provider": provider})
+	if err != nil {
+		return fmt.Errorf("data order: encode provider-selection event: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO data_order_events(data_order_id,from_status,to_status,source,detail)
+		VALUES($1,$2,$2,'data.provider.selected',$3)`, orderID, domain.DataOrderFulfilling, detail); err != nil {
+		return fmt.Errorf("data order: record provider selection: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("data order: commit provider selection: %w", err)
+	}
+	return nil
+}
+
 // XegoDataMerchant returns the internal merchant used to reuse the payment rail.
 func (s *Store) XegoDataMerchant(ctx context.Context) (Merchant, error) {
 	var merchant Merchant
@@ -258,8 +446,12 @@ func (s *Store) XegoDataMerchant(ctx context.Context) (Merchant, error) {
 }
 
 // CreateDataOrder stores a new draft data purchase with a unique request code.
-func (s *Store) CreateDataOrder(ctx context.Context, userID uuid.UUID, channel, recipient, beneficiaryPhone string, plan DataPlan, requestCode string) (DataOrderView, error) {
+func (s *Store) CreateDataOrder(ctx context.Context, userID uuid.UUID, channel, recipient, beneficiaryPhone string, plan DataPlan, requestCode, provider string) (DataOrderView, error) {
 	id := uuid.New()
+	provider = strings.TrimSpace(provider)
+	if provider == "" {
+		provider = "simulated_data"
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return DataOrderView{}, err
@@ -267,10 +459,10 @@ func (s *Store) CreateDataOrder(ctx context.Context, userID uuid.UUID, channel, 
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO data_orders
-			(id,user_id,channel,recipient,beneficiary_phone,network_id,plan_id,amount_kobo,status,request_code)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+			(id,user_id,channel,recipient,beneficiary_phone,network_id,plan_id,amount_kobo,status,request_code,provider)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
 		id, userID, channel, recipient, beneficiaryPhone, plan.NetworkID, plan.ID, plan.PriceKobo,
-		domain.DataOrderDraft, requestCode); err != nil {
+		domain.DataOrderDraft, requestCode, provider); err != nil {
 		return DataOrderView{}, err
 	}
 	if _, err := tx.Exec(ctx, `
@@ -315,10 +507,16 @@ func (s *Store) DataOrderByProviderReference(ctx context.Context, providerRefere
 	return s.dataOrderBy(ctx, "d.provider_reference=$1", providerReference)
 }
 
-func (s *Store) dataOrderBy(ctx context.Context, predicate string, value any) (DataOrderView, error) {
+// DataOrderByProviderAndReference resolves a provider callback only against an
+// order owned by that provider.
+func (s *Store) DataOrderByProviderAndReference(ctx context.Context, provider, providerReference string) (DataOrderView, error) {
+	return s.dataOrderBy(ctx, "d.provider=$1 AND d.provider_reference=$2", provider, providerReference)
+}
+
+func (s *Store) dataOrderBy(ctx context.Context, predicate string, values ...any) (DataOrderView, error) {
 	query := dataOrderSelect() + " WHERE " + predicate
 	var order DataOrderView
-	err := s.pool.QueryRow(ctx, query, value).Scan(dataOrderScanTargets(&order)...)
+	err := s.pool.QueryRow(ctx, query, values...).Scan(dataOrderScanTargets(&order)...)
 	return order, err
 }
 
@@ -340,48 +538,75 @@ func (s *Store) ListDataOrders(ctx context.Context, limit int) ([]DataOrderView,
 	return orders, rows.Err()
 }
 
-// ClaimFulfillableDataOrders leases paid data orders for provider fulfilment.
+// ClaimFulfillableDataOrders leases paid submissions and due provider reconciliations.
 func (s *Store) ClaimFulfillableDataOrders(ctx context.Context, limit int) ([]DataOrderView, error) {
+	if limit <= 0 {
+		limit = 20
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
 	rows, err := tx.Query(ctx, `
-		SELECT d.id
+		SELECT d.id, d.status
 		FROM data_orders d
 		JOIN payments p ON p.id=d.payment_id
-		WHERE d.status IN ('awaiting_payment','paid') AND p.status='succeeded'
+		WHERE p.status='succeeded' AND (
+			(d.status IN ('awaiting_payment','paid') AND
+			 (d.provider_next_check_at IS NULL OR d.provider_next_check_at <= now())) OR
+			(d.status='processing' AND d.provider_reference<>'' AND
+			 (d.provider_next_check_at IS NULL OR d.provider_next_check_at <= now())) OR
+			(d.status='fulfilling' AND d.provider_reference<>'' AND
+			 d.updated_at < now() - interval '5 minutes')
+		)
 		ORDER BY d.created_at
 		FOR UPDATE SKIP LOCKED
 		LIMIT $1`, limit)
 	if err != nil {
 		return nil, err
 	}
-	var ids []uuid.UUID
+	type claimedOrder struct {
+		id     uuid.UUID
+		status domain.DataOrderStatus
+	}
+	var claimed []claimedOrder
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var item claimedOrder
+		if err := rows.Scan(&item.id, &item.status); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		ids = append(ids, id)
+		claimed = append(claimed, item)
 	}
 	rows.Close()
-	for _, id := range ids {
-		if _, err := s.transitionDataOrderTx(ctx, tx, id, domain.DataOrderPaid, "payment.succeeded", nil, nil); err != nil {
-			return nil, err
-		}
-		if _, err := s.transitionDataOrderTx(ctx, tx, id, domain.DataOrderFulfilling, "data.fulfilment.claim", nil, nil); err != nil {
-			return nil, err
+	for _, item := range claimed {
+		switch item.status {
+		case domain.DataOrderFulfilling:
+			if _, err := tx.Exec(ctx, `UPDATE data_orders SET updated_at=now() WHERE id=$1`, item.id); err != nil {
+				return nil, fmt.Errorf("reclaim stale data fulfilment %s: %w", item.id, err)
+			}
+		case domain.DataOrderReconciliation:
+			if _, err := s.transitionDataOrderTx(ctx, tx, item.id, domain.DataOrderFulfilling, "data.reconciliation.claim", nil, nil); err != nil {
+				return nil, err
+			}
+		default:
+			if item.status == domain.DataOrderAwaitingPayment {
+				if _, err := s.transitionDataOrderTx(ctx, tx, item.id, domain.DataOrderPaid, "payment.succeeded", nil, nil); err != nil {
+					return nil, err
+				}
+			}
+			if _, err := s.transitionDataOrderTx(ctx, tx, item.id, domain.DataOrderFulfilling, "data.fulfilment.claim", nil, nil); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	orders := make([]DataOrderView, 0, len(ids))
-	for _, id := range ids {
-		order, err := s.DataOrderByID(ctx, id)
+	orders := make([]DataOrderView, 0, len(claimed))
+	for _, item := range claimed {
+		order, err := s.DataOrderByID(ctx, item.id)
 		if err != nil {
 			return nil, err
 		}
@@ -395,9 +620,9 @@ func (s *Store) CompleteDataOrderFulfilment(ctx context.Context, orderID uuid.UU
 	return s.transitionDataOrderWithOutbox(ctx, orderID, target, "data.provider", map[string]any{"provider_reference": providerReference, "message": message}, providerReference, message, outbox)
 }
 
-// DeferDataOrderFulfilment stores a pending provider reference, returns the
-// order to paid for retry/webhook resolution, and queues one customer
-// processing update the first time a provider result is inconclusive.
+// DeferDataOrderFulfilment stores an inconclusive outcome, schedules a later
+// status lookup, and queues one customer processing update. It never makes an
+// ambiguous order eligible for another provider submission.
 func (s *Store) DeferDataOrderFulfilment(ctx context.Context, orderID uuid.UUID, providerReference, message string, outbox OutboxSpec) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -407,8 +632,14 @@ func (s *Store) DeferDataOrderFulfilment(ctx context.Context, orderID uuid.UUID,
 	// The processing notification check cannot run in SQL because payloads are
 	// encrypted at rest; decrypt candidate messages and compare in Go.
 	var requestCode string
-	if err := tx.QueryRow(ctx, `SELECT request_code FROM data_orders WHERE id=$1`, orderID).Scan(&requestCode); err != nil {
+	var checkAttempts int
+	if err := tx.QueryRow(ctx, `SELECT request_code, provider_check_attempts FROM data_orders WHERE id=$1`, orderID).Scan(&requestCode, &checkAttempts); err != nil {
 		return err
+	}
+	requiresManualReview := checkAttempts+1 >= maxDataProviderReconciliationAttempts
+	target := domain.DataOrderReconciliation
+	if requiresManualReview {
+		target = domain.DataOrderManualReview
 	}
 	alreadyNotified := false
 	rows, err := tx.Query(ctx, `
@@ -446,8 +677,18 @@ func (s *Store) DeferDataOrderFulfilment(ctx context.Context, orderID uuid.UUID,
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	changed, err := s.transitionDataOrderTx(ctx, tx, orderID, domain.DataOrderPaid, "data.provider.pending", map[string]any{"provider_reference": providerReference, "message": message}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE data_orders SET provider_reference=$2, failure_reason='' WHERE id=$1`, orderID, providerReference)
+	changed, err := s.transitionDataOrderTx(ctx, tx, orderID, target, "data.provider.pending", map[string]any{
+		"provider_reference": providerReference,
+		"message":            message,
+		"manual_review":      requiresManualReview,
+	}, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			UPDATE data_orders
+			SET provider_reference=CASE WHEN provider_reference='' THEN $2 ELSE provider_reference END,
+			    provider_next_check_at=CASE WHEN $3 THEN NULL ELSE now()+make_interval(secs => LEAST(900, 15 * (1 << LEAST(provider_check_attempts, 6)))) END,
+			    provider_check_attempts=provider_check_attempts+1,
+			    failure_reason=''
+			WHERE id=$1`, orderID, providerReference, requiresManualReview)
 		return err
 	})
 	if err != nil {
@@ -494,7 +735,7 @@ func (s *Store) transitionDataOrderWithOutbox(ctx context.Context, orderID uuid.
 		if to == domain.DataOrderFulfilled {
 			fulfilledClause = ", fulfilled_at=COALESCE(fulfilled_at, now())"
 		}
-		_, err := tx.Exec(ctx, `UPDATE data_orders SET provider_reference=$2, failure_reason=$3`+fulfilledClause+` WHERE id=$1`, orderID, providerReference, redact.Error(failureReason, redact.DefaultMaxLen))
+		_, err := tx.Exec(ctx, `UPDATE data_orders SET provider_reference=CASE WHEN $2='' THEN provider_reference ELSE $2 END, provider_next_check_at=NULL, failure_reason=$3`+fulfilledClause+` WHERE id=$1`, orderID, providerReference, redact.Error(failureReason, redact.DefaultMaxLen))
 		return err
 	})
 	if err != nil {

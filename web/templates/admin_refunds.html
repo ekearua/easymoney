@@ -2,17 +2,16 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Finance</p><h1>Refunds</h1>
-<p class="muted">Refunds require maker-checker approval. A refund request (maker) must be approved by a different admin (checker) before the provider dispatch executes.</p></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Finance</p><h1>Refunds</h1><p class="admin-page-subtitle">Refund requests and outcomes.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
 {{if .Result}}<div class="notice ok">Action recorded.</div>{{end}}
 {{if .Error}}<div class="notice error">{{.Error}}</div>{{end}}
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Refunds</h2>
-  <div class="table-wrap"><table><thead><tr><th>Refund ID</th><th>Payment</th><th>Merchant</th><th>Amount</th><th>Reason</th><th>Approval</th><th>Provider ref</th><th>Status</th><th>Error</th><th>Created</th><th>Actions</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Refund ID</th><th>Payment</th><th>Merchant</th><th>Amount</th><th>Reason</th><th>Approval</th><th>Provider ref</th><th>Status</th><th>Error</th><th>Created</th><th>Actions</th></tr></thead><tbody>
   {{range .Refunds}}<tr>
     <td class="mono compact">{{.ID}}</td>
     <td class="mono compact">{{.PaymentID}}</td>
@@ -35,5 +34,5 @@
   </tr>{{else}}<tr><td colspan="11">No refunds yet.</td></tr>{{end}}
   </tbody></table></div>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

@@ -1,34 +1,50 @@
 {{define "nav"}}
-<input type="checkbox" id="admin-sidebar-toggle" class="admin-sidebar-toggle-checkbox">
-<label for="admin-sidebar-toggle" class="admin-sidebar-overlay"></label>
-<div class="admin-layout">
-  <aside class="admin-sidebar">
+<div class="admin-layout" data-admin-layout>
+  <header class="admin-mobile-header">
+    <button class="admin-hamburger" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="admin-sidebar" data-admin-menu-open>
+      <span class="visually-hidden">Open navigation</span>
+      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+    </button>
+    <a class="admin-mobile-brand" href="/admin/metrics">
+      <img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32">
+      <span>Admin</span>
+    </a>
+  </header>
+  <button class="admin-sidebar-overlay" type="button" aria-label="Close navigation" tabindex="-1" data-admin-menu-close></button>
+  <aside class="admin-sidebar" id="admin-sidebar" aria-label="Admin navigation" data-admin-sidebar>
     <div class="admin-sidebar-header">
-      <label for="admin-sidebar-toggle" class="admin-sidebar-close" aria-label="Close menu">✕</label>
-      <a class="admin-sidebar-brand" href="/admin/metrics">{{.AppName}}</a>
+      <a class="admin-sidebar-brand" href="/admin/metrics">
+        <img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32">
+        <div class="admin-sidebar-brand-text">
+          <span>Admin</span>
+          {{if .AdminEmail}}<span class="admin-sidebar-account">{{.AdminEmail}}</span>{{end}}
+          {{if .AdminRole}}<span class="admin-sidebar-role">{{.AdminRole}}</span>{{end}}
+        </div>
+      </a>
+      <button class="admin-sidebar-close" type="button" aria-label="Close navigation" data-admin-menu-close>×</button>
     </div>
-    <nav class="admin-sidebar-nav">
-      <div class="sidebar-section">
-        <div class="sidebar-section-header">Overview</div>
-        <a class="sidebar-link{{if or (eq .Path "/admin/metrics") (eq .Path "/admin")}} active{{end}}" href="/admin/metrics">Metrics</a>
-        <a class="sidebar-link{{if or (eq .Path "/admin/bulk-metrics") (eq .Path "/admin/bulk-tracking")}} active{{end}}" href="/admin/bulk-metrics">Bulk Metrics</a>
+    <nav class="admin-sidebar-nav" aria-label="Admin sections" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML">
+      <details class="sidebar-section" data-sidebar-section="overview" open>
+        <summary class="sidebar-section-header">Overview <span class="sidebar-chevron" aria-hidden="true">⌄</span></summary>
+        <a class="sidebar-link{{if or (eq .Path "/admin/metrics") (eq .Path "/admin")}} active{{end}}"{{if or (eq .Path "/admin/metrics") (eq .Path "/admin")}} aria-current="page"{{end}} href="/admin/metrics">Metrics</a>
+        <a class="sidebar-link{{if or (eq .Path "/admin/bulk-metrics") (eq .Path "/admin/bulk-tracking")}} active{{end}}" data-nav-alias="/admin/bulk-tracking" href="/admin/bulk-metrics">Bulk Metrics</a>
         <a class="sidebar-link{{if eq .Path "/admin/analytics"}} active{{end}}" href="/admin/analytics">Analytics</a>
         <a class="sidebar-link{{if eq .Path "/admin/messaging"}} active{{end}}" href="/admin/messaging">Messaging</a>
         <a class="sidebar-link{{if eq .Path "/admin/media-report"}} active{{end}}" href="/admin/media-report">Media report</a>
-      </div>
-      <div class="sidebar-section">
-        <div class="sidebar-section-header">Users &amp; Merchants</div>
+      </details>
+      <details class="sidebar-section" data-sidebar-section="users" open>
+        <summary class="sidebar-section-header">Users &amp; Merchants <span class="sidebar-chevron" aria-hidden="true">⌄</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/users"}} active{{end}}" href="/admin/users">Users</a>
-        <a class="sidebar-link{{if or (eq .Path "/admin/merchants") (eq .Path "/admin/merchants/new")}} active{{end}}" href="/admin/merchants">Merchants</a>
+        <a class="sidebar-link{{if eq .Path "/admin/merchants"}} active{{end}}" href="/admin/merchants">Merchants</a>
         <a class="sidebar-link{{if eq .Path "/admin/merchants/new"}} active{{end}}" href="/admin/merchants/new">Create merchant</a>
         <a class="sidebar-link{{if eq .Path "/admin/accepted-numbers"}} active{{end}}" href="/admin/accepted-numbers">Accepted numbers</a>
         <a class="sidebar-link{{if eq .Path "/admin/programs"}} active{{end}}" href="/admin/programs">Programs</a>
         {{if or (eq .AdminRole "admin") (eq .AdminRole "compliance")}}
         <a class="sidebar-link{{if eq .Path "/admin/cards"}} active{{end}}" href="/admin/cards">Cards</a>
         {{end}}
-      </div>
-      <div class="sidebar-section">
-        <div class="sidebar-section-header">Payments &amp; Finance</div>
+      </details>
+      <details class="sidebar-section" data-sidebar-section="finance" open>
+        <summary class="sidebar-section-header">Payments &amp; Finance <span class="sidebar-chevron" aria-hidden="true">⌄</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/payments"}} active{{end}}" href="/admin/payments">Payments</a>
         <a class="sidebar-link{{if eq .Path "/admin/data-orders"}} active{{end}}" href="/admin/data-orders">Data orders</a>
         <a class="sidebar-link{{if eq .Path "/admin/thrift"}} active{{end}}" href="/admin/thrift">Thrift</a>
@@ -37,59 +53,54 @@
         <a class="sidebar-link{{if eq .Path "/admin/disputes"}} active{{end}}" href="/admin/disputes">Disputes</a>
         <a class="sidebar-link{{if eq .Path "/admin/ledger"}} active{{end}}" href="/admin/ledger">Ledger</a>
         <a class="sidebar-link{{if eq .Path "/admin/reconciliation"}} active{{end}}" href="/admin/reconciliation">Reconciliation</a>
-      </div>
+      </details>
       {{if or (eq .AdminRole "admin") (eq .AdminRole "compliance")}}
-      <div class="sidebar-section">
-        <div class="sidebar-section-header">Compliance &amp; KYC</div>
+      <details class="sidebar-section" data-sidebar-section="compliance" open>
+        <summary class="sidebar-section-header">Compliance &amp; KYC <span class="sidebar-chevron" aria-hidden="true">⌄</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/kyc"}} active{{end}}" href="/admin/kyc">KYC</a>
         <a class="sidebar-link{{if eq .Path "/admin/kyb"}} active{{end}}" href="/admin/kyb">KYB &amp; limits</a>
         <a class="sidebar-link{{if eq .Path "/admin/reports"}} active{{end}}" href="/admin/reports">Reports</a>
         <a class="sidebar-link{{if eq .Path "/admin/compliance"}} active{{end}}" href="/admin/compliance">Attestations</a>
         <a class="sidebar-link{{if eq .Path "/admin/onboarding-cost"}} active{{end}}" href="/admin/onboarding-cost">Onboarding cost</a>
         <a class="sidebar-link{{if eq .Path "/admin/onboarding-reminders"}} active{{end}}" href="/admin/onboarding-reminders">Onboarding reminders</a>
-      </div>
-      <div class="sidebar-section">
-        <div class="sidebar-section-header">Risk &amp; Fraud</div>
+      </details>
+      <details class="sidebar-section" data-sidebar-section="risk" open>
+        <summary class="sidebar-section-header">Risk &amp; Fraud <span class="sidebar-chevron" aria-hidden="true">⌄</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/fraud"}} active{{end}}" href="/admin/fraud">Fraud</a>
         <a class="sidebar-link{{if eq .Path "/admin/network"}} active{{end}}" href="/admin/network">Trust network</a>
         <a class="sidebar-link{{if eq .Path "/admin/internal-watchlist"}} active{{end}}" href="/admin/internal-watchlist">Internal watchlist</a>
         <a class="sidebar-link{{if eq .Path "/admin/payment-screenings"}} active{{end}}" href="/admin/payment-screenings">Payment screening</a>
         <a class="sidebar-link{{if eq .Path "/admin/adverse-media"}} active{{end}}" href="/admin/adverse-media">Adverse media</a>
         <a class="sidebar-link{{if eq .Path "/admin/chat-guard"}} active{{end}}" href="/admin/chat-guard">Chat guard</a>
-      </div>
-      <div class="sidebar-section">
-        <div class="sidebar-section-header">Operations &amp; Monitoring</div>
+      </details>
+      <details class="sidebar-section" data-sidebar-section="operations" open>
+        <summary class="sidebar-section-header">Operations &amp; Monitoring <span class="sidebar-chevron" aria-hidden="true">⌄</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/audit"}} active{{end}}" href="/admin/audit">Audit</a>
         <a class="sidebar-link{{if eq .Path "/admin/siem"}} active{{end}}" href="/admin/siem">SIEM</a>
         <a class="sidebar-link{{if eq .Path "/admin/data-subjects"}} active{{end}}" href="/admin/data-subjects">Data subjects</a>
         <a class="sidebar-link{{if eq .Path "/admin/archive"}} active{{end}}" href="/admin/archive">Archive</a>
         <a class="sidebar-link{{if eq .Path "/admin/legal-holds"}} active{{end}}" href="/admin/legal-holds">Legal holds</a>
-      </div>
+      </details>
       {{end}}
       {{if eq .AdminRole "admin"}}
-      <div class="sidebar-section">
-        <div class="sidebar-section-header">System</div>
+      <details class="sidebar-section" data-sidebar-section="system" open>
+        <summary class="sidebar-section-header">System <span class="sidebar-chevron" aria-hidden="true">⌄</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/scanning"}} active{{end}}" href="/admin/scanning">Scanning</a>
         <a class="sidebar-link{{if eq .Path "/admin/webhooks"}} active{{end}}" href="/admin/webhooks">Webhooks</a>
         <a class="sidebar-link{{if eq .Path "/admin/dead-letter"}} active{{end}}" href="/admin/dead-letter">Dead-letter</a>
         <a class="sidebar-link{{if eq .Path "/admin/admins"}} active{{end}}" href="/admin/admins">Admins</a>
-      </div>
+      </details>
       {{end}}
-      <div class="sidebar-section">
-        <div class="sidebar-section-header">Account</div>
+      <details class="sidebar-section" data-sidebar-section="account" open>
+        <summary class="sidebar-section-header">Account <span class="sidebar-chevron" aria-hidden="true">⌄</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/security"}} active{{end}}" href="/admin/security">Security</a>
-      </div>
+      </details>
     </nav>
     <div class="sidebar-footer">
-      <form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button class="link-button">Sign out</button></form>
+      <form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button class="link-button" type="submit">Sign out</button></form>
     </div>
   </aside>
-  <header class="admin-mobile-header">
-    <label for="admin-sidebar-toggle" class="admin-hamburger" aria-label="Open menu">
-      <span></span>
-      <span></span>
-      <span></span>
-    </label>
-    <a class="admin-mobile-brand" href="/admin/metrics">{{.AppName}}</a>
-  </header>
+<div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-admin-announcer></div>
+<script src="/static/date-picker.js" defer></script>
+<script src="/static/admin.js" defer></script>
 {{end}}

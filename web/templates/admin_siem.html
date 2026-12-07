@@ -2,15 +2,14 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script><script src="/static/date-picker.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Compliance</p><h1>SIEM Event Log</h1>
-<p class="muted">Unified view of domain events and audit log entries. Filter by topic, source, merchant, or time range. Export as CSV or JSON for SIEM ingestion.</p></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Compliance</p><h1>SIEM Event Log</h1><p class="admin-page-subtitle">Security event log.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
 {{if .Result}}<div class="notice ok">Action recorded.</div>{{end}}
 {{if .Error}}<div class="notice error">{{.Error}}</div>{{end}}
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Filters</h2>
   <form method="get" action="/admin/siem" class="flex gap-12 flex-wrap items-end">
     <label>Topic prefix
@@ -43,9 +42,9 @@
   </div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Events ({{len .Events}})</h2>
-  <div class="table-wrap"><table><thead><tr><th>Time</th><th>Source</th><th>Topic</th><th>Key</th><th>Actor</th><th>IP</th><th>Payload</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Time</th><th>Source</th><th>Topic</th><th>Key</th><th>Actor</th><th>IP</th><th>Payload</th></tr></thead><tbody>
   {{range .Events}}<tr>
     <td class="nowrap">{{.Timestamp.UTC.Format "02 Jan 2006 15:04:05"}}</td>
     <td><span class="status {{if eq .Source "business_event"}}ok{{else}}muted{{end}}">{{.Source}}</span></td>
@@ -57,5 +56,5 @@
   </tr>{{else}}<tr><td colspan="7">No events match the current filters.</td></tr>{{end}}
   </tbody></table></div>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

@@ -1,13 +1,13 @@
 {{define "agent_receipt.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "agent_nav" .}}<main>
-<header class="page-header"><div><p class="eyebrow">Agent</p><h1>Cash pickup receipt</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "agent_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Agent</p><h1>Cash pickup receipt</h1><p class="admin-page-subtitle">Cash pickup confirmation.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Payout {{.Receipt.Remittance.ID}}</h2>
-  <div class="table-wrap"><table><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><tbody>
     <tr><th>Recipient</th><td>{{.Receipt.Remittance.RecipientName}}</td></tr>
     <tr><th>Amount paid</th><td>{{money .Receipt.Remittance.AmountKobo}}</td></tr>
     <tr><th>Agent</th><td>{{if .Receipt.AgentName}}{{.Receipt.AgentName}}{{else}}—{{end}}</td></tr>
@@ -19,7 +19,7 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Receipt text</h2>
   <pre class="mono break-all">{{.Receipt.ReceiptText}}</pre>
   <button type="button" onclick="window.print()">Print</button>

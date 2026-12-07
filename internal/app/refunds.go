@@ -180,10 +180,11 @@ func (a *App) adminRefunds(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.renderAdmin(w, "admin_refunds.html", r, "Refunds", map[string]any{
-		"Refunds":       refunds,
-		"MerchantNames": merchantNames,
-		"Result":        r.URL.Query().Get("result"),
-		"Error":         r.URL.Query().Get("error"),
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Refunds":          refunds,
+		"MerchantNames":    merchantNames,
+		"Result":           r.URL.Query().Get("result"),
+		"Error":            r.URL.Query().Get("error"),
 	})
 }
 
@@ -282,10 +283,11 @@ func (a *App) adminDisputes(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.renderAdmin(w, "admin_disputes.html", r, "Disputes", map[string]any{
-		"Disputes":      disputes,
-		"MerchantNames": merchantNames,
-		"Result":        r.URL.Query().Get("result"),
-		"Error":         r.URL.Query().Get("error"),
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Disputes":         disputes,
+		"MerchantNames":    merchantNames,
+		"Result":           r.URL.Query().Get("result"),
+		"Error":            r.URL.Query().Get("error"),
 	})
 }
 

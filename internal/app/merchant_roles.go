@@ -137,8 +137,17 @@ func (a *App) merchantTeam(w http.ResponseWriter, r *http.Request) {
 	if inviteToken != "" {
 		inviteLink = strings.TrimRight(a.cfg.BaseURL, "/") + "/merchant/invite?token=" + inviteToken
 	}
-	a.renderMerchant(w, "merchant_team.html", r, "Team", map[string]any{
-		"Members": members, "Settings": settings,
+	var active, pending int
+	for _, m := range members {
+		switch strings.ToLower(strings.TrimSpace(m.Status)) {
+		case "active":
+			active++
+		case "pending", "invited":
+			pending++
+		}
+	}
+	a.renderMerchant(w, "merchant_team.html", r, "Team", map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Members": members, "Settings": settings, "TotalCount": len(members), "ActiveCount": active, "PendingCount": pending,
 		"InviteLink": inviteLink, "Error": r.URL.Query().Get("error"),
 		"Role": merchantRoleFromContext(r.Context()),
 	})

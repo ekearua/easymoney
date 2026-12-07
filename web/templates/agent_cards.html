@@ -1,14 +1,18 @@
 {{define "agent_cards.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "agent_nav" .}}<main>
-<header class="page-header"><div><p class="eyebrow">Agent</p><h1>Card handover</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "agent_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Agent</p><h1>Card handover</h1><p class="admin-page-subtitle">Collect card handover codes.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
+<section class="admin-kpi-band" aria-label="Card summary">
+  <article class="admin-kpi-card"><p class="admin-kpi-label">Pending cards</p><p class="admin-kpi-value">{{len .Cards}}</p></article>
+</section>
 
-{{if .Error}}<section class="panel"><div class="alert">{{.Error}}</div></section>{{end}}
-{{if .Success}}<section class="panel"><div class="alert alert-success">Card {{.Success}} collected. The customer's code has been retired.</div></section>{{end}}
 
-<section class="panel">
+{{if .Error}}<section class="admin-panel"><div class="alert">{{.Error}}</div></section>{{end}}
+{{if .Success}}<section class="admin-panel"><div class="alert alert-success">Card {{.Success}} collected. The customer's code has been retired.</div></section>{{end}}
+
+<section class="admin-panel">
   <h2>Hand over a card</h2>
   <p class="muted">Ask the customer for the six-digit pickup code we sent them. Check a government photo ID against the cardholder name, then record the <strong>type</strong> of ID you inspected. Do not type the ID number, and never write it down.</p>
   <form method="post" action="/agent/cards/collect">
@@ -27,9 +31,9 @@
   </form>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Cards waiting at this agent{{if .AgentName}} · {{.AgentName}}{{end}}</h2>
-  <div class="table-wrap"><table><thead><tr><th>Cardholder</th><th>Area</th><th>Ready</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Cardholder</th><th>Area</th><th>Ready</th></tr></thead><tbody>
   {{range .Cards}}<tr>
     <td>{{.CardholderName}}</td>
     <td>{{.RegionName}}</td>

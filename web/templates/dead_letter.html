@@ -1,20 +1,89 @@
 {{define "dead_letter.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Operations</p><h1>Dead-Letter Queue</h1><p>Failed webhook deliveries and business events after exhausting retries (5 attempts). Replay to reprocess.</p></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content">
+<span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header">
+  <div>
+    <p class="eyebrow">Operations</p>
+    <h1>Dead-letter queue</h1>
+    <p class="admin-page-subtitle">Failed webhook deliveries and business events after exhausting retries (5 attempts). Replay to reprocess.</p>
+  </div>
+  <div class="admin-page-actions">
+    {{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}
+    <a class="admin-button admin-button--secondary" href="/admin/metrics">Metrics</a>
+  </div>
+</header>
 
-<h2>Webhook Deliveries</h2>
-<div class="table-wrap"><table><thead><tr><th>ID</th><th>Provider</th><th>Event Key</th><th>Error</th><th>Received</th><th></th></tr></thead><tbody>
-{{range .Webhooks}}<tr><td>{{.ID}}</td><td>{{.Provider}}</td><td class="mono">{{.EventKey}}</td><td>{{.ErrorMessage}}</td><td>{{.ReceivedAt.Format "02 Jan 2006 15:04:05"}}</td>
-<td><form method="POST" action="/admin/dead-letter/{{.ID}}/replay?kind=webhook"><button type="submit">Replay</button></form></td></tr>
-{{else}}<tr><td colspan="6">No dead-lettered webhooks.</td></tr>{{end}}</tbody></table></div>
+{{if .DeadLetterUnavailable}}
+<section class="admin-availability-notice" aria-label="Data availability">
+  <strong>Some data is unavailable.</strong>
+  <span>Dead-letter entries could not be loaded.</span>
+</section>
+{{end}}
 
-<h2>Business Events</h2>
-<div class="table-wrap"><table><thead><tr><th>ID</th><th>Topic</th><th>Event Key</th><th>Attempts</th><th>Error</th><th>Created</th><th></th></tr></thead><tbody>
-{{range .Events}}<tr><td>{{.ID}}</td><td>{{.Topic}}</td><td class="mono">{{.EventKey}}</td><td>{{.Attempts}}</td><td>{{.LastError}}</td><td>{{.CreatedAt.Format "02 Jan 2006 15:04:05"}}</td>
-<td><form method="POST" action="/admin/dead-letter/{{.ID}}/replay?kind=event"><button type="submit">Replay</button></form></td></tr>
-{{else}}<tr><td colspan="7">No dead-lettered business events.</td></tr>{{end}}</tbody></table></div>
-</main></body></html>
+<section class="admin-panel admin-panel--wide" aria-labelledby="dead-webhooks-title">
+  <div class="admin-panel-heading">
+    <div><p class="eyebrow">Webhooks</p><h2 id="dead-webhooks-title">Webhook deliveries</h2></div>
+    <span class="admin-window">Latest 200</span>
+  </div>
+  {{if .DeadLetterUnavailable}}
+  <div class="admin-unavailable"><strong>Dead-lettered webhooks could not be loaded.</strong><p>Retry, or check the server logs.</p></div>
+  {{else if .Webhooks}}
+  <div class="admin-table-wrap" role="region" aria-label="Dead-lettered webhooks" tabindex="0">
+    <table class="admin-table">
+      <thead><tr><th scope="col">ID</th><th scope="col">Provider</th><th scope="col">Event key</th><th scope="col">Error</th><th scope="col">Received</th><th scope="col"></th></tr></thead>
+      <tbody>
+      {{range .Webhooks}}<tr>
+        <td class="admin-table-ref">{{.ID}}</td>
+        <td><strong class="admin-table-strong">{{.Provider}}</strong></td>
+        <td class="admin-table-ref">{{.EventKey}}</td>
+        <td>{{if .ErrorMessage}}{{.ErrorMessage}}{{else}}<span class="admin-table-muted">—</span>{{end}}</td>
+        <td class="admin-table-date">{{.ReceivedAt.Format "02 Jan 2006 15:04:05"}}</td>
+        <td><form method="POST" action="/admin/dead-letter/{{.ID}}/replay?kind=webhook"><button class="admin-button admin-button--secondary" type="submit">Replay</button></form></td>
+      </tr>{{else}}<tr><td colspan="6">No dead-lettered webhooks.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="admin-table-empty">
+    <strong>No dead-lettered webhooks.</strong>
+    <p>Failed webhook deliveries appear here after exhausting retries.</p>
+  </div>
+  {{end}}
+</section>
+
+<section class="admin-panel admin-panel--wide" aria-labelledby="dead-events-title">
+  <div class="admin-panel-heading">
+    <div><p class="eyebrow">Business events</p><h2 id="dead-events-title">Business events</h2></div>
+    <span class="admin-window">Latest 200</span>
+  </div>
+  {{if .DeadLetterUnavailable}}
+  <div class="admin-unavailable"><strong>Dead-lettered events could not be loaded.</strong><p>Retry, or check the server logs.</p></div>
+  {{else if .Events}}
+  <div class="admin-table-wrap" role="region" aria-label="Dead-lettered business events" tabindex="0">
+    <table class="admin-table">
+      <thead><tr><th scope="col">ID</th><th scope="col">Topic</th><th scope="col">Event key</th><th scope="col">Attempts</th><th scope="col">Error</th><th scope="col">Created</th><th scope="col"></th></tr></thead>
+      <tbody>
+      {{range .Events}}<tr>
+        <td class="admin-table-ref">{{.ID}}</td>
+        <td><strong class="admin-table-strong">{{.Topic}}</strong></td>
+        <td class="admin-table-ref">{{.EventKey}}</td>
+        <td>{{.Attempts}}</td>
+        <td>{{if .LastError}}{{.LastError}}{{else}}<span class="admin-table-muted">—</span>{{end}}</td>
+        <td class="admin-table-date">{{.CreatedAt.Format "02 Jan 2006 15:04:05"}}</td>
+        <td><form method="POST" action="/admin/dead-letter/{{.ID}}/replay?kind=event"><button class="admin-button admin-button--secondary" type="submit">Replay</button></form></td>
+      </tr>{{else}}<tr><td colspan="7">No dead-lettered business events.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="admin-table-empty">
+    <strong>No dead-lettered business events.</strong>
+    <p>Failed business events appear here after exhausting retries.</p>
+  </div>
+  {{end}}
+</section>
+</main></div></body></html>
 {{end}}

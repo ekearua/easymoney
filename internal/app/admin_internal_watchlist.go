@@ -25,7 +25,8 @@ func (a *App) adminInternalWatchlist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.renderAdmin(w, "admin_internal_watchlist.html", r, "Internal watchlist", map[string]any{
-		"Entries": entries,
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"Entries":          entries,
 		"Query":   strings.TrimSpace(r.URL.Query().Get("q")),
 	})
 }

@@ -1,15 +1,21 @@
 {{define "merchant_invoices.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main><header class="page-header"><div><p class="eyebrow">Merchant</p><h1>Invoices</h1></div></header>
-<div class="table-wrap"><table><thead><tr><th>Reference</th><th>Customer</th><th>Total</th><th>Paid</th><th>Status</th><th>Created</th></tr></thead><tbody>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span><header class="admin-page-header"><div><p class="eyebrow">Merchant</p><h1>Invoices</h1><p class="admin-page-subtitle">Invoices issued by this merchant.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>>
+<section class="admin-kpi-band" aria-label="Invoice summary">
+  <article class="admin-kpi-card"><p class="admin-kpi-label">Latest total</p><p class="admin-kpi-value">{{.TotalCount}}</p></article>
+  <article class="admin-kpi-card"><p class="admin-kpi-label">Paid</p><p class="admin-kpi-value">{{.PaidCount}}</p></article>
+  <article class="admin-kpi-card"><p class="admin-kpi-label">Open</p><p class="admin-kpi-value">{{.OpenCount}}</p></article>
+  <article class="admin-kpi-card"><p class="admin-kpi-label">Other</p><p class="admin-kpi-value">{{.OtherCount}}</p></article>
+</section>
+<div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Reference</th><th>Customer</th><th>Total</th><th>Paid</th><th>Status</th><th>Created</th></tr></thead><tbody>
 {{range .Invoices}}<tr>
   <td class="mono">{{.Reference}}</td>
   <td>{{if .CustomerEmail}}{{.CustomerEmail}}{{else}}{{.CustomerWhatsAppNumber}}{{end}}</td>
   <td>{{money .TotalKobo}}</td>
   <td>{{money .AmountPaidKobo}}</td>
-  <td><span class="status {{statusClass .Status}}">{{.Status}}</span></td>
+  <td>{{if eq .Status "paid"}}<span class="status-chip status-chip-ok"><span aria-hidden="true">&#10003;</span>{{.Status}}</span>{{else if eq .Status "settled"}}<span class="status-chip status-chip-ok"><span aria-hidden="true">&#10003;</span>{{.Status}}</span>{{else if eq .Status "completed"}}<span class="status-chip status-chip-ok"><span aria-hidden="true">&#10003;</span>{{.Status}}</span>{{else if eq .Status "open"}}<span class="status-chip status-chip-pending"><span aria-hidden="true">&#9679;</span>{{.Status}}</span>{{else if eq .Status "pending"}}<span class="status-chip status-chip-pending"><span aria-hidden="true">&#9679;</span>{{.Status}}</span>{{else if eq .Status "sent"}}<span class="status-chip status-chip-pending"><span aria-hidden="true">&#9679;</span>{{.Status}}</span>{{else if eq .Status "unpaid"}}<span class="status-chip status-chip-pending"><span aria-hidden="true">&#9679;</span>{{.Status}}</span>{{else if eq .Status "failed"}}<span class="status-chip status-chip-failed"><span aria-hidden="true">!</span>{{.Status}}</span>{{else if eq .Status "cancelled"}}<span class="status-chip status-chip-failed"><span aria-hidden="true">!</span>{{.Status}}</span>{{else}}<span class="status-chip"><span aria-hidden="true">&#9679;</span>{{.Status}}</span>{{end}}</td>
   <td>{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td>
 </tr>{{else}}<tr><td colspan="6">No invoices yet.</td></tr>{{end}}</tbody></table></div></main></div></body></html>
 {{end}}

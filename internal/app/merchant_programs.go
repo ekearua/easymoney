@@ -12,6 +12,7 @@ package app
 // id; every path that names a program is gated on ProgramOwnedBySponsor.
 
 import (
+	"time"
 	"net/http"
 	"strconv"
 	"strings"
@@ -96,6 +97,7 @@ func (a *App) merchantPrograms(w http.ResponseWriter, r *http.Request) {
 		data["Purses"] = purses
 		data["Summary"] = summary
 	}
+	data["GeneratedAtLabel"] = time.Now().UTC().Format("2 Jan 2006 15:04 UTC")
 	a.renderMerchant(w, "merchant_programs.html", r, "Programs", data)
 }
 

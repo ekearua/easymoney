@@ -1,78 +1,212 @@
 {{define "metrics.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Operations</p><h1>Operational metrics</h1></div><span class="test-badge">SECURE CHECKOUT</span></header>
-<section class="metrics">
-  <article><span>Users</span><strong>{{.Metrics.Users}}</strong></article>
-  <article><span>Payments</span><strong>{{.Metrics.Payments}}</strong></article>
-  <article><span>Successful</span><strong>{{.Metrics.Succeeded}}</strong></article>
-  <article><span>Success rate</span><strong>{{percent .Metrics.SuccessRate}}</strong></article>
-  <article><span>Processed volume</span><strong>{{money .Metrics.VolumeKobo}}</strong></article>
-  <article><span>Webhook failures</span><strong>{{.Metrics.WebhookFailures}}</strong></article>
-  <article><span>Data orders</span><strong>{{.Metrics.DataOrders}}</strong></article>
-  <article><span>Data fulfilled</span><strong>{{.Metrics.DataFulfilled}}</strong></article>
-  <article><span>Data failures</span><strong>{{.Metrics.DataFailures}}</strong></article>
-  <article><span>SMS requests</span><strong>{{.Metrics.SMSRequests}}</strong></article>
-  {{if .AISpendKobo}}<article><span>AI extraction spend (7d)</span><strong>≈ {{money .AISpendKobo}}</strong><em class="small-text">{{.AITokens7d}} tokens at {{.AITokensPerNGN}}/₦</em></article>
-  {{else if .AITokens7d}}<article><span>AI tokens (7d)</span><strong>{{.AITokens7d}}</strong></article>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-metrics" hx-history-elt id="admin-content">
+<span hidden data-admin-page-class="admin-main admin-metrics"></span>
+<header class="admin-page-header">
+  <div>
+    <p class="eyebrow">Operations</p>
+    <h1>Operational metrics</h1>
+    <p class="admin-page-subtitle">Money movement, service health and operational evidence in one view.</p>
+  </div>
+  <div class="admin-page-actions">
+    {{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}
+    <a class="admin-button" href="/admin/metrics">Refresh</a>
+    <a class="admin-button admin-button--secondary" href="/admin/security">Security</a>
+  </div>
+</header>
+
+{{if .SystemAttention}}
+<section class="admin-system-banner" aria-label="System attention">
+  <span class="admin-system-icon" aria-hidden="true">!</span>
+  <div><strong>System attention</strong><p>{{.SystemAttention}}</p></div>
+</section>
+{{end}}
+
+{{if or .MetricsUnavailable .AIUnavailable .TrustUnavailable .BackupUnavailable .SyntheticUnavailable .OutboxUnavailable .ReentryUnavailable}}
+<section class="admin-availability-notice" aria-label="Data availability">
+  <strong>Some data is unavailable.</strong>
+  <span>Affected panels are marked explicitly; zero values are not being used as a substitute for missing data.</span>
+</section>
+{{end}}
+
+<section class="admin-kpi-band" aria-label="Headline metrics">
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Users</span>
+    {{if .MetricsUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">User totals could not be loaded.</span>{{else}}<strong class="admin-kpi-value">{{.Metrics.Users}}</strong><span class="admin-kpi-note">All time</span>{{end}}
+  </article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Payments</span>
+    {{if .MetricsUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Payment totals could not be loaded.</span>{{else}}<strong class="admin-kpi-value">{{.Metrics.Payments}}</strong><span class="admin-kpi-note">{{.Metrics.Succeeded}} succeeded · {{.Metrics.Failed}} failed · {{.Metrics.Pending}} pending</span>{{end}}
+  </article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Success rate</span>
+    {{if .MetricsUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Success rate could not be loaded.</span>{{else if .Metrics.Payments}}<strong class="admin-kpi-value">{{percent .Metrics.SuccessRate}}</strong><span class="admin-kpi-note">Succeeded ÷ all payment attempts</span>{{else}}<strong class="admin-kpi-value">No payments yet</strong><span class="admin-kpi-note">A rate will appear after the first attempt.</span>{{end}}
+  </article>
+  <article class="admin-kpi">
+    <span class="admin-kpi-label">Processed volume</span>
+    {{if .MetricsUnavailable}}<strong class="admin-kpi-value">Unavailable</strong><span class="admin-kpi-note">Volume could not be loaded.</span>{{else}}<strong class="admin-kpi-value admin-kpi-value--money">{{money .Metrics.VolumeKobo}}</strong><span class="admin-kpi-note">Succeeded payments · all time</span>{{end}}
+  </article>
+</section>
+
+<section class="admin-service-strip" aria-label="Service health">
+  <article class="admin-service-cell">
+    <span>Webhook failures</span>
+    {{if .MetricsUnavailable}}<strong>Unavailable</strong>{{else}}<strong>{{.Metrics.WebhookFailures}}</strong>{{end}}
+    <small>Recorded failures · all time</small>
+  </article>
+  <article class="admin-service-cell">
+    <span>Data orders</span>
+    {{if .MetricsUnavailable}}<strong>Unavailable</strong>{{else}}<strong>{{.Metrics.DataOrders}}</strong>{{end}}
+    <small>{{if .MetricsUnavailable}}Could not be loaded.{{else}}{{.Metrics.DataFulfilled}} fulfilled · {{.Metrics.DataFailures}} failed{{end}}</small>
+  </article>
+  <article class="admin-service-cell">
+    <span>SMS requests</span>
+    {{if .MetricsUnavailable}}<strong>Unavailable</strong>{{else}}<strong>{{.Metrics.SMSRequests}}</strong>{{end}}
+    <small>Requests · all time</small>
+  </article>
+  <article class="admin-service-cell">
+    <span>{{if .AITokensPerNGN}}AI extraction spend (7d){{else}}AI tokens (7d){{end}}</span>
+    {{if .AIUnavailable}}<strong>Unavailable</strong><small>Seven-day usage could not be loaded.</small>{{else if .AITokensPerNGN}}<strong>≈ {{money .AISpendKobo}}</strong><small>{{.AITokens7d}} tokens at {{.AITokensPerNGN}}/₦</small>{{else}}<strong>{{.AITokens7d}} tokens</strong><small>7 days · spend rate not configured</small>{{end}}
+  </article>
+</section>
+
+<section class="admin-queues" aria-labelledby="queues-title">
+  <div class="admin-section-heading">
+    <div><p class="eyebrow">Work queues</p><h2 id="queues-title">Operational queues</h2></div>
+    <p>Real admin queues, not CRM pipeline stages.</p>
+  </div>
+  <div class="admin-queue-grid">
+    <section class="admin-queue" aria-labelledby="payments-queue-title">
+      <header class="admin-queue-header"><h3 id="payments-queue-title">Payment exceptions</h3><span class="admin-queue-count">{{if .MetricsUnavailable}}—{{else}}{{add .Metrics.Pending .Metrics.Failed}}{{end}}</span></header>
+      <p class="admin-queue-caption">Pending and failed attempts · all time</p>
+      <ul class="admin-queue-list">
+        <li><a class="admin-queue-row" href="/admin/payments"><span>Pending</span><strong>{{if .MetricsUnavailable}}Unavailable{{else}}{{.Metrics.Pending}}{{end}}</strong></a></li>
+        <li><a class="admin-queue-row" href="/admin/payments"><span>Failed</span><strong>{{if .MetricsUnavailable}}Unavailable{{else}}{{.Metrics.Failed}}{{end}}</strong></a></li>
+        <li><a class="admin-queue-row" href="/admin/payments"><span>Succeeded</span><strong>{{if .MetricsUnavailable}}Unavailable{{else}}{{.Metrics.Succeeded}}{{end}}</strong></a></li>
+      </ul>
+      <a class="admin-queue-footer" href="/admin/payments">Open payments <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section class="admin-queue" aria-labelledby="delivery-queue-title">
+      <header class="admin-queue-header"><h3 id="delivery-queue-title">Delivery recovery</h3><span class="admin-queue-count">{{if or .MetricsUnavailable .OutboxUnavailable (not .SyntheticPanel)}}—{{else}}{{add .Metrics.WebhookFailures .SyntheticPanel.OutboxPending}}{{end}}</span></header>
+      <p class="admin-queue-caption">Recorded webhook failures and current outbox depth</p>
+      <ul class="admin-queue-list">
+        {{if eq .AdminRole "admin"}}<li><a class="admin-queue-row" href="/admin/webhooks"><span>Webhook failures</span><strong>{{if .MetricsUnavailable}}Unavailable{{else}}{{.Metrics.WebhookFailures}}{{end}}</strong></a></li>{{else}}<li><div class="admin-queue-row"><span>Webhook failures</span><strong>{{if .MetricsUnavailable}}Unavailable{{else}}{{.Metrics.WebhookFailures}}{{end}}</strong></div></li>{{end}}
+        <li><div class="admin-queue-row"><span>Outbox pending{{if and (not .OutboxUnavailable) .SyntheticPanel .SyntheticPanel.OutboxOldest}} · oldest {{.SyntheticPanel.OutboxOldest}}{{end}}</span><strong>{{if or .OutboxUnavailable (not .SyntheticPanel)}}Unavailable{{else}}{{.SyntheticPanel.OutboxPending}}{{end}}</strong></div></li>
+        {{if eq .AdminRole "admin"}}<li><a class="admin-queue-row" href="/admin/dead-letter"><span>Dead-letter review</span><strong>Open <span aria-hidden="true">→</span></strong></a></li>{{end}}
+      </ul>
+      {{if eq .AdminRole "admin"}}<a class="admin-queue-footer" href="/admin/webhooks">Open webhooks <span aria-hidden="true">→</span></a>{{else}}<span class="admin-queue-footer">Admin access required for delivery tools.</span>{{end}}
+    </section>
+
+    <section class="admin-queue" aria-labelledby="data-queue-title">
+      <header class="admin-queue-header"><h3 id="data-queue-title">Data fulfilment</h3><span class="admin-queue-count">{{if .MetricsUnavailable}}—{{else}}{{.Metrics.DataFailures}}{{end}}</span></header>
+      <p class="admin-queue-caption">Order outcomes · all time</p>
+      <ul class="admin-queue-list">
+        <li><a class="admin-queue-row" href="/admin/data-orders"><span>Failed</span><strong>{{if .MetricsUnavailable}}Unavailable{{else}}{{.Metrics.DataFailures}}{{end}}</strong></a></li>
+        <li><a class="admin-queue-row" href="/admin/data-orders"><span>Fulfilled</span><strong>{{if .MetricsUnavailable}}Unavailable{{else}}{{.Metrics.DataFulfilled}}{{end}}</strong></a></li>
+        <li><a class="admin-queue-row" href="/admin/data-orders"><span>SMS requests</span><strong>{{if .MetricsUnavailable}}Unavailable{{else}}{{.Metrics.SMSRequests}}{{end}}</strong></a></li>
+      </ul>
+      <a class="admin-queue-footer" href="/admin/data-orders">Open data orders <span aria-hidden="true">→</span></a>
+    </section>
+
+    {{if or (eq .AdminRole "admin") (eq .AdminRole "compliance")}}
+    <section class="admin-queue" aria-labelledby="review-queue-title">
+      <header class="admin-queue-header"><h3 id="review-queue-title">Review queues</h3><span class="admin-queue-count">Open</span></header>
+      <p class="admin-queue-caption">Counts are not inferred from capped list pages.</p>
+      <ul class="admin-queue-list">
+        <li><a class="admin-queue-row" href="/admin/reconciliation"><span>Reconciliation</span><strong>Open <span aria-hidden="true">→</span></strong></a></li>
+        <li><a class="admin-queue-row" href="/admin/disputes"><span>Disputes</span><strong>Open <span aria-hidden="true">→</span></strong></a></li>
+        <li><a class="admin-queue-row" href="/admin/fraud"><span>Fraud</span><strong>Open <span aria-hidden="true">→</span></strong></a></li>
+        <li><a class="admin-queue-row" href="/admin/kyc"><span>KYC</span><strong>Open <span aria-hidden="true">→</span></strong></a></li>
+      </ul>
+      <a class="admin-queue-footer" href="/admin/reconciliation">Open reconciliation <span aria-hidden="true">→</span></a>
+    </section>
+    {{else}}
+    <section class="admin-queue" aria-labelledby="account-queue-title">
+      <header class="admin-queue-header"><h3 id="account-queue-title">Account &amp; access</h3><span class="admin-queue-count">Current</span></header>
+      <p class="admin-queue-caption">Your signed-in admin account</p>
+      <ul class="admin-queue-list">
+        <li><a class="admin-queue-row" href="/admin/security"><span>Sign-in security</span><strong>Manage <span aria-hidden="true">→</span></strong></a></li>
+        <li><div class="admin-queue-row"><span>Two-step sign-in</span><strong>{{if .MFAEnforced}}Required{{else if .MFAEnrolled}}Enrolled{{else}}Not enrolled{{end}}</strong></div></li>
+      </ul>
+      <a class="admin-queue-footer" href="/admin/security">Manage security <span aria-hidden="true">→</span></a>
+    </section>
+    {{end}}
+  </div>
+</section>
+
+<div class="admin-panels">
+  {{if or .TrustKPIs .TrustUnavailable}}
+  <section class="admin-panel admin-panel--wide" aria-labelledby="trust-title">
+    <div class="admin-panel-heading"><div><p class="eyebrow">Trust fabric</p><h2 id="trust-title">Trust &amp; risk intelligence</h2></div><span class="admin-window">7 days</span></div>
+    {{if .TrustUnavailable}}<div class="admin-unavailable"><strong>Unavailable</strong><p>Trust KPIs could not be loaded. No zero values are being shown.</p></div>{{else}}
+    <dl class="admin-metric-grid">
+      <div class="admin-metric"><dt>Alert false-positive rate</dt><dd>{{printf "%.0f%%" .TrustKPIs.AlertFalsePositivePct}}</dd><dd class="admin-metric-note">{{.TrustKPIs.FalsePositiveOutcomes}} false positive / {{.TrustKPIs.ConfirmedOutcomes}} confirmed</dd></div>
+      <div class="admin-metric"><dt>Median alert resolution</dt><dd>{{.MedianResolutionLabel}}</dd></div>
+      <div class="admin-metric"><dt>Monitored movements</dt><dd>{{.TrustKPIs.MonitoredMovements7d}}</dd><dd class="admin-metric-note">Payments, top-ups, standing credits, refunds and payouts</dd></div>
+      <div class="admin-metric"><dt>Risk-band mix</dt><dd class="admin-band-mix">low {{index .TrustKPIs.BandCounts "low"}} · medium {{index .TrustKPIs.BandCounts "medium"}} · high {{index .TrustKPIs.BandCounts "high"}}</dd><dd class="admin-metric-note">Current KYC profiles by band</dd></div>
+    </dl>
+    <p class="admin-panel-note">Computed from alert outcomes, rail-aware monitoring coverage and KYC risk bands.</p>
+    {{end}}
+  </section>
   {{end}}
-</section>
-{{if .TrustKPIs}}<section class="panel"><h2>Trust &amp; risk intelligence (7d)</h2>
-  <section class="metrics">
-    <article><span>Alert false-positive rate</span><strong>{{printf "%.0f%%" .TrustKPIs.AlertFalsePositivePct}}</strong><em class="small-text">{{.TrustKPIs.FalsePositiveOutcomes}} FP / {{.TrustKPIs.ConfirmedOutcomes}} confirmed</em></article>
-    <article><span>Median alert resolution</span><strong>{{.MedianResolutionLabel}}</strong></article>
-    <article><span>Monitored movements (7d)</span><strong>{{.TrustKPIs.MonitoredMovements7d}}</strong><em class="small-text">payments, top-ups, standing credits, refunds, payouts</em></article>
-    <article><span>Risk-band mix</span><strong>
-      {{- $low := index .TrustKPIs.BandCounts "low"}}{{$med := index .TrustKPIs.BandCounts "medium"}}{{$high := index .TrustKPIs.BandCounts "high" -}}
-      low {{$low}} · med {{$med}} · high {{$high}}</strong><em class="small-text">KYC profiles by current band</em></article>
+
+  {{if or .BackupPanel .BackupUnavailable}}
+  <section class="admin-panel admin-panel--wide" aria-labelledby="backup-title">
+    <div class="admin-panel-heading"><div><p class="eyebrow">Resilience</p><h2 id="backup-title">Backup &amp; PITR health</h2></div><span class="admin-window">Current</span></div>
+    {{if .BackupUnavailable}}<div class="admin-unavailable"><strong>Unavailable</strong><p>Backup health could not be loaded. This is not the same as “never run”.</p></div>{{else}}
+    {{if .BackupNeverRun}}<div class="admin-empty"><strong>No backup heartbeat recorded yet.</strong><p>Schedule <code>deploy/backup.sh</code> so this panel can track freshness.</p></div>{{end}}
+    <ul class="admin-health-list">
+      {{range .BackupPanel.Rows}}<li class="admin-health-row"><div><strong>{{.Label}}</strong><span>{{if .Disabled}}alert off{{else if .Stale}}over {{.Threshold}}{{else}}within {{.Threshold}}{{end}}</span></div><div class="admin-health-value"><strong{{if .Stale}} class="danger-text"{{end}}>{{.Age}}</strong>{{if .Disabled}}<span class="status-chip"><span aria-hidden="true">–</span> Alert off</span>{{else if .Stale}}<span class="status-chip status-chip--warning"><span aria-hidden="true">!</span> Stale</span>{{else}}<span class="status-chip status-chip--ok"><span aria-hidden="true">✓</span> Fresh</span>{{end}}</div></li>{{end}}
+      <li class="admin-health-row"><div><strong>WAL archiver (local)</strong><span>{{if .BackupPanel.ArchiverUnknown}}Stats unavailable{{else if .BackupPanel.ArchiverFailing}}Last attempt failed{{else}}Last segment archived{{end}}</span></div><div class="admin-health-value"><strong{{if .BackupPanel.ArchiverFailing}} class="danger-text"{{end}}>{{if .BackupPanel.ArchiverUnknown}}unknown{{else}}{{.BackupPanel.ArchiverAge}}{{end}}</strong>{{if .BackupPanel.ArchiverUnknown}}<span class="status-chip"><span aria-hidden="true">–</span> Unknown</span>{{else if .BackupPanel.ArchiverFailing}}<span class="status-chip status-chip--failed"><span aria-hidden="true">×</span> Failed</span>{{else}}<span class="status-chip status-chip--ok"><span aria-hidden="true">✓</span> Active</span>{{end}}</div></li>
+    </ul>
+    <p class="admin-panel-note">Heartbeats come from the backup scheduler. Stale means the configured freshness threshold has been crossed.</p>
+    {{end}}
   </section>
-  <p class="small-text">Computed from alert outcomes, rail-aware monitoring coverage and KYC risk bands — the Trust Fabric plan's own KPIs.</p>
-</section>{{end}}
-{{if .BackupPanel}}<section class="panel"><h2>Backup &amp; PITR health</h2>
-  {{if .BackupNeverRun}}<p class="small-text">No backup heartbeat recorded yet — schedule <code>deploy/backup.sh</code> (see <code>deploy/systemd/</code>) so this panel can track freshness.</p>{{end}}
-  <section class="metrics">
-    {{range .BackupPanel.Rows}}<article><span>{{.Label}}</span><strong{{if .Stale}} class="danger-text"{{end}}>{{.Age}}</strong><em class="small-text">
-      {{- if .Disabled}}alert off{{else if .Stale}}over {{.Threshold}}{{else}}within {{.Threshold}}{{end -}}
-    </em></article>{{end}}
-    <article><span>WAL archiver (local)</span><strong{{if .BackupPanel.ArchiverFailing}} class="danger-text"{{end}}>{{if .BackupPanel.ArchiverUnknown}}unknown{{else}}{{.BackupPanel.ArchiverAge}}{{end}}</strong>
-      <em class="small-text">
-        {{- if .BackupPanel.ArchiverUnknown}}stats unavailable: {{.BackupPanel.ArchiverError}}{{else if .BackupPanel.ArchiverFailing}}{{.BackupPanel.ArchiverError}}{{else}}last segment archived{{end -}}
-      </em></article>
+  {{end}}
+
+  {{if or .SyntheticPanel .SyntheticUnavailable}}
+  <section class="admin-panel admin-panel--wide" aria-labelledby="synthetic-title">
+    <div class="admin-panel-heading"><div><p class="eyebrow">Release evidence</p><h2 id="synthetic-title">Post-deploy synthetic checks</h2></div><span class="admin-window">Last run + 7 days</span></div>
+    {{if .SyntheticUnavailable}}<div class="admin-unavailable"><strong>Unavailable</strong><p>Synthetic history could not be loaded. This is not the same as “no run recorded”.</p></div>{{else if not .SyntheticPanel.HasRun}}<div class="admin-empty"><strong>No run recorded yet.</strong><p>Run <code>docker compose run --rm app synthetic</code> after deployment.</p></div>{{else}}
+    <div class="admin-run-summary"><span class="status-chip {{if .SyntheticPanel.LastOK}}status-chip--ok{{else}}status-chip--failed{{end}}"><span aria-hidden="true">{{if .SyntheticPanel.LastOK}}✓{{else}}×{{end}}</span> {{if .SyntheticPanel.LastOK}}Passed{{else}}Failed{{end}}</span><p>{{.SyntheticPanel.Title}}{{if .SyntheticPanel.RanAt}} · {{.SyntheticPanel.RanAt}}{{if .SyntheticPanel.Source}} · {{.SyntheticPanel.Source}}{{end}}{{end}}</p></div>
+    {{if .SyntheticPanel.Rows}}<ul class="admin-stage-list">{{range .SyntheticPanel.Rows}}<li><div><strong>{{.Stage}}</strong><span>{{.Detail}}</span></div><div class="admin-stage-state"><span class="status-chip {{if eq .State "ok"}}status-chip--ok{{else if eq .State "failed"}}status-chip--failed{{else}}status-chip--skipped{{end}}"><span aria-hidden="true">{{if eq .State "ok"}}✓{{else if eq .State "failed"}}×{{else}}–{{end}}</span> {{.State}}</span><small>{{.Elapsed}}</small></div></li>{{end}}</ul>{{end}}
+    <dl class="admin-metric-grid admin-metric-grid--compact">
+      <div class="admin-metric"><dt>Runs (7d)</dt><dd>{{.SyntheticPanel.Runs}}</dd><dd class="admin-metric-note">{{.SyntheticPanel.OKRuns}} passed · {{.SyntheticPanel.FailedRuns}} failed</dd></div>
+      <div class="admin-metric"><dt>Outbox backlog</dt><dd>{{if .OutboxUnavailable}}Unavailable{{else}}{{.SyntheticPanel.Outbox}}{{end}}</dd><dd class="admin-metric-note">{{if .OutboxUnavailable}}Depth could not be loaded.{{else if .SyntheticPanel.OutboxStale}}Oldest pending row is over the configured ceiling.{{else}}Within the configured ceiling.{{end}}</dd></div>
+    </dl>
+    {{end}}
   </section>
-  <p class="small-text">Heartbeats come from the backup scheduler (<code>base</code>/<code>wal</code>/<code>drill</code> rows in <code>backup_runs</code>); thresholds are <code>BACKUP_BASE_STALE_AFTER</code>, <code>WAL_SHIP_STALE_AFTER</code> and <code>RESTORE_DRILL_STALE_AFTER</code>. A red age means the PITR promise (<code>BACKUP_RPO</code>) no longer holds.</p>
-</section>{{end}}
-{{if .ReentryPanel}}<section class="panel"><h2>Saved-method evidence ({{.ReentryPanel.Window}})</h2>
-  <section class="metrics">
-    <article><span>Payments</span><strong>{{.ReentryPanel.Payments}}</strong><em class="small-text">in the window</em></article>
-    <article><span>Card attempts</span><strong>{{.ReentryPanel.CardAttempts}}</strong><em class="small-text">{{.ReentryPanel.CardAbandoned}} did not complete ({{.ReentryPanel.AbandonRate}})</em></article>
-    <article><span>From returning payers</span><strong>{{.ReentryPanel.RepeatPayments}}</strong><em class="small-text">{{.ReentryPanel.RepeatShare}} of payments, by {{.ReentryPanel.RepeatPayers}} payer(s)</em></article>
-    <article><span>Messaged after a failed card attempt</span><strong>{{.ReentryPanel.FollowUps}}</strong><em class="small-text">within {{.ReentryPanel.FollowUpWindow}} — a proxy, not a support-ticket count</em></article>
+  {{end}}
+
+  {{if or .ReentryPanel .ReentryUnavailable}}
+  <section class="admin-panel admin-panel--wide" aria-labelledby="reentry-title">
+    <div class="admin-panel-heading"><div><p class="eyebrow">Decision evidence</p><h2 id="reentry-title">Saved-method evidence{{if .ReentryPanel}} ({{.ReentryPanel.Window}}){{end}}</h2></div><span class="admin-window">30 days</span></div>
+    {{if .ReentryUnavailable}}<div class="admin-unavailable"><strong>Unavailable</strong><p>Re-entry evidence could not be loaded. No empty-funnel conclusion is being drawn.</p></div>{{else}}
+    {{if not .ReentryPanel.HasData}}<div class="admin-empty"><strong>No payments in this window.</strong><p>{{.ReentryPanel.Reading}}</p></div>{{else}}
+    <dl class="admin-metric-grid">
+      <div class="admin-metric"><dt>Payments</dt><dd>{{.ReentryPanel.Payments}}</dd><dd class="admin-metric-note">In the window</dd></div>
+      <div class="admin-metric"><dt>Card attempts</dt><dd>{{.ReentryPanel.CardAttempts}}</dd><dd class="admin-metric-note">{{.ReentryPanel.CardAbandoned}} did not complete ({{.ReentryPanel.AbandonRate}})</dd></div>
+      <div class="admin-metric"><dt>From returning payers</dt><dd>{{.ReentryPanel.RepeatPayments}}</dd><dd class="admin-metric-note">{{.ReentryPanel.RepeatShare}} of payments, by {{.ReentryPanel.RepeatPayers}} payer(s)</dd></div>
+      <div class="admin-metric"><dt>Messaged after a failed card attempt</dt><dd>{{.ReentryPanel.FollowUps}}</dd><dd class="admin-metric-note">Within {{.ReentryPanel.FollowUpWindow}} — a proxy, not a support-ticket count</dd></div>
+    </dl>
+    {{if or .ReentryPanel.Merchants .ReentryMerchantsUnavailable}}{{if .ReentryMerchantsUnavailable}}<div class="admin-inline-notice">Merchant breakdown is unavailable; aggregate evidence remains visible.</div>{{else}}<div class="admin-merchant-breakdown"><h3>Merchant breakdown</h3><ul>{{range .ReentryPanel.Merchants}}<li><div><strong>{{.Name}}</strong><span>{{.Payments}} payments · {{.CardAttempts}} card attempts</span></div><div><strong>{{.RepeatPayments}}</strong><span>repeat payments · {{.AbandonRate}} not completed</span></div></li>{{end}}</ul></div>{{end}}{{end}}
+    <p class="admin-panel-note">{{.ReentryPanel.Reading}}</p>
+    <p class="admin-panel-note">Derived from payments and KYC-free metadata only: no message content is read (inbound payloads are sealed at rest), so the follow-up figure is a proxy for support contact and undercounts a payer who gives up in silence.</p>
+    {{end}}
+    {{end}}
   </section>
-  {{if .ReentryPanel.Merchants}}<section class="metrics">
-    {{range .ReentryPanel.Merchants}}<article><span>{{.Name}}</span><strong>{{.RepeatPayments}}</strong><em class="small-text">{{.Payments}} payments, {{.CardAttempts}} card attempt(s), {{.AbandonRate}} not completed</em></article>{{end}}
-  </section>{{end}}
-  <p class="small-text">{{.ReentryPanel.Reading}}</p>
-  <p class="small-text">Derived from payments and KYC-free metadata only: no message content is read (inbound payloads are sealed at rest), so the follow-up figure is a proxy for support contact and undercounts a payer who gives up in silence. Figures and thresholds: <code>docs/payments/SAVED_CARD_METHODS_PLAN.md</code> Phase 0.5.</p>
-</section>{{end}}
-{{if .SyntheticPanel}}<section class="panel"><h2>Post-deploy synthetic checks</h2>
-  <p class="small-text">{{.SyntheticPanel.Title}}{{if .SyntheticPanel.RanAt}} · last run {{.SyntheticPanel.RanAt}} ({{.SyntheticPanel.Source}}){{end}}</p>
-  {{if .SyntheticPanel.Rows}}<section class="metrics">
-    {{range .SyntheticPanel.Rows}}<article><span>{{.Stage}}</span><strong{{if eq .State "failed"}} class="danger-text"{{end}}>{{.State}}</strong><em class="small-text">{{.Detail}} · {{.Elapsed}}</em></article>{{end}}
-  </section>{{end}}
-  <section class="metrics">
-    <article><span>Runs (7d)</span><strong>{{.SyntheticPanel.Runs}}</strong><em class="small-text">{{.SyntheticPanel.OKRuns}} passed, {{.SyntheticPanel.FailedRuns}} failed</em></article>
-    <article><span>Outbox backlog</span><strong{{if .SyntheticPanel.OutboxStale}} class="danger-text"{{end}}>{{.SyntheticPanel.Outbox}}</strong><em class="small-text">{{if .SyntheticPanel.OutboxStale}}over <code>SYNTHETIC_OUTBOX_MAX_AGE</code>{{else}}within ceiling{{end}}</em></article>
+  {{end}}
+
+  <section class="admin-panel admin-panel--wide" aria-labelledby="security-title">
+    <div class="admin-panel-heading"><div><p class="eyebrow">Access</p><h2 id="security-title">Security &amp; authentication</h2></div><span class="admin-window">Current admin</span></div>
+    <div class="admin-security-grid">
+      <div><h3>Security boundary</h3><p>The application does not request or store card numbers, CVVs, PINs, OTPs, balances, or reusable authorization data in WhatsApp.</p></div>
+      <div><h3>Two-factor authentication</h3>{{if .MFAEnforced}}<p>Two-step sign-in is <strong>required</strong> on this deployment.</p>{{end}}{{if .MFAEnrolled}}<p>Enrolled methods for this admin account: {{range $i, $method := .MFAMethods}}{{if $i}}, {{end}}{{$method.KindLabel}}{{end}}.</p>{{else}}<p>No second factor is enrolled for this admin account yet.</p>{{end}}<p><a href="{{.MFAPath}}">Manage sign-in security</a></p></div>
+    </div>
   </section>
-  <p class="small-text">Stages are recorded per run in <code>synthetic_checks</code>; <code>deploy/release.sh</code> runs <code>demo synthetic</code> after the readiness gate and rolls the image back if it fails. Run it by hand with <code>docker compose run --rm app synthetic</code>.</p>
-</section>{{end}}
-<section class="panel"><h2>Security boundary</h2><p>The application does not request or store card numbers, CVVs, PINs, OTPs, balances, or reusable authorization data in WhatsApp.</p></section>
-<section class="panel"><h2>Two-factor authentication</h2>
-  {{if .MFAEnforced}}<p>Two-step sign-in is <strong>required</strong> on this deployment, so every account passes a second step after its password.</p>{{end}}
-  {{if .MFAEnrolled}}<p>Enrolled methods for the admin account: {{range $i, $method := .MFAMethods}}{{if $i}}, {{end}}{{$method.KindLabel}}{{end}}.</p>
-  {{else}}<p>No second factor is enrolled for the admin account yet.</p>{{end}}
-  <p><a href="{{.MFAPath}}">Manage sign-in security</a></p>
-</section>
-</main></body></html>
+</div>
+</main></div></body></html>
 {{end}}

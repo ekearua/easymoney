@@ -1,14 +1,14 @@
 {{define "merchant_payable_detail.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body>{{template "merchant_nav" .}}<main class="admin-main">
-  <header class="page-header"><div><p class="eyebrow"><a href="/merchant/payables">Payable recipients</a></p><h1>{{if .Recipient.DisplayName}}{{.Recipient.DisplayName}}{{else}}{{.Recipient.PhoneE164}}{{end}}</h1></div></header>
-  <div class="panel">
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow"><a href="/merchant/payables">Payable recipients</a></p><h1>{{if .Recipient.DisplayName}}{{.Recipient.DisplayName}}{{else}}{{.Recipient.PhoneE164}}{{end}}</h1><p class="admin-page-subtitle">Recipient details and payment history.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
+  <div class="admin-panel">
     <p class="muted">{{.Recipient.PhoneE164}} · {{if .Recipient.State}}{{.Recipient.State}}{{else}}—{{end}} / {{if .Recipient.LGA}}{{.Recipient.LGA}}{{else}}—{{end}} / {{if .Recipient.Ward}}{{.Recipient.Ward}}{{else}}—{{end}}{{if .Recipient.PollingUnit}} · {{.Recipient.PollingUnit}}{{end}}</p>
     <p class="muted">Account: {{if .Recipient.AccountNumber}}{{.Recipient.AccountNumber}}{{else}}no bank account on file{{end}}{{if .Recipient.BankName}} · {{.Recipient.BankName}}{{end}}</p>
   </div>
-  <div class="panel">
+  <div class="admin-panel">
     <dl class="stats">
       <div><dt>Payments</dt><dd>{{.Summary.Count}}</dd></div>
       <div><dt>Total received</dt><dd>{{money .Summary.TotalKobo}}</dd></div>
@@ -17,18 +17,18 @@
     </dl>
   </div>
   {{if .History}}
-  <div class="table-wrap"><table><thead><tr><th>Batch</th><th>Amount</th><th>Status</th><th>State</th><th>LGA</th><th>Ward</th>{{if $.LocationEnabled}}<th>Location</th>{{end}}<th>When</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Batch</th><th>Amount</th><th>Status</th><th>State</th><th>LGA</th><th>Ward</th>{{if $.LocationEnabled}}<th>Location</th>{{end}}<th>When</th></tr></thead><tbody>
   {{range .History}}<tr>
     <td class="mono">{{.BatchNo}}</td>
     <td>{{money .AmountKobo}}</td>
-    <td>{{.Status}}</td>
+    <td>{{if eq .Status "paid"}}<span class="status-chip status-chip-ok"><span aria-hidden="true">&#10003;</span>{{.Status}}</span>{{else if eq .Status "completed"}}<span class="status-chip status-chip-ok"><span aria-hidden="true">&#10003;</span>{{.Status}}</span>{{else if eq .Status "approved"}}<span class="status-chip status-chip-ok"><span aria-hidden="true">&#10003;</span>{{.Status}}</span>{{else if eq .Status "active"}}<span class="status-chip status-chip-ok"><span aria-hidden="true">&#10003;</span>{{.Status}}</span>{{else if eq .Status "failed"}}<span class="status-chip status-chip-failed"><span aria-hidden="true">!</span>{{.Status}}</span>{{else if eq .Status "cancelled"}}<span class="status-chip status-chip-failed"><span aria-hidden="true">!</span>{{.Status}}</span>{{else if eq .Status "rejected"}}<span class="status-chip status-chip-failed"><span aria-hidden="true">!</span>{{.Status}}</span>{{else if eq .Status "draft"}}<span class="status-chip status-chip-pending"><span aria-hidden="true">&#9679;</span>{{.Status}}</span>{{else if eq .Status "submitted"}}<span class="status-chip status-chip-pending"><span aria-hidden="true">&#9679;</span>{{.Status}}</span>{{else if eq .Status "pending"}}<span class="status-chip status-chip-pending"><span aria-hidden="true">&#9679;</span>{{.Status}}</span>{{else}}<span class="status-chip"><span aria-hidden="true">&#9679;</span>{{.Status}}</span>{{end}}</td>
     <td>{{if .State}}{{.State}}{{else}}—{{end}}</td>
     <td>{{if .LGA}}{{.LGA}}{{else}}—{{end}}</td>
     <td>{{if .Ward}}{{.Ward}}{{else}}—{{end}}</td>
     {{if $.LocationEnabled}}<td>{{if .CenterName}}{{.CenterName}}{{else}}—{{end}}</td>{{end}}
     <td>{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td>
   </tr>{{end}}</tbody></table></div>
-  {{else}}<div class="panel"><p class="muted">No payments to this recipient yet.</p></div>{{end}}
+  {{else}}<div class="admin-panel"><p class="muted">No payments to this recipient yet.</p></div>{{end}}
 </main></div></body></html>
 {{end}}
 

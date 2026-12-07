@@ -31,6 +31,29 @@ func TestDataOrderTransitions(t *testing.T) {
 	}
 }
 
+func TestDataOrderReconciliationTransitions(t *testing.T) {
+	t.Parallel()
+	if !CanTransitionDataOrder(DataOrderFulfilling, DataOrderReconciliation) {
+		t.Fatal("fulfilling order must be allowed to wait for provider reconciliation")
+	}
+	if !CanTransitionDataOrder(DataOrderReconciliation, DataOrderFulfilling) {
+		t.Fatal("reconciliation-pending order must be claimable for a status query")
+	}
+	if CanTransitionDataOrder(DataOrderReconciliation, DataOrderPaid) {
+		t.Fatal("a pending provider operation must not return to the submission-eligible paid state")
+	}
+	if !CanTransitionDataOrder(DataOrderReconciliation, DataOrderManualReview) {
+		t.Fatal("an inconclusive provider operation must be able to enter manual review")
+	}
+	if CanTransitionDataOrder(DataOrderManualReview, DataOrderFulfilling) {
+		t.Fatal("manual review must not automatically resubmit a provider operation")
+	}
+	if !CanTransitionDataOrder(DataOrderManualReview, DataOrderFulfilled) ||
+		!CanTransitionDataOrder(DataOrderManualReview, DataOrderFailed) {
+		t.Fatal("manual review must allow a later definitive provider outcome")
+	}
+}
+
 func TestNewDataRequestCode(t *testing.T) {
 	code, err := NewDataRequestCode()
 	if err != nil {

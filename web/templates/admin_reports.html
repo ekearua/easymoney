@@ -2,13 +2,12 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">Compliance</p><h1>Regulator reports</h1>
-<p>NFIU/CBN filings generated from audited payment and screening data (MLPA 2004). Window: {{.Since.Format "02 Jan 2006 15:04:05"}} → now.</p></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">Compliance</p><h1>Regulator reports</h1><p class="admin-page-subtitle">Regulatory report downloads.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
-  <div class="table-wrap"><table><thead><tr><th>Report</th><th>Count</th><th>Basis</th><th>Download</th></tr></thead><tbody>
+<section class="admin-panel">
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Report</th><th>Count</th><th>Basis</th><th>Download</th></tr></thead><tbody>
     <tr>
       <td><strong>STR</strong> — suspicious transaction report</td>
       <td>{{len .Bundle.STR}}</td>
@@ -36,10 +35,10 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Filing clocks</h2>
   <p>NFIU deadlines per generated report row: an STR within 24 hours of the determination of suspicion, a CTR, the PEP registry, and the AIF accounts register by the 7th of the following month. A missed clock is itself a reportable failure.{{if .OverdueCount}} <strong class="warn">{{.OverdueCount}} overdue.</strong>{{end}}</p>
-  <div class="table-wrap"><table><thead><tr><th>Report</th><th>Reference</th><th>Event</th><th>Due</th><th>Status</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Report</th><th>Reference</th><th>Event</th><th>Due</th><th>Status</th></tr></thead><tbody>
   {{range .FilingClocks}}<tr>
     <td>{{.Clock.ReportType}}</td>
     <td class="mono">{{.Clock.Reference}}</td>
@@ -51,9 +50,9 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>STR — suspicious transaction report</h2>
-  <div class="table-wrap"><table><thead><tr><th>When</th><th>Customer</th><th>Amount</th><th>Merchant</th><th>Rule</th><th>Severity</th><th>Status</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>When</th><th>Customer</th><th>Amount</th><th>Merchant</th><th>Rule</th><th>Severity</th><th>Status</th></tr></thead><tbody>
   {{range .Bundle.STR}}<tr>
     <td class="nowrap">{{.TransactionDate.Format "02 Jan 2006 15:04:05"}}</td>
     <td>{{.CustomerName}}{{if .CustomerPhone}}<br><span class="muted">{{.CustomerPhone}}</span>{{end}}</td>
@@ -67,9 +66,9 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>CTR — currency transaction report</h2>
-  <div class="table-wrap"><table><thead><tr><th>When</th><th>Customer</th><th>Amount</th><th>Currency</th><th>Merchant</th><th>Provider ref</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>When</th><th>Customer</th><th>Amount</th><th>Currency</th><th>Merchant</th><th>Provider ref</th></tr></thead><tbody>
   {{range .Bundle.CTR}}<tr>
     <td class="nowrap">{{.TransactionDate.Format "02 Jan 2006 15:04:05"}}</td>
     <td>{{.CustomerName}}{{if .CustomerPhone}}<br><span class="muted">{{.CustomerPhone}}</span>{{end}}</td>
@@ -82,9 +81,9 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>PEP — politically exposed persons</h2>
-  <div class="table-wrap"><table><thead><tr><th>Screened</th><th>Customer</th><th>Decision</th><th>Matched names</th><th>Tier</th><th>Risk</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Screened</th><th>Customer</th><th>Decision</th><th>Matched names</th><th>Tier</th><th>Risk</th></tr></thead><tbody>
   {{range .Bundle.PEP}}<tr>
     <td class="nowrap">{{.ScreenedAt.Format "02 Jan 2006 15:04:05"}}</td>
     <td>{{.CustomerName}}{{if .CustomerPhone}}<br><span class="muted">{{.CustomerPhone}}</span>{{end}}</td>
@@ -97,9 +96,9 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>AIF — account information file</h2>
-  <div class="table-wrap"><table><thead><tr><th>Report date</th><th>Account holder</th><th>Account number</th><th>Bank</th><th>Currency</th><th>Reference</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Report date</th><th>Account holder</th><th>Account number</th><th>Bank</th><th>Currency</th><th>Reference</th></tr></thead><tbody>
   {{range .Bundle.AIF}}<tr>
     <td class="nowrap">{{.ReportDate.Format "02 Jan 2006 15:04:05"}}</td>
     <td>{{.AccountHolder}}</td>
@@ -112,12 +111,12 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="admin-panel">
   <h2>Raw CSV preview</h2>
   <details><summary>STR.csv</summary><pre class="mono">{{.STRCSV}}</pre></details>
   <details><summary>CTR.csv</summary><pre class="mono">{{.CTRCSV}}</pre></details>
   <details><summary>PEP.csv</summary><pre class="mono">{{.PEPCSV}}</pre></details>
   <details><summary>AIF.csv</summary><pre class="mono">{{.AIFCSV}}</pre></details>
 </section>
-</main></body></html>
+</main></div></body></html>
 {{end}}

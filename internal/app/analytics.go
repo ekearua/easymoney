@@ -69,6 +69,7 @@ func (a *App) adminAnalytics(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.renderAdmin(w, "admin_analytics.html", r, "Analytics", map[string]any{
+		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"From":             from,
 		"To":               to,
 		"Revenue":          revenue,

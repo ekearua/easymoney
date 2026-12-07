@@ -2,16 +2,16 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
-<body>{{template "nav" .}}<main class="admin-main">
-<header class="page-header"><div><p class="eyebrow">AML · Spec G8</p><h1>Compliance attestations</h1></div></header>
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+<header class="admin-page-header"><div><p class="eyebrow">AML · Spec G8</p><h1>Compliance attestations</h1><p class="admin-page-subtitle">Annual independent-validation attestation cycles (CBN Baseline Standards).</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
-<section class="panel">
+<section class="admin-panel">
   <p class="muted">The annual independent-validation attestation (CBN Baseline Standards): each validation cycle records <strong>who validated what scope</strong>, the findings, the remediation, and where the signed report lives. A cycle turns <strong>overdue</strong> when its due date passes without a submitted attestation — that is the evidence gap a reviewer would see.</p>
 </section>
 
 {{range .Cycles}}
-<section class="panel">
+<section class="admin-panel">
   <h2>Cycle {{.CycleYear}}
     <span class="muted">· due {{.DueDate.Format "2006-01-02"}}</span>
     {{if .IsOverdue $.Now}}<span class="danger">OVERDUE</span>
@@ -41,7 +41,7 @@
   </form>
 </section>
 {{else}}
-<section class="panel"><p class="muted">No validation cycles on the clock yet.</p></section>
+<section class="admin-panel"><p class="muted">No validation cycles on the clock yet.</p></section>
 {{end}}
-</main></body></html>
+</main></div></body></html>
 {{end}}

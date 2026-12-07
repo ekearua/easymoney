@@ -35,6 +35,15 @@ func TestExampleEnvTemplateLoads(t *testing.T) {
 	if _, err := Load(); err != nil {
 		t.Fatalf(".env.example no longer loads: %v", err)
 	}
+
+	t.Setenv("INTERSWITCH_VIRTUAL_ACCOUNT_BASE_URL", "https://dva.example.test/")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("config with virtual-account host override does not load: %v", err)
+	}
+	if cfg.InterswitchVirtualAccountBaseURL != "https://dva.example.test" {
+		t.Fatalf("virtual-account host override = %q", cfg.InterswitchVirtualAccountBaseURL)
+	}
 }
 
 func TestProductionRequiresAtLeastOnePaymentProvider(t *testing.T) {
@@ -42,6 +51,11 @@ func TestProductionRequiresAtLeastOnePaymentProvider(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ADMIN_PASSWORD_HASH", "hash")
 	t.Setenv("PAYMENT_PROVIDER", "interswitch")
+	t.Setenv("DATA_PROVIDER", "interswitch")
+	t.Setenv("INTERSWITCH_CLIENT_ID", "")
+	t.Setenv("INTERSWITCH_MERCHANT_CODE", "")
+	t.Setenv("INTERSWITCH_CLIENT_SECRET", "")
+	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
 	t.Setenv("WHATSAPP_APP_SECRET", "app")
 	t.Setenv("WHATSAPP_ACCESS_TOKEN", "access")
@@ -63,11 +77,45 @@ func TestProductionAllowsInterswitchOnly(t *testing.T) {
 	}
 }
 
+func TestInterswitchVTUReferencePrefixMustBeFourDigits(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("DATA_PROVIDER", "vtpass")
+	t.Setenv("IDENTITY_PROVIDER", "ninbvnportal")
+	t.Setenv("SCREENING_PROVIDER", "http")
+	t.Setenv("AI_PROVIDER", "openai")
+	t.Setenv("INTERSWITCH_VTU_REFERENCE_PREFIX", "14A3")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "exactly four digits") {
+		t.Fatalf("expected invalid Interswitch VTU prefix error, got %v", err)
+	}
+
+	t.Setenv("INTERSWITCH_VTU_REFERENCE_PREFIX", "1453")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("valid Interswitch VTU prefix rejected: %v", err)
+	}
+	if cfg.InterswitchVTUReferencePrefix != "1453" {
+		t.Fatalf("prefix = %q, want 1453", cfg.InterswitchVTUReferencePrefix)
+	}
+}
+
+func TestInterswitchVTUItemAmountUnitValidation(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("DATA_PROVIDER", "vtpass")
+	t.Setenv("IDENTITY_PROVIDER", "ninbvnportal")
+	t.Setenv("SCREENING_PROVIDER", "http")
+	t.Setenv("AI_PROVIDER", "openai")
+	t.Setenv("INTERSWITCH_VTU_ITEM_AMOUNT_UNIT", "dollars")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "must be minor or major") {
+		t.Fatalf("expected invalid catalog amount unit error, got %v", err)
+	}
+}
+
 func TestProductionRejectsInterswitchSecretWithoutClientID(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ADMIN_PASSWORD_HASH", "hash")
 	t.Setenv("PAYMENT_PROVIDER", "interswitch")
+	t.Setenv("DATA_PROVIDER", "vtpass")
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
 	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
@@ -233,6 +281,7 @@ func setProductionBaseEnv(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ADMIN_PASSWORD_HASH", "hash")
 	t.Setenv("PAYMENT_PROVIDER", "interswitch")
+	t.Setenv("DATA_PROVIDER", "vtpass")
 	t.Setenv("INTERSWITCH_CLIENT_ID", "cid_test_ok")
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
 	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
@@ -240,11 +289,13 @@ func setProductionBaseEnv(t *testing.T) {
 	t.Setenv("INTERSWITCH_WALLETS_ENABLED", "true")
 	t.Setenv("INTERSWITCH_CHECKOUT_MODE", "LIVE")
 	t.Setenv("INTERSWITCH_TRANSFER_BASE_URL", "https://live.transfer.example.com")
-	t.Setenv("INTERSWITCH_SOURCE_ACCOUNT", "1234567890")
 	t.Setenv("VTPASS_API_KEY", "vtpass-key")
 	t.Setenv("VTPASS_PUBLIC_KEY", "vtpass-public")
 	t.Setenv("VTPASS_SECRET_KEY", "vtpass-secret")
 	t.Setenv("NINBVNPORTAL_API_KEY", "nin-key")
+	t.Setenv("IDENTITY_PROVIDER", "ninbvnportal")
+	t.Setenv("SCREENING_PROVIDER", "http")
+	t.Setenv("AI_PROVIDER", "openai")
 	t.Setenv("SCREENING_API_BASE", "https://screen.example.com")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
 	t.Setenv("WHATSAPP_APP_SECRET", "app")
@@ -296,8 +347,6 @@ func TestProductionRequiresLiveRails(t *testing.T) {
 	}{
 		{"INTERSWITCH_CHECKOUT_MODE", "TEST", "INTERSWITCH_CHECKOUT_MODE"},
 		{"INTERSWITCH_WALLETS_ENABLED", "false", "INTERSWITCH_WALLETS_ENABLED"},
-		{"INTERSWITCH_TRANSFER_BASE_URL", "", "INTERSWITCH_TRANSFER_BASE_URL"},
-		{"INTERSWITCH_SOURCE_ACCOUNT", "", "INTERSWITCH_SOURCE_ACCOUNT"},
 		{"NINBVNPORTAL_API_KEY", "", "NINBVNPORTAL_API_KEY"},
 		{"SCREENING_API_BASE", "", "SCREENING_API_BASE"},
 	}
@@ -326,7 +375,6 @@ func TestValidateProductionRails(t *testing.T) {
 		PayoutProvider:             "interswitch",
 		RefundProvider:             "interswitch",
 		InterswitchTransferBaseURL: "https://live.transfer.example.com",
-		InterswitchSourceAccount:   "1234567890",
 		DataProvider:               "vtpass",
 		IdentityProvider:           "ninbvnportal",
 		NINBVNPortalKey:            "nin-key",
@@ -343,8 +391,12 @@ func TestValidateProductionRails(t *testing.T) {
 	}{
 		{"missing_screening_base", func(c *Config) { c.ScreeningAPIBase = "" }, "SCREENING_API_BASE"},
 		{"test_checkout_mode", func(c *Config) { c.InterswitchCheckoutMode = "TEST" }, "INTERSWITCH_CHECKOUT_MODE"},
-		{"missing_transfer_base", func(c *Config) { c.InterswitchTransferBaseURL = "" }, "INTERSWITCH_TRANSFER_BASE_URL"},
-		{"missing_source_account", func(c *Config) { c.InterswitchSourceAccount = "" }, "INTERSWITCH_SOURCE_ACCOUNT"},
+		{"missing_vtu_reference_prefix", func(c *Config) { c.DataProvider = "interswitch" }, "INTERSWITCH_VTU_REFERENCE_PREFIX"},
+		{"missing_vtu_amount_unit", func(c *Config) {
+			c.DataProvider = "interswitch"
+			c.InterswitchVTUReferencePrefix = "1453"
+			c.InterswitchVTUItemAmountUnit = ""
+		}, "INTERSWITCH_VTU_ITEM_AMOUNT_UNIT"},
 		{"missing_nin_key", func(c *Config) { c.NINBVNPortalKey = "" }, "NINBVNPORTAL_API_KEY"},
 	}
 	for _, tc := range cases {
@@ -714,7 +766,6 @@ func TestValidateProductionDojahRails(t *testing.T) {
 		InterswitchMerchantCode:    "merchant-code",
 		InterswitchWebhookSecret:   "webhook-secret",
 		InterswitchTransferBaseURL: "https://live.transfer.example.com",
-		InterswitchSourceAccount:   "1234567890",
 		DataProvider:               "vtpass",
 		IdentityProvider:           "ninbvnportal",
 		NINBVNPortalKey:            "nin-key",
