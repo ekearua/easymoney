@@ -48,6 +48,10 @@ func (a *App) wfRenderStep(r *http.Request, flow store.WebFlow, user store.User)
 		return a.wfKYBRequestStep(r, flow, user)
 	case service.WebFlowMyDetails:
 		return a.wfMyDetailsStep(r, flow, user)
+	case service.WebFlowMerchantHub:
+		return a.wfMerchantHubStep(r, flow, user)
+	case service.WebFlowThriftHub:
+		return a.wfThriftHubStep(r, flow, user)
 	}
 	return webFlowPage{}, fmt.Errorf("unknown web flow %q", flow.FlowType)
 }

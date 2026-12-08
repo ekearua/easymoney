@@ -265,6 +265,12 @@ func (s *ConversationService) merchantLimitData(ctx context.Context, merchantID 
 // TikTok keep the full chat block because their messengers have no web flow.
 func (s *ConversationService) handleMyDetails(ctx context.Context, channel, recipient string, user store.User, session store.Session) error {
 	if s.WebFlowEnabled(channel, WebFlowMyDetails) {
+		if channel == ChannelTelegram {
+			// Telegram: extended reply (free) + webpage link.
+			if err := s.sendMyDetailsChat(ctx, channel, recipient, user); err != nil {
+				return err
+			}
+		}
 		return s.startMyDetailsWebFlow(ctx, channel, recipient, user)
 	}
 	return s.sendMyDetailsChat(ctx, channel, recipient, user)

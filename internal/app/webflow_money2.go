@@ -26,6 +26,8 @@ func (a *App) wfPayInvoiceStep(r *http.Request, flow store.WebFlow, user store.U
 		return page, nil
 	}
 	remaining := invoice.TotalKobo - invoice.AmountPaidKobo
+	merchant, _ := a.store.MerchantByID(r.Context(), invoice.MerchantID)
+	allowPartial := merchant.AllowPartialPayments
 	switch flow.Step {
 	case "", "amount":
 		if flow.Step == "" {
@@ -41,7 +43,7 @@ func (a *App) wfPayInvoiceStep(r *http.Request, flow store.WebFlow, user store.U
 		if !allowPartial {
 			// Merchant resolved full-payment-only; do not ask payer to choose amount.
 			page.Intro = "Pay the remaining balance below. Nothing is charged until you tap a payment method."
-			page.Notice = "Amount due: " + domain.FormatNGN(remaining) + "."
+			page.Review = append(page.Review, webFlowLine{Term: "Amount due", Desc: domain.FormatNGN(remaining)})
 			page.Actions = a.wfMethodButtons(r, flow, true)
 			return page, nil
 		}

@@ -36,6 +36,8 @@ const (
 	WebFlowMerchantRegister  = "merchant_register"
 	WebFlowKYBRequest        = "kyb_request"
 	WebFlowMyDetails         = "my_details"
+	WebFlowMerchantHub       = "merchant_hub"
+	WebFlowThriftHub         = "thrift_hub"
 )
 
 // webFlowMeta is the message-1 copy and catalog for each web flow.
@@ -59,6 +61,8 @@ var webFlowCatalog = map[string]webFlowMeta{
 	WebFlowMerchantRegister:  {intro: "Register your business with Xego in your browser.", label: "Register business"},
 	WebFlowKYBRequest:        {intro: "Request a higher business tier in your browser.", label: "Request upgrade"},
 	WebFlowMyDetails:         {intro: "Your Xego account, wallet, and limits in one place.", label: "View my details"},
+	WebFlowMerchantHub:       {intro: "Manage merchant tools in your browser.", label: "Open merchant tools"},
+	WebFlowThriftHub:         {intro: "Manage thrift groups in your browser.", label: "Open thrift"},
 }
 
 // WebFlowEnabled reports whether the given channel+flow pair should use the
@@ -72,6 +76,13 @@ func (s *ConversationService) WebFlowEnabled(channel, flowType string) bool {
 	}
 	switch channel {
 	case ChannelWhatsApp, ChannelInstagram, ChannelFacebookMessenger, ChannelX:
+		// full webflow support
+	case ChannelTelegram:
+		// Telegram keeps chat FSM by default (free messaging), but selected flows
+		// can open webpages where requested.
+		if !telegramWebFlowAllowed(flowType) {
+			return false
+		}
 	default:
 		return false
 	}
@@ -84,6 +95,59 @@ func (s *ConversationService) WebFlowEnabled(channel, flowType string) bool {
 		}
 	}
 	return true
+}
+
+func telegramWebFlowAllowed(flowType string) bool {
+	switch flowType {
+	case WebFlowData, WebFlowMyDetails, WebFlowMerchantHub, WebFlowThriftHub,
+		WebFlowPay, WebFlowIndividualPay, WebFlowInvoiceCreate, WebFlowTopup,
+		WebFlowThriftCreate, WebFlowThriftJoin, WebFlowThriftContribute,
+		WebFlowMerchantRegister, WebFlowKYBRequest, WebFlowPayInvoice, WebFlowIndividualUpgrade:
+		return true
+	default:
+		return false
+	}
+}
+
+// StartWebFlowLink sends/reuses a web flow link without parking the chat
+// session. Use for read-only/hub pages where the user should keep chatting.
+func (s *ConversationService) StartWebFlowLink(ctx context.Context, channel, recipient string, user store.User, flowType string, intro, label string, payload map[string]string) (string, error) {
+	if !s.WebFlowEnabled(channel, flowType) {
+		return "", ErrWebFlowsDisabled
+	}
+	meta, ok := webFlowCatalog[flowType]
+	if !ok {
+		meta = webFlowMeta{intro: "Complete your Xego request in your browser.", label: "Open"}
+	}
+	if intro == "" {
+		intro = meta.intro
+	}
+	if label == "" {
+		label = meta.label
+	}
+	token := ""
+	if flow, found, err := s.store.OpenWebFlowForUser(ctx, user.ID, flowType); err != nil {
+		return "", err
+	} else if found {
+		token = flow.Token
+		if payload != nil {
+			if err := s.store.SaveWebFlowProgress(ctx, flow.Token, "", payload); err != nil {
+				return "", err
+			}
+		}
+	} else {
+		if payload == nil {
+			payload = map[string]string{}
+		}
+		flow, err := s.store.MintWebFlow(ctx, user.ID, channel, flowType, payload, "", s.cfg.SessionTTL)
+		if err != nil {
+			return "", err
+		}
+		token = flow.Token
+	}
+	ctx = withMessageFlow(ctx, flowType)
+	url := s.cfg.BaseURL + "/w/" + token
+	return url, s.sendLink(ctx, channel, recipient, intro, url, label)
 }
 
 // StartWebFlow is message 1 of the two-message web-flow pattern: it mints (or

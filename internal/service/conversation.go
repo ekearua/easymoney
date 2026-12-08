@@ -512,6 +512,12 @@ func (s *ConversationService) Handle(ctx context.Context, message store.InboundM
 	case "link_enter_code":
 		return s.handleLinkEnterCode(ctx, message.Channel, recipient, user, session, input)
 	default:
+		// Telegram-only extended concatenated commands (free messaging).
+		if message.Interactive == "" {
+			if handled, err := s.tryHandleTelegramConcatenated(ctx, message.Channel, recipient, user, session, input); handled || err != nil {
+				return err
+			}
+		}
 		// Deterministic payment-instruction parsing first: free-text
 		// instructions ("send 5000 to 08039999900 GTBank 0123456789",
 		// "faya 2000 to Ada") arrive as chat text, OCR'd photo text, or a

@@ -105,7 +105,11 @@ func (s *ConversationService) handleMenu(ctx context.Context, channel, recipient
 		return s.startWalletCashOut(ctx, channel, recipient, user, session)
 	case "data", "menu_buy_data", "buy data":
 		if s.WebFlowEnabled(channel, WebFlowData) {
-			return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowData, "", "", nil)
+			intro := ""
+			if channel == ChannelTelegram {
+				intro = "Buy data on a web page (Telegram): pick network, plan, and phone number there. Reply here anytime if you need help."
+			}
+			return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowData, intro, "", nil)
 		}
 		session.State = "select_data_network"
 		session.Data = map[string]string{}
@@ -136,6 +140,15 @@ func (s *ConversationService) handleMenu(ctx context.Context, channel, recipient
 		}
 		return s.startEmailConfirmation(ctx, channel, recipient, user.ID, email)
 	case "merchant services", "merchant tools", "menu_merchant_services":
+		if s.WebFlowEnabled(channel, WebFlowMerchantHub) {
+			intro := "Merchant tools on the web: register business, create invoice, dashboard, KYB status, or request upgrade."
+			if channel == ChannelTelegram {
+				intro = "Merchant tools (open webpage):\n• Register business\n• Create invoice\n• Dashboard\n• KYB status\n• Request upgrade\n\nTap the link to open the page. You can also type a command here (e.g. `register business`, `create invoice`)."
+				_, err := s.StartWebFlowLink(ctx, channel, recipient, user, WebFlowMerchantHub, intro, "Open merchant tools", nil)
+				return err
+			}
+			return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowMerchantHub, intro, "Open merchant tools", nil)
+		}
 		return s.sendMerchantServicesMenu(ctx, channel, recipient)
 	case "become individual", "individual", "menu_become_individual":
 		if s.WebFlowEnabled(channel, WebFlowIndividualUpgrade) && user.AccountLevel != "merchant" {
@@ -143,6 +156,15 @@ func (s *ConversationService) handleMenu(ctx context.Context, channel, recipient
 		}
 		return s.startIndividualUpgrade(ctx, channel, recipient, user, session)
 	case "thrift", "thrift contributions", "menu_thrift_services":
+		if s.WebFlowEnabled(channel, WebFlowThriftHub) {
+			intro := "Thrift on the web: create/join group, contribute, edit, or view your groups."
+			if channel == ChannelTelegram {
+				intro = "Thrift (open webpage):\n• Become individual\n• Create group\n• Join group\n• Edit group\n• My groups\n\nTap the link to open the page. You can also type commands here (e.g. `join thrift`, `create group`)."
+				_, err := s.StartWebFlowLink(ctx, channel, recipient, user, WebFlowThriftHub, intro, "Open thrift", nil)
+				return err
+			}
+			return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowThriftHub, intro, "Open thrift", nil)
+		}
 		return s.sendThriftMenu(ctx, channel, recipient)
 	case "create thrift", "create group", "menu_create_thrift":
 		if s.WebFlowEnabled(channel, WebFlowThriftCreate) {
