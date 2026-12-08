@@ -28,6 +28,23 @@ func PhoneDigest(phone string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func normalizeLinkCode(code string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(code) {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// LinkCodeLookup hashes a one-time cross-platform link code for lookup.
+// The code itself is not stored; bcrypt is used for verification.
+func LinkCodeLookup(code string) string {
+	sum := sha256.Sum256([]byte("xego-link-code:" + normalizeLinkCode(code)))
+	return hex.EncodeToString(sum[:])
+}
+
 // CreateLinkRequest stores a hashed one-time code that proves the caller owns
 // a WhatsApp number. Previous unconsumed codes for the same user and channel
 // are invalidated; a resend within the cooldown window is refused.
@@ -105,6 +122,106 @@ func (s *Store) VerifyLinkRequest(ctx context.Context, userID uuid.UUID, channel
 		return false, err
 	}
 	return true, tx.Commit(ctx)
+}
+
+// CreateLinkCodeRecord stores a hashed/lookupable one-time cross-channel code.
+func (s *Store) CreateLinkCodeRecord(ctx context.Context, userID uuid.UUID, channel string, code, hashInput string, expiresAt time.Time) error {
+	cooldown := s.EmailResendCooldown
+	if cooldown <= 0 {
+		cooldown = defaultEmailResendCooldown
+	}
+	codeHash, err := bcrypt.GenerateFromPassword([]byte(hashInput), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var recent bool
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM user_link_codes
+			WHERE user_id=$1 AND channel=$2 AND consumed_at IS NULL
+			  AND created_at > now() - $3::interval
+		)`, userID, channel, cooldown).Scan(&recent)
+	if err != nil {
+		return err
+	}
+	if recent {
+		return ErrResendTooSoon
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE user_link_codes SET consumed_at=now()
+		WHERE user_id=$1 AND channel=$2 AND consumed_at IS NULL`, userID, channel); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+		INSERT INTO user_link_codes(user_id, channel, code_hash, code_lookup, expires_at)
+		VALUES($1,$2,$3,$4,$5)`, userID, channel, codeHash, LinkCodeLookup(code), expiresAt)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// ConsumeLinkCode verifies and consumes a cross-channel link code shown by
+// another account. It returns the owning user ID on success.
+func (s *Store) ConsumeLinkCode(ctx context.Context, code, hashInput string) (uuid.UUID, bool, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	defer tx.Rollback(ctx)
+	rows, err := tx.Query(ctx, `
+		SELECT id, user_id, code_hash, attempts
+		FROM user_link_codes
+		WHERE code_lookup=$1 AND consumed_at IS NULL AND expires_at > now()
+		ORDER BY created_at DESC
+		LIMIT 5
+		FOR UPDATE`, LinkCodeLookup(code))
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	defer rows.Close()
+	type candidate struct {
+		id       uuid.UUID
+		ownerID  uuid.UUID
+		hash     []byte
+		attempts int
+	}
+	var candidates []candidate
+	for rows.Next() {
+		var c candidate
+		if err := rows.Scan(&c.id, &c.ownerID, &c.hash, &c.attempts); err != nil {
+			return uuid.Nil, false, err
+		}
+		candidates = append(candidates, c)
+	}
+	if err := rows.Err(); err != nil {
+		return uuid.Nil, false, err
+	}
+	if len(candidates) == 0 {
+		return uuid.Nil, false, tx.Commit(ctx)
+	}
+	for _, c := range candidates {
+		if c.attempts >= 5 {
+			continue
+		}
+		if bcrypt.CompareHashAndPassword(c.hash, []byte(hashInput)) == nil {
+			if _, err := tx.Exec(ctx, `UPDATE user_link_codes SET consumed_at=now() WHERE id=$1`, c.id); err != nil {
+				return uuid.Nil, false, err
+			}
+			return c.ownerID, true, tx.Commit(ctx)
+		}
+	}
+	// record a miss against the newest active candidate to bound guessing.
+	newest := candidates[0]
+	if _, err := tx.Exec(ctx, `UPDATE user_link_codes SET attempts=attempts+1 WHERE id=$1`, newest.id); err != nil {
+		return uuid.Nil, false, err
+	}
+	return uuid.Nil, false, tx.Commit(ctx)
 }
 
 // linkChannelStatement mirrors LinkChannelToUser's per-channel UPDATE so it

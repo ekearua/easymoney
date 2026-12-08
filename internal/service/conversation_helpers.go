@@ -383,6 +383,13 @@ func linkCodeHash(phone, code string) ([]byte, error) {
 	return bcrypt.GenerateFromPassword(linkCodeDigest(phone, code), bcrypt.DefaultCost)
 }
 
+// linkCodeHashInput is the keyed digest used for cross-channel link codes shown
+// by one account and entered on another.
+func linkCodeHashInput(code string) string {
+	digest := sha256.Sum256([]byte("xego-link-code:" + normalizeEmailCode(code)))
+	return fmt.Sprintf("%x", digest[:])
+}
+
 func normalizeEmailCode(value string) string {
 	var builder strings.Builder
 	for _, r := range value {

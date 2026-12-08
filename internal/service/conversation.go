@@ -501,10 +501,16 @@ func (s *ConversationService) Handle(ctx context.Context, message store.InboundM
 		return s.handleSessionSwitchConfirm(ctx, message.Channel, recipient, user, session, input)
 	case "ai_assistant":
 		return s.handleAIAssistant(ctx, message.Channel, recipient, user, session, input)
+	case "link_choose":
+		return s.handleLinkChoose(ctx, message.Channel, recipient, user, session, input)
 	case "link_phone":
 		return s.handleLinkPhone(ctx, message.Channel, recipient, user, session, input)
 	case "link_code":
 		return s.handleLinkCode(ctx, message.Channel, recipient, user, session, input)
+	case "link_show_code":
+		return s.handleLinkShowCode(ctx, message.Channel, recipient, user, session, input)
+	case "link_enter_code":
+		return s.handleLinkEnterCode(ctx, message.Channel, recipient, user, session, input)
 	default:
 		// Deterministic payment-instruction parsing first: free-text
 		// instructions ("send 5000 to 08039999900 GTBank 0123456789",
