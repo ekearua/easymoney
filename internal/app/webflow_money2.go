@@ -29,7 +29,7 @@ func (a *App) wfPayInvoiceStep(r *http.Request, flow store.WebFlow, user store.U
 	switch flow.Step {
 	case "", "amount":
 		if flow.Step == "" {
-			return a.wfPayInvoiceOnePage(r, flow, invoice, remaining), nil
+			return a.wfPayInvoiceOnePage(r, flow, invoice, remaining, allowPartial), nil
 		}
 		page.Title = "Pay invoice " + invoice.Reference
 		page.Review = []webFlowLine{
@@ -37,6 +37,13 @@ func (a *App) wfPayInvoiceStep(r *http.Request, flow store.WebFlow, user store.U
 			{Term: "Total", Desc: domain.FormatNGN(invoice.TotalKobo)},
 			{Term: "Paid so far", Desc: domain.FormatNGN(invoice.AmountPaidKobo)},
 			{Term: "Remaining", Desc: domain.FormatNGN(remaining)},
+		}
+		if !allowPartial {
+			// Merchant resolved full-payment-only; do not ask payer to choose amount.
+			page.Intro = "Pay the remaining balance below. Nothing is charged until you tap a payment method."
+			page.Notice = "Amount due: " + domain.FormatNGN(remaining) + "."
+			page.Actions = a.wfMethodButtons(r, flow, true)
+			return page, nil
 		}
 		page.Intro = "How much would you like to pay now? Enter the full remaining balance or a partial amount for split payments."
 		page.Fields = []webFlowField{{Name: "amount_kobo", Label: "Amount (naira)", Type: "amount", Required: true, Hint: "Send the remaining balance to pay in full"}}
@@ -70,7 +77,7 @@ func (a *App) wfPayInvoiceStep(r *http.Request, flow store.WebFlow, user store.U
 // facts, the amount field (prefilled with the remaining balance for a one-tap
 // pay-in-full), and the payment rails together. Nothing is charged until a
 // method button is tapped — the submit validates the amount first.
-func (a *App) wfPayInvoiceOnePage(r *http.Request, flow store.WebFlow, invoice store.InvoiceView, remaining int64) webFlowPage {
+func (a *App) wfPayInvoiceOnePage(r *http.Request, flow store.WebFlow, invoice store.InvoiceView, remaining int64, allowPartial bool) webFlowPage {
 	page := a.wfPage(flow)
 	page.Title = "Pay invoice " + invoice.Reference
 	page.Review = []webFlowLine{
@@ -151,7 +158,10 @@ func (a *App) wfPayInvoiceSubmit(w http.ResponseWriter, r *http.Request, flow st
 		}
 		raw := strings.TrimSpace(r.FormValue("amount_kobo"))
 		var amount int64
-		if strings.EqualFold(raw, "full") {
+		if !merchant.AllowPartialPayments {
+			// Merchant resolved full-payment-only; ignore any amount input.
+			amount = remaining
+		} else if strings.EqualFold(raw, "full") {
 			amount = remaining
 		} else {
 			amount, err = domain.ParseNGNAmount(raw, a.cfg.PaymentMinKobo, remaining)
@@ -164,14 +174,10 @@ func (a *App) wfPayInvoiceSubmit(w http.ResponseWriter, r *http.Request, flow st
 		}
 		payload := clonePayload(flow.Payload)
 		payload["invoice_pay_amount_kobo"] = strconv.FormatInt(amount, 10)
-		if flow.Step == "" {
-			// One-page fresh path: the tapped button is also the rail. The
-			// amount is validated, so this step's only failure is the rail
-			// itself (the buttons always post one).
+		// Merchant-resolved full-only flows (or fresh one-page) may submit a rail
+		// button directly. When a provider action is posted, create payment now.
+		if wfProviderValid(action, true) {
 			method := action
-			if !wfProviderValid(method, true) {
-				return a.wfPageWithError(flow, page, "Choose a payment method."), nil
-			}
 			payment, err := a.wfPayInvoiceCreatePayment(r, flow, user, invoice, amount, method)
 			if err != nil {
 				return a.wfPageWithError(flow, page, err.Error()), nil

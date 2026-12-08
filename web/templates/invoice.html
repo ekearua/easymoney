@@ -51,11 +51,17 @@
         <label for="phone">Your WhatsApp number</label>
         <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="{{.Phone}}" placeholder="+234 801 234 5678" required>
       </div>
+      {{if .AllowPartial}}
       <div class="public-field">
         <label for="amount">Amount to pay (naira)</label>
         <input id="amount" name="amount" type="text" inputmode="decimal" value="{{.Amount}}" placeholder="Full balance {{money $remaining}}">
         <p class="public-note">Leave blank to pay the full balance of {{money $remaining}}.</p>
       </div>
+      {{else}}
+      <div class="public-field">
+        <p class="public-note"><strong>Amount due:</strong> {{money $remaining}}. This merchant requires full payment for this invoice.</p>
+      </div>
+      {{end}}
       <fieldset>
         <legend>Payment method</legend>
         <label class="radio"><input type="radio" name="method" value="interswitch" {{if or (eq .Method "interswitch") (eq .Method "")}}checked{{end}}> Card checkout</label>

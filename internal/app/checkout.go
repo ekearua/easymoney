@@ -442,9 +442,14 @@ func (a *App) renderInvoicePage(w http.ResponseWriter, r *http.Request, invoice 
 	if a.cfg.WhatsAppPhoneNumber != "" {
 		whatsappPayLink = "https://wa.me/" + a.cfg.WhatsAppPhoneNumber + "?text=" + url.QueryEscape("PAY "+invoice.Reference)
 	}
+	allowPartial := false
+	if merchant, err := a.store.MerchantByID(r.Context(), invoice.MerchantID); err == nil {
+		allowPartial = merchant.AllowPartialPayments
+	}
 	a.render(w, "invoice.html", map[string]any{
 		"AppName": a.cfg.AppName, "Invoice": invoice, "BaseURL": a.cfg.BaseURL,
 		"WhatsAppPayLink": whatsappPayLink,
+		"AllowPartial":    allowPartial,
 		"Error":           errMsg, "Phone": phone, "Amount": amount, "Method": method,
 	})
 }

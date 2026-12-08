@@ -596,7 +596,7 @@ func (s *ConversationService) handleInvoiceReview(ctx context.Context, channel, 
 	}
 	s.notifyInvoiceCustomer(ctx, invoice)
 	link := s.cfg.BaseURL + "/invoices/" + invoice.Reference
-	if err := s.sendText(ctx, channel, recipient, fmt.Sprintf("Invoice generated.\n\nMerchant: %s\nCustomer: %s\nTotal: %s\nReference: %s\nLink: %s\n\nThe customer can open the link or send PAY %s to Xego on WhatsApp to pay. Split payment is decided by the paying customer; Xego marks the invoice paid when total collected reaches the invoice total.",
+	if err := s.sendText(ctx, channel, recipient, fmt.Sprintf("Invoice generated.\n\nMerchant: %s\nCustomer: %s\nTotal: %s\nReference: %s\nLink: %s\n\nThe customer can open the link or send PAY %s to Xego on WhatsApp to pay. Xego marks the invoice paid when the total collected reaches the invoice total. If the merchant allows installments, the customer can pay in parts.",
 		invoice.MerchantName, invoice.CustomerWhatsAppNumber, domain.FormatNGN(invoice.TotalKobo), invoice.Reference, link, invoice.Reference)); err != nil {
 		return err
 	}
@@ -612,11 +612,42 @@ func (s *ConversationService) startInvoicePayment(ctx context.Context, channel, 
 		return s.sendText(ctx, channel, recipient, fmt.Sprintf("Invoice %s is already fully paid.\n\nMerchant: %s\nTotal: %s", invoice.Reference, invoice.MerchantName, domain.FormatNGN(invoice.TotalKobo)))
 	}
 	remaining := invoice.TotalKobo - invoice.AmountPaidKobo
+	merchant, err := s.store.MerchantByID(ctx, invoice.MerchantID)
+	if err != nil {
+		return err
+	}
+	// Merchant decides upfront whether partial payments are allowed. Do not ask
+	// the payer to choose full/partial when partial is not enabled.
+	if !merchant.AllowPartialPayments {
+		session.State = "invoice_pay_method"
+		session.Data = map[string]string{
+			"invoice_reference":       invoice.Reference,
+			"invoice_pay_amount_kobo": strconv.FormatInt(remaining, 10),
+		}
+		if err := s.saveSession(ctx, session); err != nil {
+			return err
+		}
+		remembered := s.savedRailFor(ctx, user, invoice.MerchantID)
+		body := fmt.Sprintf("Invoice %s\n\nMerchant: %s\nTotal: %s\nPaid so far: %s\nAmount due: %s\n\nChoose a payment method.",
+			invoice.Reference, invoice.MerchantName, domain.FormatNGN(invoice.TotalKobo), domain.FormatNGN(invoice.AmountPaidKobo), domain.FormatNGN(remaining))
+		body += savedRailNoticeSuffix(remembered)
+		return s.sendInteractive(ctx, channel, ports.InteractiveMessage{
+			To:   recipient,
+			Body: body,
+			Buttons: orderMethodButtonsByPreference(remembered, []ports.InteractiveButton{
+				{ID: "method_card", Title: "Card checkout"},
+				{ID: "method_bank_transfer", Title: "Bank transfer"},
+				{ID: "method_wallet", Title: "Pay from wallet"},
+				{ID: "cancel_payment", Title: "Cancel"},
+			}),
+		})
+	}
 	session.State = "invoice_pay_amount"
 	session.Data = map[string]string{"invoice_reference": invoice.Reference}
 	if err := s.saveSession(ctx, session); err != nil {
 		return err
 	}
+	// Merchant has enabled partial payments; ask for amount.
 	return s.sendText(ctx, channel, recipient,
 		fmt.Sprintf("Invoice %s\n\nMerchant: %s\nTotal: %s\nPaid so far: %s\nRemaining: %s\n\nHow much would you like to pay now?\nSend FULL to pay the remaining balance, or enter a naira amount for a split/partial payment.",
 			invoice.Reference, invoice.MerchantName, domain.FormatNGN(invoice.TotalKobo), domain.FormatNGN(invoice.AmountPaidKobo), domain.FormatNGN(remaining)))
