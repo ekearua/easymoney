@@ -1,18 +1,29 @@
 {{define "interswitch_inline_checkout.html"}}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Secure payment - {{.Payment.MerchantName}}</title>
-<link rel="stylesheet" href="/static/styles.css">
-<script src="https://newwebpay-{{if eq .Page.Mode "LIVE"}}{{else}}sandbox-{{end}}interswitchng.com/inline-checkout.js"></script>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Secure payment - {{.Payment.MerchantName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://newwebpay-{{if eq .Page.Mode "LIVE"}}{{else}}sandbox-{{end}}interswitchng.com/inline-checkout.js"></script>
 </head>
-<body class="receipt-body"><main class="receipt">
-  <h1>{{.Payment.MerchantName}}</h1>
-  <p class="receipt-amount">{{money .Payment.AmountKobo}}</p>
-  <p class="muted">Complete your payment without leaving this page.</p>
-  <button id="pay-btn" type="button">Pay now</button>
-  <p class="muted">Xego marks a payment completed only after the result is verified on our side.</p>
-  {{if .WhatsAppDeepLink}}<p class="muted">Changed your mind? <a href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a>.</p>{{end}}
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Secure payment</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">Card checkout</p>
+      <h1>{{.Payment.MerchantName}}</h1>
+      <p class="public-amount">{{money .Payment.AmountKobo}}</p>
+    </div>
+    <p class="public-note">Complete your payment without leaving this page.</p>
+    <button id="pay-btn" type="button">Pay now</button>
+    {{if .WhatsAppDeepLink}}<p class="public-actions"><a class="button public-btn--secondary" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
+  </div>
 </main>
 <script>
 (function(){

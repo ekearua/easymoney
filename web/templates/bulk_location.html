@@ -1,13 +1,26 @@
 {{define "bulk_location.html"}}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Confirm your location · {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body><main class="checkout">
-  <h1>Confirm your location</h1>
-  <p class="muted">Share your current location to receive your payment. This link is valid for a few minutes.</p>
-  <div class="panel" data-bulk-location data-item="{{.ItemID}}">
-    <button type="button" data-bulk-share>Share my location</button>
-    <p class="muted" data-bulk-status hidden></p>
+<title>Confirm your location · {{.AppName}}</title>
+<link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/static/styles.css"></head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Recipient location</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">Xego payout</p>
+      <h1>Confirm your location</h1>
+      <p class="public-subtitle">Share your current location to receive your payment. This link is valid for a few minutes.</p>
+    </div>
+    <div class="public-panel" data-bulk-location data-item="{{.ItemID}}">
+      <button type="button" class="public-btn" data-bulk-share>Share my location</button>
+      <p class="muted center" data-bulk-status hidden></p>
+    </div>
+    <p class="public-note">Only your coordinates and their accuracy are sent.</p>
   </div>
 </main>
 <script src="/static/bulk-location.js" defer></script>

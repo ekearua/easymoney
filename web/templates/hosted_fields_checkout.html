@@ -1,55 +1,67 @@
 {{define "hosted_fields_checkout.html"}}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Secure payment - {{.Payment.MerchantName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body class="receipt-body"><main class="receipt">
-  <p class="eyebrow">Secure card payment</p>
-  <h1>{{.Payment.MerchantName}}</h1>
-  <p class="receipt-amount">{{money .Payment.AmountKobo}}</p>
-  {{/* Sub-step dots: details → PIN → OTP inside this one page, driven by
-  hosted_fields.js showStep(). Present even before fields mount so the
-  header never reflows once the SDK is up. */}}
-  <div id="hf-dots" class="hf-dots" aria-hidden="true"><span class="on"></span><span></span><span></span></div>
-  <p class="muted">Card details are entered inside Interswitch's secure fields. We never see your card number.</p>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Secure payment - {{.Payment.MerchantName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css"></head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Secure card payment</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">Secure card payment</p>
+      <h1>{{.Payment.MerchantName}}</h1>
+      <p class="public-amount">{{money .Payment.AmountKobo}}</p>
+    </div>
 
-  {{/* Step 1: card details. The Hosted Fields SDK mounts one iframe per field
-  into the containers below; they must exist before create() runs. */}}
-  <div id="details-page">
-    <div class="hf-field"><label>Card number</label><div id="cardNumber-container"></div></div>
-    <div class="hf-field"><label>EXP</label><div id="expirationDate-container" class="payment-field"></div></div>
-    <div class="hf-field"><label>CVV</label><div id="cvv-container"></div></div>
-    <button id="pay-button" type="button">Pay securely</button>
+    {{/* Sub-step dots: details → PIN → OTP inside this one page, driven by
+    hosted_fields.js showStep(). Present even before fields mount so the
+    header never reflows once the SDK is up. */}}
+    <div id="hf-dots" class="hf-dots" aria-hidden="true"><span class="on"></span><span></span><span></span></div>
+    <p class="public-note">Card details are entered inside Interswitch's secure fields. We never see your card number.</p>
+
+    {{/* Step 1: card details. The Hosted Fields SDK mounts one iframe per field
+    into the containers below; they must exist before create() runs. */}}
+    <div id="details-page">
+      <div class="hf-field"><label>Card number</label><div id="cardNumber-container"></div></div>
+      <div class="hf-field"><label>EXP</label><div id="expirationDate-container" class="payment-field"></div></div>
+      <div class="hf-field"><label>CVV</label><div id="cvv-container"></div></div>
+      <button id="pay-button" type="button">Pay securely</button>
+    </div>
+
+    {{/* Step 2: the PIN travels inside the secure payload makePayment sends. */}}
+    <div id="pin-page" hidden>
+      <div class="hf-field"><label>Card PIN</label><div id="pin-container"></div></div>
+      <button id="continue-button" type="button">Continue</button>
+      <button id="pin-back-button" class="hf-back" type="button">Back</button>
+    </div>
+
+    {{/* Step 3: the OTP the gateway sends to the cardholder's phone. */}}
+    <div id="otp-page" hidden>
+      <div class="hf-field"><label>OTP sent to your phone</label><div id="otp-container"></div></div>
+      <button id="validate-button" type="button">Validate</button>
+      <p id="otp-resend-row" class="hf-resend muted">Didn't get the code? <span id="otp-countdown"></span><button id="resend-otp-button" type="button" class="hf-resend-btn" disabled>Resend OTP</button></p>
+      <button id="otp-back-button" class="hf-back" type="button">Back</button>
+    </div>
+
+    <p id="hf-message" class="muted"></p>
+    <noscript><p class="muted">JavaScript is required to complete this secure payment.</p></noscript>
+    {{/* CSP: script-src does not allow inline scripts, so the SDK configuration
+    is carried in a data attribute — attribute escaping decodes transparently
+    via getAttribute, and (unlike a script-tag data island) html/template does
+    not double-encode it. Amount must be plain digits: the SDK rejects anything
+    else. */}}
+    <div id="xego-payment-config" data-config="{{.Page.ConfigJSON}}" hidden></div>
+    <div class="cardinal-container" id="cardinal-container"></div>
+    <script src="{{.Page.SDKURL}}"></script>
+    <script src="/static/hosted_fields.js" defer></script>
+    {{if .FlowToken}}<p class="public-note">Changed your mind? <a href="/w/{{.FlowToken}}">Change payment method</a>.</p>{{end}}
+    {{if .WhatsAppDeepLink}}<p class="public-actions"><a class="button public-btn--secondary" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
   </div>
-
-  {{/* Step 2: the PIN travels inside the secure payload makePayment sends. */}}
-  <div id="pin-page" hidden>
-    <div class="hf-field"><label>Card PIN</label><div id="pin-container"></div></div>
-    <button id="continue-button" type="button">Continue</button>
-    <button id="pin-back-button" class="hf-back" type="button">Back</button>
-  </div>
-
-  {{/* Step 3: the OTP the gateway sends to the cardholder's phone. */}}
-  <div id="otp-page" hidden>
-    <div class="hf-field"><label>OTP sent to your phone</label><div id="otp-container"></div></div>
-    <button id="validate-button" type="button">Validate</button>
-    <p id="otp-resend-row" class="hf-resend muted">Didn't get the code? <span id="otp-countdown"></span><button id="resend-otp-button" type="button" class="hf-resend-btn" disabled>Resend OTP</button></p>
-    <button id="otp-back-button" class="hf-back" type="button">Back</button>
-  </div>
-
-  <p id="hf-message" class="muted"></p>
-  <noscript><p class="muted">JavaScript is required to complete this secure payment.</p></noscript>
-  {{/* CSP: script-src does not allow inline scripts, so the SDK configuration
-  is carried in a data attribute — attribute escaping decodes transparently
-  via getAttribute, and (unlike a script-tag data island) html/template does
-  not double-encode it. Amount must be plain digits: the SDK rejects anything
-  else. */}}
-  <div id="xego-payment-config" data-config="{{.Page.ConfigJSON}}" hidden></div>
-  <div class="cardinal-container" id="cardinal-container"></div>
-  <script src="{{.Page.SDKURL}}"></script>
-  <script src="/static/hosted_fields.js" defer></script>
-  {{if .FlowToken}}<p class="muted">Changed your mind? <a href="/w/{{.FlowToken}}">Change payment method</a>.</p>{{end}}
-  <p class="muted">Xego marks a payment completed only after the result is verified on our side.</p>
-  {{if .WhatsAppDeepLink}}<p class="actions"><a class="button" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
 </main></body></html>
 {{end}}

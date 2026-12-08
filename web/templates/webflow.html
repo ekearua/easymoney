@@ -3,10 +3,15 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{.Title}} · {{.AppName}}</title>
+<link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/static/styles.css"></head>
-<body class="receipt-body"><main class="receipt{{if $stepped}} wf{{end}}">
+<body class="receipt-body public-body"><main class="receipt{{if $stepped}} wf{{end}}" data-flow="1">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">{{.AppName}}</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
   {{if and $stepped $multi}}<ol class="wf-stepper">{{range .Steps}}<li class="{{.State}}"><span class="dot">{{.Dot}}</span><span class="lbl">{{.Label}}</span></li>{{end}}</ol>{{end}}
-  <p class="eyebrow">Xego · {{.FlowType}}</p>
   {{if .Done}}
     <h1>{{.DoneTitle}}</h1>
     {{if .DoneBody}}<p>{{.DoneBody}}</p>{{end}}

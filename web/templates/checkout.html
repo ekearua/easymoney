@@ -1,53 +1,77 @@
 {{define "checkout.html"}}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Checkout - {{.Payment.MerchantName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body class="receipt-body"><main class="receipt">
-  <p class="eyebrow">{{if .Thrift}}Thrift contribution{{else if .Invoice}}Invoice payment{{else if .DataOrder}}Data order{{else}}Payment{{end}}</p>
-  <h1>{{.Payment.MerchantName}}</h1>
-  <p class="receipt-amount">{{money .Payment.AmountKobo}}</p>
-  {{if and (not .Thrift) (not .Invoice) (not .DataOrder) (gt (collectionFeeKobo .Payment) 0)}}
-  <dl class="fee-breakdown">
-    <div><dt>Merchant amount</dt><dd>{{money (sub .Payment.AmountKobo (collectionFeeKobo .Payment))}}</dd></div>
-    <div><dt>Collection fee</dt><dd>{{money (collectionFeeKobo .Payment)}}</dd></div>
-    <div><dt>Total to pay</dt><dd>{{money .Payment.AmountKobo}}</dd></div>
-  </dl>
-  {{end}}
-  <dl>
-    {{if .Thrift}}
-    <div><dt>Thrift group</dt><dd>{{.Thrift.GroupName}}</dd></div>
-    <div><dt>Cycle</dt><dd>{{.Thrift.CycleNumber}}</dd></div>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Checkout - {{.Payment.MerchantName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css"></head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Checkout</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">{{if .Thrift}}Thrift contribution{{else if .Invoice}}Invoice payment{{else if .DataOrder}}Data order{{else}}Payment{{end}}</p>
+      <h1>{{.Payment.MerchantName}}</h1>
+      <p class="public-amount">{{money .Payment.AmountKobo}}</p>
+      {{if eq .Payment.Status "succeeded"}}
+      <span class="public-status public-status--ok"><span class="public-status-icon" aria-hidden="true">✓</span>Succeeded</span>
+      {{else if eq .Payment.Status "refunded"}}
+      <span class="public-status public-status--warn"><span class="public-status-icon" aria-hidden="true">↩</span>Refunded</span>
+      {{else if or (eq .Payment.Status "pending") (eq .Payment.Status "awaiting_confirmation") (eq .Payment.Status "initialized")}}
+      <span class="public-status public-status--warn"><span class="public-status-icon" aria-hidden="true">!</span>Awaiting payment</span>
+      {{else}}
+      <span class="public-status public-status--bad"><span class="public-status-icon" aria-hidden="true">✕</span>Not completed</span>
+      {{end}}
+    </div>
+
+    {{if and (not .Thrift) (not .Invoice) (not .DataOrder) (gt (collectionFeeKobo .Payment) 0)}}
+    <div class="public-panel">
+      <dl class="fee-breakdown">
+        <div><dt>Merchant amount</dt><dd>{{money (sub .Payment.AmountKobo (collectionFeeKobo .Payment))}}</dd></div>
+        <div><dt>Collection fee</dt><dd>{{money (collectionFeeKobo .Payment)}}</dd></div>
+        <div><dt>Total to pay</dt><dd>{{money .Payment.AmountKobo}}</dd></div>
+      </dl>
+    </div>
     {{end}}
-    {{if .Invoice}}
-    <div><dt>Invoice</dt><dd class="mono">{{.Invoice.Reference}}</dd></div>
-    <div><dt>Invoice balance</dt><dd>{{money (sub .Invoice.TotalKobo .Invoice.AmountPaidKobo)}}</dd></div>
-    {{end}}
-    {{if .DataOrder}}
-    <div><dt>Network</dt><dd>{{.DataOrder.NetworkName}}</dd></div>
-    <div><dt>Plan</dt><dd>{{.DataOrder.PlanName}}</dd></div>
-    <div><dt>Phone</dt><dd>{{.DataOrder.BeneficiaryPhone}}</dd></div>
-    <div><dt>Request code</dt><dd class="mono">{{.DataOrder.RequestCode}}</dd></div>
-    {{end}}
-    <div><dt>Status</dt><dd>{{.Payment.Status}}</dd></div>
-  </dl>
-  {{if eq .Payment.Status "awaiting_confirmation"}}
-    {{if or (eq .Payment.Provider "interswitch") (eq .Payment.Provider "bank_transfer")}}
-    <form method="post" action="/checkout/{{.Payment.CheckoutToken}}/pay">
-      <p class="muted">You will be taken to a secure payment page to complete this {{if .Invoice}}invoice payment{{else if .Thrift}}contribution{{else}}payment{{end}}.</p>
-      <button type="submit">Pay securely</button>
-    </form>
+
+    <dl>
+      {{if .Thrift}}
+      <div><dt>Thrift group</dt><dd>{{.Thrift.GroupName}}</dd></div>
+      <div><dt>Cycle</dt><dd>{{.Thrift.CycleNumber}}</dd></div>
+      {{end}}
+      {{if .Invoice}}
+      <div><dt>Invoice</dt><dd class="mono">{{.Invoice.Reference}}</dd></div>
+      <div><dt>Invoice balance</dt><dd>{{money (sub .Invoice.TotalKobo .Invoice.AmountPaidKobo)}}</dd></div>
+      {{end}}
+      {{if .DataOrder}}
+      <div><dt>Network</dt><dd>{{.DataOrder.NetworkName}}</dd></div>
+      <div><dt>Plan</dt><dd>{{.DataOrder.PlanName}}</dd></div>
+      <div><dt>Phone</dt><dd>{{.DataOrder.BeneficiaryPhone}}</dd></div>
+      <div><dt>Request code</dt><dd class="mono">{{.DataOrder.RequestCode}}</dd></div>
+      {{end}}
+    </dl>
+
+    {{if eq .Payment.Status "awaiting_confirmation"}}
+      {{if or (eq .Payment.Provider "interswitch") (eq .Payment.Provider "bank_transfer")}}
+      <form method="post" action="/checkout/{{.Payment.CheckoutToken}}/pay" class="public-form">
+        <p class="public-note">You will be taken to a secure payment page to complete this {{if .Invoice}}invoice payment{{else if .Thrift}}contribution{{else}}payment{{end}}.</p>
+        <button type="submit">Pay securely</button>
+      </form>
+      {{else}}
+      <p class="public-alert" role="status"><span class="public-alert-icon" aria-hidden="true">!</span><span>This payment is set up for bank transfer. Complete it by replying to Xego on WhatsApp, where the transfer instructions were sent.</span></p>
+      {{end}}
+    {{else if eq .Payment.Status "initialized"}}
+      {{if .Payment.CheckoutURL}}<p class="public-actions"><a class="button" href="{{.Payment.CheckoutURL}}">Resume this payment</a></p>{{else}}<p class="public-note">This payment is still being prepared. Refresh the page in a moment.</p>{{end}}
+    {{else if eq .Payment.Status "pending"}}
+      <p class="public-note">This payment is being confirmed. Refresh the page in a moment.</p>
     {{else}}
-    <p class="muted">This payment is set up for bank transfer. Complete it by replying to Xego on WhatsApp, where the transfer instructions were sent.</p>
+      <p class="public-note">If this payment never completed, start a fresh payment on WhatsApp.</p>
     {{end}}
-  {{else if eq .Payment.Status "initialized"}}
-    {{if .Payment.CheckoutURL}}<p><a href="{{.Payment.CheckoutURL}}">Resume this payment</a></p>{{else}}<p class="muted">This payment is still being prepared. Refresh the page in a moment.</p>{{end}}
-  {{else if eq .Payment.Status "pending"}}
-    <p class="muted">This payment is being confirmed. Refresh the page in a moment.</p>
-  {{else}}
-    <p class="muted">This payment is {{.Payment.Status}}. If it never completed, start a fresh payment on WhatsApp.</p>
-  {{end}}
-  <p class="muted">Xego marks a payment completed only after the result is verified on our side.</p>
-  {{if .WhatsAppDeepLink}}<p class="actions"><a class="button" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
+    {{if .WhatsAppDeepLink}}<p class="public-actions"><a class="button public-btn--secondary" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
+  </div>
 </main></body></html>
 {{end}}

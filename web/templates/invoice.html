@@ -1,50 +1,77 @@
 {{define "invoice.html"}}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Invoice {{.Invoice.Reference}} - {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body class="receipt-body"><main class="receipt">
-  <p class="eyebrow">Xego invoice</p>
-  <h1>{{.Invoice.MerchantName}}</h1>
-  <p class="receipt-amount">{{money .Invoice.TotalKobo}}</p>
-  <dl>
-    <div><dt>Status</dt><dd>{{.Invoice.Status}}</dd></div>
-    <div><dt>Reference</dt><dd class="mono">{{.Invoice.Reference}}</dd></div>
-    {{if .Invoice.CustomerWhatsAppNumber}}<div><dt>Customer WhatsApp</dt><dd>{{maskPII .Invoice.CustomerWhatsAppNumber}}</dd></div>{{end}}
-    <div><dt>Paid so far</dt><dd>{{money .Invoice.AmountPaidKobo}}</dd></div>
-    <div><dt>Balance</dt><dd>{{money (sub .Invoice.TotalKobo .Invoice.AmountPaidKobo)}}</dd></div>
-    {{if .Invoice.DueAt}}<div><dt>Due</dt><dd>{{.Invoice.DueAt.Format "02 Jan 2006"}}</dd></div>{{end}}
-  </dl>
-  {{if .Invoice.Items}}
-  <h2>Items</h2>
-  <dl>
-    {{range .Invoice.Items}}<div><dt>{{.Description}} × {{.Quantity}}</dt><dd>{{money .LineTotalKobo}}</dd></div>{{end}}
-    {{if .Invoice.DeliveryFeeKobo}}<div><dt>Delivery fee</dt><dd>{{money .Invoice.DeliveryFeeKobo}}</dd></div>{{end}}
-  </dl>
-  {{end}}
-  {{$remaining := sub .Invoice.TotalKobo .Invoice.AmountPaidKobo}}
-  {{if gt $remaining 0}}
-  <form method="post" action="/invoices/{{.Invoice.Reference}}/pay">
-    <label for="phone">Your WhatsApp number</label>
-    <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="{{.Phone}}" placeholder="+234 801 234 5678" required>
-    <p class="muted">We will send your receipt to this number after you pay.</p>
-    <label for="amount">Amount to pay (naira)</label>
-    <input id="amount" name="amount" type="text" inputmode="decimal" value="{{.Amount}}" placeholder="Full balance {{money $remaining}}">
-    <p class="muted">Leave blank to pay the full balance of {{money $remaining}}.</p>
-    <fieldset>
-      <legend>Payment method</legend>
-      <label class="radio"><input type="radio" name="method" value="interswitch" {{if or (eq .Method "interswitch") (eq .Method "")}}checked{{end}}> Card checkout</label>
-      <label class="radio"><input type="radio" name="method" value="bank_transfer" {{if eq .Method "bank_transfer"}}checked{{end}}> Bank transfer</label>
-    </fieldset>
-    {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
-    <button type="submit">Continue to pay</button>
-  </form>
-  {{if .WhatsAppPayLink}}<p class="muted">Prefer WhatsApp? Open the chat with the message pre-filled:</p>
-  <p><a class="mono" href="{{.WhatsAppPayLink}}" target="_blank" rel="noopener">PAY {{.Invoice.Reference}}</a></p>{{end}}
-  {{else}}
-  <p class="ok">This invoice has been paid in full.</p>
-  <p class="muted">Send <span class="mono">PAY {{.Invoice.Reference}}</span> to Xego on WhatsApp to review it.</p>
-  {{end}}
-  <p class="muted">Xego marks a payment completed only after the result is verified on our side.</p>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Invoice {{.Invoice.Reference}} - {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css"></head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Invoice</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">Xego invoice</p>
+      <h1>{{.Invoice.MerchantName}}</h1>
+      <p class="public-amount">{{money .Invoice.TotalKobo}}</p>
+      {{if eq .Invoice.Status "paid"}}
+      <span class="public-status public-status--ok"><span class="public-status-icon" aria-hidden="true">✓</span>Paid</span>
+      {{else if eq .Invoice.Status "partially_paid"}}
+      <span class="public-status public-status--warn"><span class="public-status-icon" aria-hidden="true">!</span>Part paid</span>
+      {{else if eq .Invoice.Status "cancelled"}}
+      <span class="public-status public-status--bad"><span class="public-status-icon" aria-hidden="true">✕</span>Cancelled</span>
+      {{else}}
+      <span class="public-status public-status--warn"><span class="public-status-icon" aria-hidden="true">!</span>Awaiting payment</span>
+      {{end}}
+    </div>
+
+    <dl>
+      <div><dt>Reference</dt><dd class="mono">{{.Invoice.Reference}}</dd></div>
+      {{if .Invoice.CustomerWhatsAppNumber}}<div><dt>Customer WhatsApp</dt><dd>{{maskPII .Invoice.CustomerWhatsAppNumber}}</dd></div>{{end}}
+      <div><dt>Paid so far</dt><dd>{{money .Invoice.AmountPaidKobo}}</dd></div>
+      <div><dt>Balance</dt><dd>{{money (sub .Invoice.TotalKobo .Invoice.AmountPaidKobo)}}</dd></div>
+      {{if .Invoice.DueAt}}<div><dt>Due</dt><dd>{{.Invoice.DueAt.Format "02 Jan 2006"}}</dd></div>{{end}}
+    </dl>
+
+    {{if .Invoice.Items}}
+    <h2>Items</h2>
+    <dl>
+      {{range .Invoice.Items}}<div><dt>{{.Description}} × {{.Quantity}}</dt><dd>{{money .LineTotalKobo}}</dd></div>{{end}}
+      {{if .Invoice.DeliveryFeeKobo}}<div><dt>Delivery fee</dt><dd>{{money .Invoice.DeliveryFeeKobo}}</dd></div>{{end}}
+    </dl>
+    {{end}}
+
+    {{$remaining := sub .Invoice.TotalKobo .Invoice.AmountPaidKobo}}
+    {{if gt $remaining 0}}
+    <form method="post" action="/invoices/{{.Invoice.Reference}}/pay" class="public-form">
+      <div class="public-field">
+        <label for="phone">Your WhatsApp number</label>
+        <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="{{.Phone}}" placeholder="+234 801 234 5678" required>
+      </div>
+      <div class="public-field">
+        <label for="amount">Amount to pay (naira)</label>
+        <input id="amount" name="amount" type="text" inputmode="decimal" value="{{.Amount}}" placeholder="Full balance {{money $remaining}}">
+        <p class="public-note">Leave blank to pay the full balance of {{money $remaining}}.</p>
+      </div>
+      <fieldset>
+        <legend>Payment method</legend>
+        <label class="radio"><input type="radio" name="method" value="interswitch" {{if or (eq .Method "interswitch") (eq .Method "")}}checked{{end}}> Card checkout</label>
+        <label class="radio"><input type="radio" name="method" value="bank_transfer" {{if eq .Method "bank_transfer"}}checked{{end}}> Bank transfer</label>
+      </fieldset>
+      {{if .Error}}<p class="public-alert" role="alert"><span class="public-alert-icon" aria-hidden="true">!</span><span>{{.Error}}</span></p>{{end}}
+      <button type="submit">Continue to pay</button>
+    </form>
+    {{if .WhatsAppPayLink}}
+    <p class="public-note">Prefer WhatsApp? Open the chat with the message pre-filled.</p>
+    <p class="center"><a class="mono" href="{{.WhatsAppPayLink}}" target="_blank" rel="noopener">PAY {{.Invoice.Reference}}</a></p>
+    {{end}}
+    {{else}}
+    <p class="ok">This invoice has been paid in full.</p>
+    <p class="public-note">Send <span class="mono">PAY {{.Invoice.Reference}}</span> to Xego on WhatsApp to review it.</p>
+    {{end}}
+  </div>
 </main></body></html>
 {{end}}

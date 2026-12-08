@@ -1,33 +1,47 @@
 {{define "transfer.html"}}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bank transfer - {{.Payment.MerchantName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body class="receipt-body"><main class="receipt">
-  <p class="eyebrow">Pay by bank transfer</p>
-  <h1>{{.Payment.MerchantName}}</h1>
-  <p class="receipt-amount">{{money .Payment.AmountKobo}}</p>
-  {{if .Instruction}}
-  {{/* The one thing the customer must copy leads; steps and trust copy follow. */}}
-  <div class="xg-acct">
-    <div class="xg-acct-num">{{.Instruction.AccountNumber}}</div>
-    <button type="button" class="xg-copy" data-copy="{{.Instruction.AccountNumber}}">⧉ Copy account number</button>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bank transfer - {{.Payment.MerchantName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css"></head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Bank transfer</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">Pay by bank transfer</p>
+      <h1>{{.Payment.MerchantName}}</h1>
+      <p class="public-amount">{{money .Payment.AmountKobo}}</p>
+      {{if .Instruction}}<span class="public-status public-status--warn"><span class="public-status-icon" aria-hidden="true">!</span>Awaiting transfer</span>{{end}}
+    </div>
+    {{if .Instruction}}
+    {{/* The one thing the customer must copy leads; steps and trust copy follow. */}}
+    <div class="xg-acct">
+      <div class="xg-acct-num">{{.Instruction.AccountNumber}}</div>
+      <button type="button" class="xg-copy" data-copy="{{.Instruction.AccountNumber}}">⧉ Copy account number</button>
+    </div>
+    <div class="public-panel">
+      <dl class="fee-breakdown">
+        <div><dt>Bank</dt><dd>{{.Instruction.BankName}}</dd></div>
+        <div><dt>Account name</dt><dd>{{.Instruction.AccountName}}</dd></div>
+        <div><dt>Valid until</dt><dd>{{date .Instruction.ExpiresAt}}</dd></div>
+      </dl>
+    </div>
+    <ol class="muted steps">
+      <li>Transfer the exact amount above into this one-time account.</li>
+      <li>This account is single-use; it expires after the time shown.</li>
+      <li>Your payment is confirmed automatically when the transfer arrives.</li>
+    </ol>
+    {{else}}
+    <p class="public-alert" role="status"><span class="public-alert-icon" aria-hidden="true">!</span><span>{{.Error}}</span></p>
+    {{end}}
+    {{if .WhatsAppDeepLink}}<p class="public-actions"><a class="button public-btn--secondary" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
   </div>
-  <dl class="fee-breakdown">
-    <div><dt>Bank</dt><dd>{{.Instruction.BankName}}</dd></div>
-    <div><dt>Account name</dt><dd>{{.Instruction.AccountName}}</dd></div>
-    <div><dt>Valid until</dt><dd>{{date .Instruction.ExpiresAt}}</dd></div>
-  </dl>
-  <ol class="muted steps">
-    <li>Transfer the exact amount above into this one-time account.</li>
-    <li>This account is single-use; it expires after the time shown.</li>
-    <li>Your payment is confirmed automatically when the transfer arrives.</li>
-  </ol>
-  {{else}}
-  <p class="muted">{{.Error}}</p>
-  {{end}}
-  <p class="muted">Xego marks a payment completed only after the result is verified on our side.</p>
-  {{if .WhatsAppDeepLink}}<p class="actions"><a class="button" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
 </main>
 <script src="/static/transfer-copy.js" defer></script>
 </body></html>

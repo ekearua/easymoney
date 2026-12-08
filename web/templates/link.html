@@ -1,41 +1,65 @@
 {{define "link.html"}}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{if eq .Checkout.Status "open"}}Payment request - {{.Checkout.PayeeName}}{{else}}Payment request{{end}}</title>
-<link rel="stylesheet" href="/static/styles.css"></head>
-<body class="receipt-body"><main class="receipt">
-  <p class="eyebrow">Payment request</p>
-  <h1>{{.Checkout.PayeeName}}</h1>
-  {{if .Checkout.Note}}<p class="muted">{{.Checkout.Note}}</p>{{end}}
-  <p class="receipt-amount">{{money .Checkout.AmountKobo}}</p>
-  {{if gt .CollectionFee 0}}
-  <dl class="fee-breakdown">
-    <div><dt>Merchant amount</dt><dd>{{money .Checkout.AmountKobo}}</dd></div>
-    <div><dt>Collection fee</dt><dd>{{money .CollectionFee}}</dd></div>
-    <div><dt>Total to pay</dt><dd>{{money (add .Checkout.AmountKobo .CollectionFee)}}</dd></div>
-  </dl>
-  {{end}}
-  <dl>
-    {{if .Checkout.Reference}}<div><dt>Reference</dt><dd class="mono">{{.Checkout.Reference}}</dd></div>{{end}}
-    <div><dt>Status</dt><dd>{{.Checkout.Status}}</dd></div>
-    {{if .Checkout.ExpiresAt}}<div><dt>Expires</dt><dd>{{date .Checkout.ExpiresAt}}</dd></div>{{end}}
-  </dl>
-  {{if eq .Checkout.Status "open"}}
-    <form method="post" action="/link/{{.Checkout.Token}}/resolve">
-      <label for="phone">Your WhatsApp number</label>
-      <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+234 801 234 5678" required>
-      {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
-      <p class="muted">We will send the receipt to this number after you pay.</p>
-      <button type="submit">Continue</button>
-    </form>
-  {{else if eq .Checkout.Status "expired"}}
-    <p class="muted">This payment request has expired. Ask the sender to create a new link.</p>
-  {{else if eq .Checkout.Status "cancelled"}}
-    <p class="muted">This payment request was cancelled.</p>
-  {{else}}
-    <p class="muted">This payment request has been completed.</p>
-  {{end}}
-  <p class="muted">Xego marks a payment completed only after the result is verified on our side.</p>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{if eq .Checkout.Status "open"}}Payment request - {{.Checkout.PayeeName}}{{else}}Payment request{{end}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css"></head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Payment request</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">Request from</p>
+      <h1>{{.Checkout.PayeeName}}</h1>
+      {{if .Checkout.Note}}<p class="public-subtitle">{{.Checkout.Note}}</p>{{end}}
+      <p class="public-amount">{{money .Checkout.AmountKobo}}</p>
+      {{if eq .Checkout.Status "open"}}
+      <span class="public-status public-status--warn"><span class="public-status-icon" aria-hidden="true">!</span>Awaiting payment</span>
+      {{else if eq .Checkout.Status "expired"}}
+      <span class="public-status public-status--bad"><span class="public-status-icon" aria-hidden="true">✕</span>Expired</span>
+      {{else if eq .Checkout.Status "cancelled"}}
+      <span class="public-status public-status--bad"><span class="public-status-icon" aria-hidden="true">✕</span>Cancelled</span>
+      {{else}}
+      <span class="public-status public-status--ok"><span class="public-status-icon" aria-hidden="true">✓</span>Completed</span>
+      {{end}}
+    </div>
+
+    {{if gt .CollectionFee 0}}
+    <div class="public-panel">
+      <dl class="fee-breakdown">
+        <div><dt>Merchant amount</dt><dd>{{money .Checkout.AmountKobo}}</dd></div>
+        <div><dt>Collection fee</dt><dd>{{money .CollectionFee}}</dd></div>
+        <div><dt>Total to pay</dt><dd>{{money (add .Checkout.AmountKobo .CollectionFee)}}</dd></div>
+      </dl>
+    </div>
+    {{end}}
+
+    <dl>
+      {{if .Checkout.Reference}}<div><dt>Reference</dt><dd class="mono">{{.Checkout.Reference}}</dd></div>{{end}}
+      {{if .Checkout.ExpiresAt}}<div><dt>Expires</dt><dd>{{date .Checkout.ExpiresAt}}</dd></div>{{end}}
+    </dl>
+
+    {{if eq .Checkout.Status "open"}}
+      <form method="post" action="/link/{{.Checkout.Token}}/resolve" class="public-form">
+        <div class="public-field">
+          <label for="phone">Your WhatsApp number</label>
+          <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+234 801 234 5678" required>
+        </div>
+        {{if .Error}}<p class="public-alert" role="alert"><span class="public-alert-icon" aria-hidden="true">!</span><span>{{.Error}}</span></p>{{end}}
+        <button type="submit">Continue</button>
+      </form>
+    {{else if eq .Checkout.Status "expired"}}
+      <p class="public-alert" role="status"><span class="public-alert-icon" aria-hidden="true">!</span><span>This payment request has expired. Ask the sender to create a new link.</span></p>
+    {{else if eq .Checkout.Status "cancelled"}}
+      <p class="public-alert" role="status"><span class="public-alert-icon" aria-hidden="true">!</span><span>This payment request was cancelled.</span></p>
+    {{else}}
+      <p class="public-alert public-alert--success" role="status"><span class="public-alert-icon" aria-hidden="true">✓</span><span>This payment request has been completed.</span></p>
+    {{end}}
+  </div>
 </main></body></html>
 {{end}}

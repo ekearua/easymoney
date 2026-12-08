@@ -5,17 +5,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Admin login · {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body class="login-body">
-  <main class="login-card">
-    <p class="eyebrow">Operations</p>
+<body class="login-body public-body">
+  <main class="login-card public-auth">
+    <img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32" class="public-auth-mark">
+    <p class="public-eyebrow">Operations</p>
     <h1>{{.AppName}}</h1>
-    <p class="muted">Sign in to the read-only operations dashboard.</p>
-    {{if .Error}}<div class="alert">{{.Error}}</div>{{end}}
-    <form method="post" action="/admin/login">
-      <label>Email<input type="email" name="email" autocomplete="username" required></label>
-      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+    <p class="public-subtitle">Sign in to the read-only operations dashboard.</p>
+    {{if .Error}}<div class="public-alert" role="alert"><span class="public-alert-icon" aria-hidden="true">!</span><span>{{.Error}}</span></div>{{end}}
+    <form method="post" action="/admin/login" class="public-form">
+      <div class="public-field">
+        <label for="admin-email">Email</label>
+        <input id="admin-email" type="email" name="email" autocomplete="username" required>
+      </div>
+      <div class="public-field">
+        <label for="admin-password">Password</label>
+        <input id="admin-password" type="password" name="password" autocomplete="current-password" required>
+      </div>
       <button type="submit">Sign in</button>
     </form>
   </main>

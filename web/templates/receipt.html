@@ -1,51 +1,71 @@
 {{define "receipt.html"}}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Payment receipt - {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body class="receipt-body"><main class="receipt">
-  <div class="receipt-mark">{{if eq .Payment.Status "succeeded"}}OK{{else if or (eq .Payment.Status "pending") (eq .Payment.Status "awaiting_confirmation") (eq .Payment.Status "initialized")}}⟳{{else}}✕{{end}}</div>
-  <p class="eyebrow">{{if .Thrift}}Thrift contribution{{else if .Invoice}}Invoice payment{{else if .DataOrder}}Data order{{else if eq .Payment.Provider "bank_transfer"}}Bank transfer{{else}}Card checkout{{end}}</p>
-  <h1>{{if .Thrift}}Contribution {{.Thrift.Status}}{{else if .Invoice}}Payment {{.Payment.Status}}{{else if .DataOrder}}Data {{.DataOrder.Status}}{{else}}Payment {{.Payment.Status}}{{end}}</h1>
-  <p class="receipt-amount">{{money .Payment.AmountKobo}}</p>
-  {{if .WhatsAppDeepLink}}<p class="actions"><a class="button" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
-  <dl>
-    <div><dt>Merchant</dt><dd>{{.Payment.MerchantName}}</dd></div>
-    <div><dt>Reference</dt><dd class="mono">{{.Payment.ProviderReference}}</dd></div>
-    <div><dt>Method</dt><dd>{{if eq .Payment.Provider "bank_transfer"}}Bank transfer{{else}}Card checkout{{end}}</dd></div>
-    <div><dt>Created</dt><dd>{{.Payment.CreatedAt.Format "02 Jan 2006, 15:04 MST"}}</dd></div>
-    {{if .Thrift}}
-    <div><dt>Thrift group</dt><dd>{{.Thrift.GroupName}}</dd></div>
-    <div><dt>Cycle</dt><dd>{{.Thrift.CycleNumber}}</dd></div>
-    <div><dt>Member</dt><dd>{{.Thrift.MemberName}}</dd></div>
-    {{end}}
-    {{if .Invoice}}
-    <div><dt>Invoice</dt><dd class="mono">{{.Invoice.Reference}}</dd></div>
-    <div><dt>Invoice status</dt><dd>{{.Invoice.Status}}</dd></div>
-    <div><dt>Total collected</dt><dd>{{money .Invoice.AmountPaidKobo}} of {{money .Invoice.TotalKobo}}</dd></div>
-    {{end}}
-    {{if .DataOrder}}
-    <div><dt>Network</dt><dd>{{.DataOrder.NetworkName}}</dd></div>
-    <div><dt>Plan</dt><dd>{{.DataOrder.PlanName}}</dd></div>
-    <div><dt>Phone</dt><dd>{{.DataOrder.BeneficiaryPhone}}</dd></div>
-    <div><dt>Request code</dt><dd class="mono">{{.DataOrder.RequestCode}}</dd></div>
-    {{end}}
-    <div><dt>Provider</dt><dd>{{.Payment.Provider}}</dd></div>
-  </dl>
-  {{if .ScanToken}}
-  <section class="receipt-scan">
-    <h2>Service scan code</h2>
-    <p class="muted">Show this QR or manual code only to an authorised {{.ScanToken.ServiceName}} reader. It is single-use.</p>
-    <img class="qr-code" src="/receipts/{{.Payment.ReceiptToken}}/scan-qr.png" alt="QR code for receipt scanning">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Payment receipt - {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css"></head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Payment receipt</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">{{if .Thrift}}Thrift contribution{{else if .Invoice}}Invoice payment{{else if .DataOrder}}Data order{{else if eq .Payment.Provider "bank_transfer"}}Bank transfer{{else}}Card checkout{{end}}</p>
+      <h1>{{.Payment.MerchantName}}</h1>
+      <p class="public-amount">{{money .Payment.AmountKobo}}</p>
+      {{if eq .Payment.Status "succeeded"}}
+      <span class="public-status public-status--ok"><span class="public-status-icon" aria-hidden="true">✓</span>Succeeded</span>
+      {{else if eq .Payment.Status "refunded"}}
+      <span class="public-status public-status--warn"><span class="public-status-icon" aria-hidden="true">↩</span>Refunded</span>
+      {{else if or (eq .Payment.Status "pending") (eq .Payment.Status "awaiting_confirmation") (eq .Payment.Status "initialized")}}
+      <span class="public-status public-status--warn"><span class="public-status-icon" aria-hidden="true">!</span>Processing</span>
+      {{else}}
+      <span class="public-status public-status--bad"><span class="public-status-icon" aria-hidden="true">✕</span>Failed</span>
+      {{end}}
+    </div>
+
     <dl>
-      <div><dt>Scan service</dt><dd>{{.ScanToken.ServiceName}}</dd></div>
-      <div><dt>Manual code</dt><dd class="mono">{{.ScanToken.ManualCode}}</dd></div>
-      <div><dt>Receipt type</dt><dd>{{.ScanToken.ReceiptType}}</dd></div>
-      <div><dt>Expires</dt><dd>{{.ScanToken.ExpiresAt.Format "02 Jan 2006, 15:04 MST"}}</dd></div>
+      <div><dt>Reference</dt><dd class="mono">{{.Payment.ProviderReference}}</dd></div>
+      <div><dt>Method</dt><dd>{{if eq .Payment.Provider "bank_transfer"}}Bank transfer{{else}}Card checkout{{end}}</dd></div>
+      <div><dt>Created</dt><dd>{{.Payment.CreatedAt.Format "02 Jan 2006, 15:04 MST"}}</dd></div>
+      {{if .Thrift}}
+      <div><dt>Thrift group</dt><dd>{{.Thrift.GroupName}}</dd></div>
+      <div><dt>Cycle</dt><dd>{{.Thrift.CycleNumber}}</dd></div>
+      <div><dt>Member</dt><dd>{{.Thrift.MemberName}}</dd></div>
+      {{end}}
+      {{if .Invoice}}
+      <div><dt>Invoice</dt><dd class="mono">{{.Invoice.Reference}}</dd></div>
+      <div><dt>Invoice status</dt><dd>{{.Invoice.Status}}</dd></div>
+      <div><dt>Total collected</dt><dd>{{money .Invoice.AmountPaidKobo}} of {{money .Invoice.TotalKobo}}</dd></div>
+      {{end}}
+      {{if .DataOrder}}
+      <div><dt>Network</dt><dd>{{.DataOrder.NetworkName}}</dd></div>
+      <div><dt>Plan</dt><dd>{{.DataOrder.PlanName}}</dd></div>
+      <div><dt>Phone</dt><dd>{{.DataOrder.BeneficiaryPhone}}</dd></div>
+      <div><dt>Request code</dt><dd class="mono">{{.DataOrder.RequestCode}}</dd></div>
+      {{end}}
+      <div><dt>Provider</dt><dd>{{.Payment.Provider}}</dd></div>
     </dl>
-  </section>
-  {{end}}
-  <p class="muted">{{if eq .Payment.Provider "bank_transfer"}}Payment status is shown after transfer confirmation is recorded.{{else}}Payment status is shown only after server-side card checkout verification.{{end}}</p>
-  {{if .WhatsAppDeepLink}}<p class="muted">Done? <a href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a> anytime.</p>{{end}}
+
+    {{if .ScanToken}}
+    <section class="receipt-scan">
+      <h2>Service scan code</h2>
+      <p class="public-subtitle">Show this code only to an authorised {{.ScanToken.ServiceName}} reader. It is single-use.</p>
+      <img class="qr-code public-qr" src="/receipts/{{.Payment.ReceiptToken}}/scan-qr.png" alt="QR code for receipt scanning">
+      <dl>
+        <div><dt>Scan service</dt><dd>{{.ScanToken.ServiceName}}</dd></div>
+        <div><dt>Manual code</dt><dd class="mono">{{.ScanToken.ManualCode}}</dd></div>
+        <div><dt>Receipt type</dt><dd>{{.ScanToken.ReceiptType}}</dd></div>
+        <div><dt>Expires</dt><dd>{{.ScanToken.ExpiresAt.Format "02 Jan 2006, 15:04 MST"}}</dd></div>
+      </dl>
+    </section>
+    {{end}}
+
+    {{if .WhatsAppDeepLink}}<p class="public-actions"><a class="button" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
+  </div>
 </main></body></html>
 {{end}}

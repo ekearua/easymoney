@@ -1,15 +1,29 @@
 {{define "scan.html"}}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Receipt scan - {{.AppName}}</title><link rel="stylesheet" href="/static/styles.css"></head>
-<body class="receipt-body"><main class="receipt">
-  <div class="receipt-mark">QR</div>
-  <p class="eyebrow">Xego receipt scan</p>
-  <h1>Present this code to the service reader</h1>
-  <p class="muted">This page does not validate or consume the receipt. Authorised readers must submit the code through the Xego reader API.</p>
-  <dl>
-    <div><dt>Scan token</dt><dd class="mono">{{.Token}}</dd></div>
-  </dl>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Receipt scan - {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css"></head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Receipt scan</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <span class="public-hero-badge" aria-hidden="true">QR</span>
+      <p class="public-eyebrow">Xego receipt scan</p>
+      <h1>Present this code to the reader</h1>
+      <p class="public-subtitle">Only an authorised Xego reader can validate or consume it.</p>
+    </div>
+    <div class="public-panel">
+      <dl>
+        <div><dt>Scan token</dt><dd class="mono">{{.Token}}</dd></div>
+      </dl>
+    </div>
+  </div>
 </main></body></html>
 {{end}}

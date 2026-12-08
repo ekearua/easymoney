@@ -3,41 +3,64 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>{{.Group.Name}} - {{.AppName}} Thrift</title><link rel="stylesheet" href="/static/styles.css">
+  <title>{{.Group.Name}} - {{.AppName}} Thrift</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body class="receipt-body"><main class="receipt">
-  <p class="eyebrow">Xego thrift group</p>
-  <h1>{{.Group.Name}}</h1>
-  <p class="receipt-amount">{{money .Group.ContributionAmountKobo}}</p>
-  <dl>
-    <div><dt>Status</dt><dd>{{.Group.Status}}</dd></div>
-    <div><dt>Creator</dt><dd>{{.Group.CreatorName}}</dd></div>
-    <div><dt>Contribution</dt><dd>{{money .Group.ContributionAmountKobo}} {{.Group.Frequency}}</dd></div>
-    <div><dt>Members</dt><dd>{{.Group.MemberCount}} of {{.Group.TargetMemberCount}}</dd></div>
-    {{if .Group.ActivatedAt}}<div><dt>Activated</dt><dd>{{.Group.ActivatedAt.Format "02 Jan 2006"}}</dd></div>{{end}}
-  </dl>
-  {{if .Progress}}
-  <h2>Current Cycle</h2>
-  <dl>
-    <div><dt>Cycle</dt><dd>#{{.Progress.CycleNumber}}</dd></div>
-    <div><dt>Paid</dt><dd>{{.Progress.PaidCount}} of {{.Progress.TotalMembers}}</dd></div>
-    <div><dt>Payout recipient</dt><dd>{{.Progress.PayoutMemberName}}</dd></div>
-    <div><dt>Due</dt><dd>{{.Progress.DueAt.Format "02 Jan 2006"}}</dd></div>
-  </dl>
-  {{end}}
-  {{if .Members}}
-  <h2>Members</h2>
-  <dl>
-    {{range $index, $member := .Members}}<div><dt>#{{inc $index}} {{$member.UserName}}</dt><dd>{{$member.Status}}</dd></div>{{end}}
-  </dl>
-  {{end}}
-  {{if eq .Group.Status "inviting"}}
-  <a class="button-primary" href="https://wa.me/?text={{printf "JOIN %s" .Group.Name | urlquery}}" target="_blank" rel="noopener">Join on WhatsApp</a>
-  <p class="muted mt-8">Or open WhatsApp and send this message to Xego:</p>
-  <p class="mono">JOIN {{.Group.Name}}</p>
-  {{else}}
-  <p>To contribute, send this message to Xego on WhatsApp:</p>
-  <p class="mono">CONTRIBUTE {{.Group.Name}}</p>
-  {{end}}
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Thrift group</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">Xego thrift group</p>
+      <h1>{{.Group.Name}}</h1>
+      <p class="public-amount">{{money .Group.ContributionAmountKobo}}</p>
+      {{if eq .Group.Status "active"}}
+      <span class="public-status public-status--ok"><span class="public-status-icon" aria-hidden="true">✓</span>Active</span>
+      {{else if eq .Group.Status "completed"}}
+      <span class="public-status public-status--ok"><span class="public-status-icon" aria-hidden="true">✓</span>Completed</span>
+      {{else if eq .Group.Status "cancelled"}}
+      <span class="public-status public-status--bad"><span class="public-status-icon" aria-hidden="true">✕</span>Cancelled</span>
+      {{else}}
+      <span class="public-status public-status--warn"><span class="public-status-icon" aria-hidden="true">!</span>Inviting</span>
+      {{end}}
+    </div>
+
+    <dl>
+      <div><dt>Creator</dt><dd>{{.Group.CreatorName}}</dd></div>
+      <div><dt>Contribution</dt><dd>{{money .Group.ContributionAmountKobo}} {{.Group.Frequency}}</dd></div>
+      <div><dt>Members</dt><dd>{{.Group.MemberCount}} of {{.Group.TargetMemberCount}}</dd></div>
+      {{if .Group.ActivatedAt}}<div><dt>Activated</dt><dd>{{.Group.ActivatedAt.Format "02 Jan 2006"}}</dd></div>{{end}}
+    </dl>
+
+    {{if .Progress}}
+    <h2>Current cycle</h2>
+    <dl>
+      <div><dt>Cycle</dt><dd>#{{.Progress.CycleNumber}}</dd></div>
+      <div><dt>Paid</dt><dd>{{.Progress.PaidCount}} of {{.Progress.TotalMembers}}</dd></div>
+      <div><dt>Payout recipient</dt><dd>{{.Progress.PayoutMemberName}}</dd></div>
+      <div><dt>Due</dt><dd>{{.Progress.DueAt.Format "02 Jan 2006"}}</dd></div>
+    </dl>
+    {{end}}
+
+    {{if .Members}}
+    <h2>Members</h2>
+    <dl>
+      {{range $index, $member := .Members}}<div><dt>#{{inc $index}} {{$member.UserName}}</dt><dd>{{$member.Status}}</dd></div>{{end}}
+    </dl>
+    {{end}}
+
+    {{if eq .Group.Status "inviting"}}
+    <a class="button-primary" href="https://wa.me/?text={{printf "JOIN %s" .Group.Name | urlquery}}" target="_blank" rel="noopener">Join on WhatsApp</a>
+    <p class="public-note">Or open WhatsApp and send this message to Xego:</p>
+    <p class="public-secret center">JOIN {{.Group.Name}}</p>
+    {{else}}
+    <p class="public-note">To contribute, send this message to Xego on WhatsApp:</p>
+    <p class="public-secret center">CONTRIBUTE {{.Group.Name}}</p>
+    {{end}}
+  </div>
 </main></body></html>
 {{end}}

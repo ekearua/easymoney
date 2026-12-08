@@ -6,7 +6,7 @@
 <header class="admin-page-header"><div><p class="eyebrow">Trust Fabric</p><h1>Profile</h1><p class="admin-page-subtitle">Customer identity profile.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
 
 <section class="admin-panel">
-  <p><span class="mono">{{.UserID}}</span></p>
+  <p><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}Unnamed subject{{end}}</strong> · <span class="mono">{{.UserID}}</span></p>
   <p>Tier <strong>{{.Profile.Tier}}</strong> · Risk band <span class="status {{if or (eq .Profile.RiskBand "medium") (eq .Profile.RiskBand "high")}}warn{{else}}ok{{end}}">{{.Profile.RiskBand}}</span> · score {{.Profile.RiskScore | printf "%.0f"}} · last screening {{if .Profile.LastScreeningDecision}}{{.Profile.LastScreeningDecision}}{{else}}—{{end}}</p>
   <p>Country of residence {{if .Profile.CountryISO}}<span class="mono">{{.Profile.CountryISO}}</span>{{else}}—{{end}} · Expected volume band {{if .Profile.ExpectedVolumeBand}}{{.Profile.ExpectedVolumeBand}}{{else}}—{{end}}</p>
   {{if .Frozen}}<p><span class="status warn">allowances frozen</span> <span class="small-text">A confirmed network case blocks new money movement for this subject. An admin can lift it from the linked case on the <a href="/admin/network">Trust network</a> page.</span></p>{{end}}

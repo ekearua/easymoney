@@ -5,20 +5,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{{.Title}} · {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body class="login-body">
-  <main class="login-card">
-    <p class="eyebrow">{{.Eyebrow}}</p>
-    <h1>{{.AppName}}</h1>
-    {{if .Notice}}<div class="alert success">{{.Notice}}</div>{{end}}
-    {{if .Error}}<div class="alert">{{.Error}}</div>{{end}}
+<body class="login-body public-body">
+  <main class="login-card public-auth">
+    <span class="public-auth-mark public-auth-mark--css" role="img" aria-label="Faya"></span>
+    <p class="public-eyebrow">{{.Eyebrow}}</p>
+    <h1>{{.Title}}</h1>
+    {{if .Notice}}<div class="public-alert public-alert--success" role="status"><span class="public-alert-icon" aria-hidden="true">✓</span><span>{{.Notice}}</span></div>{{end}}
+    {{if .Error}}<div class="public-alert" role="alert"><span class="public-alert-icon" aria-hidden="true">!</span><span>{{.Error}}</span></div>{{end}}
 
     {{if .Enrolling}}
       <p class="muted">Scan this QR code with your authenticator app, then enter the {{.CodeLength}}-digit code it shows to finish setting up.</p>
-      <p class="center"><img src="{{.QR}}" width="220" height="220" alt="Authenticator QR code"></p>
+      <p class="center"><img class="public-qr" src="{{.QR}}" width="220" height="220" alt="Authenticator QR code"></p>
       {{if .Secret}}
-      <p class="muted center font-mono break-all">{{.Secret}}</p>
+      <p class="public-secret muted center font-mono break-all">{{.Secret}}</p>
       <p class="muted">Can't scan? Enter the secret above in your authenticator app by hand.</p>
       {{end}}
     {{else if .LockedOut}}
@@ -52,21 +54,23 @@
       <form method="post" action="{{.StepPath}}">
         <input type="hidden" name="token" value="{{.Token}}">
         <input type="hidden" name="account" value="{{.Account}}">
-        <label>Emailed code<input type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="{{.CodeLength}}" autocomplete="one-time-code" autofocus required></label>
+        <label for="mfa-email-code">Emailed code</label>
+        <input id="mfa-email-code" type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="{{.CodeLength}}" autocomplete="one-time-code" autofocus required>
         <button type="submit">Continue</button>
       </form>
       <form method="post" action="{{.StepPath}}">
         <input type="hidden" name="token" value="{{.Token}}">
         <input type="hidden" name="account" value="{{.Account}}">
         <input type="hidden" name="action" value="resend">
-        <button type="submit">Send a new code</button>
+        <button type="submit" class="public-btn--secondary">Send a new code</button>
       </form>
     {{else}}
       <p class="muted">Enter the {{.CodeLength}}-digit code from your authenticator app.</p>
       <form method="post" action="{{.StepPath}}">
         <input type="hidden" name="token" value="{{.Token}}">
         <input type="hidden" name="account" value="{{.Account}}">
-        <label>Authentication code<input type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="{{.CodeLength}}" autocomplete="one-time-code" autofocus required></label>
+        <label for="mfa-totp-code">Authentication code</label>
+        <input id="mfa-totp-code" type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="{{.CodeLength}}" autocomplete="one-time-code" autofocus required>
         <button type="submit">{{if .Enrolling}}Verify and set up{{else}}Verify{{end}}</button>
       </form>
     {{end}}
@@ -77,10 +81,10 @@
         <input type="hidden" name="account" value="{{.Account}}">
         <input type="hidden" name="action" value="method">
         <input type="hidden" name="method" value="">
-        <button type="submit">Use another sign-in method</button>
+        <button type="submit" class="public-btn--secondary">Use another sign-in method</button>
       </form>
     {{end}}
-    <p class="muted"><a href="{{.CancelPath}}">{{.CancelLabel}}</a></p>
+    <p class="public-note"><a href="{{.CancelPath}}">{{.CancelLabel}}</a></p>
   </main>
 </body>
 </html>
