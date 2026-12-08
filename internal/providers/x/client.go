@@ -12,8 +12,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"whatsapp-payment-demo/internal/ports"
@@ -22,10 +24,17 @@ import (
 // Client sends and receives X (Twitter) Direct Messages via the current X API.
 type Client struct {
 	apiBase       string
-	bearerToken   string
 	webhookSecret string
 	botUserID     string
 	http          *http.Client
+
+	mu           sync.Mutex
+	accessToken  string
+	refreshToken string
+	clientID     string
+	clientSecret string
+	tokenURL     string
+	tokenExpiry  time.Time
 }
 
 // InboundMessage is the normalized subset of an X DM event needed by Xego.
@@ -44,17 +53,25 @@ type InboundMessage struct {
 }
 
 // New creates an X DM client.
-func New(apiBase, bearerToken, webhookSecret, botUserID string) *Client {
+func New(apiBase, accessToken, refreshToken, clientID, clientSecret, tokenURL, webhookSecret, botUserID string) *Client {
 	apiBase = strings.TrimRight(strings.TrimSpace(apiBase), "/")
 	if apiBase == "" {
 		apiBase = "https://api.x.com"
 	}
+	tokenURL = strings.TrimRight(strings.TrimSpace(tokenURL), "/")
+	if tokenURL == "" {
+		tokenURL = "https://api.x.com/2/oauth2/token"
+	}
 	return &Client{
 		apiBase:       apiBase,
-		bearerToken:   strings.TrimSpace(bearerToken),
 		webhookSecret: webhookSecret,
 		botUserID:     strings.TrimSpace(botUserID),
 		http:          &http.Client{Timeout: 15 * time.Second},
+		accessToken:   strings.TrimSpace(accessToken),
+		refreshToken:  strings.TrimSpace(refreshToken),
+		clientID:      strings.TrimSpace(clientID),
+		clientSecret:  strings.TrimSpace(clientSecret),
+		tokenURL:      tokenURL,
 	}
 }
 
@@ -341,9 +358,117 @@ func (c *Client) SendLocationRequest(ctx context.Context, to, body string) error
 	return c.SendText(ctx, to, body+"\n\nPlease reply with your location as text (area or address).")
 }
 
+func (c *Client) currentAccessToken() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.accessToken
+}
+
+func (c *Client) canRefresh() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.refreshToken != "" && c.clientID != ""
+}
+
+func (c *Client) setTokens(accessToken, refreshToken string, expiresIn int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if strings.TrimSpace(accessToken) != "" {
+		c.accessToken = strings.TrimSpace(accessToken)
+	}
+	if strings.TrimSpace(refreshToken) != "" {
+		c.refreshToken = strings.TrimSpace(refreshToken)
+	}
+	if expiresIn > 0 {
+		// Refresh a little early to avoid edge-of-expiry failures.
+		c.tokenExpiry = time.Now().Add(time.Duration(expiresIn-60) * time.Second)
+	}
+}
+
+func (c *Client) refreshAccessToken(ctx context.Context) (string, error) {
+	c.mu.Lock()
+	refreshToken := c.refreshToken
+	clientID := c.clientID
+	clientSecret := c.clientSecret
+	tokenURL := c.tokenURL
+	c.mu.Unlock()
+
+	if refreshToken == "" || clientID == "" {
+		return "", errors.New("X OAuth2 refresh is not configured")
+	}
+	form := url.Values{}
+	form.Set("grant_type", "refresh_token")
+	form.Set("refresh_token", refreshToken)
+	form.Set("client_id", clientID)
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	// X supports confidential clients via Basic auth; if client secret is set, use it.
+	if clientSecret != "" {
+		req.SetBasicAuth(clientID, clientSecret)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("X token refresh: %w", err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return "", err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("X token refresh returned %s: %s", resp.Status, strings.TrimSpace(string(body)))
+	}
+	var payload struct {
+		AccessToken  string `json:"access_token"`
+		RefreshToken string `json:"refresh_token"`
+		ExpiresIn    int    `json:"expires_in"`
+		TokenType    string `json:"token_type"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return "", fmt.Errorf("decode X token refresh: %w", err)
+	}
+	if strings.TrimSpace(payload.AccessToken) == "" {
+		return "", errors.New("X token refresh returned no access_token")
+	}
+	c.setTokens(payload.AccessToken, payload.RefreshToken, payload.ExpiresIn)
+	return strings.TrimSpace(payload.AccessToken), nil
+}
+
+func (c *Client) bearerToken(ctx context.Context, forceRefresh bool) (string, error) {
+	c.mu.Lock()
+	token := c.accessToken
+	expiry := c.tokenExpiry
+	hasRefresh := c.refreshToken != "" && c.clientID != ""
+	c.mu.Unlock()
+
+	if !forceRefresh && token != "" && (expiry.IsZero() || time.Now().Before(expiry)) {
+		return token, nil
+	}
+	if hasRefresh {
+		refreshed, err := c.refreshAccessToken(ctx)
+		if err == nil {
+			return refreshed, nil
+		}
+		// If refresh failed but we still have a token, try it.
+		if token != "" && !forceRefresh {
+			return token, nil
+		}
+		return "", err
+	}
+	if token == "" {
+		return "", errors.New("X bearer token is not configured")
+	}
+	return token, nil
+}
+
 func (c *Client) sendDM(ctx context.Context, to string, messageData map[string]any) error {
-	if c.bearerToken == "" {
-		return errors.New("X bearer token is not configured")
+	token, err := c.bearerToken(ctx, false)
+	if err != nil {
+		return err
 	}
 	to = strings.TrimSpace(to)
 	if to == "" {
@@ -365,20 +490,36 @@ func (c *Client) sendDM(ctx context.Context, to string, messageData map[string]a
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	doSend := func(bearer string) (*http.Response, []byte, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+		if err != nil {
+			return nil, nil, err
+		}
+		req.Header.Set("Authorization", "Bearer "+bearer)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := c.http.Do(req)
+		if err != nil {
+			return nil, nil, fmt.Errorf("X request: %w", err)
+		}
+		respBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		resp.Body.Close()
+		if err != nil {
+			return resp, nil, err
+		}
+		return resp, respBody, nil
+	}
+
+	resp, respBody, err := doSend(token)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.bearerToken)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return fmt.Errorf("X request: %w", err)
-	}
-	defer resp.Body.Close()
-	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return err
+	if resp.StatusCode == http.StatusUnauthorized && c.canRefresh() {
+		if refreshed, rerr := c.bearerToken(ctx, true); rerr == nil {
+			resp, respBody, err = doSend(refreshed)
+			if err != nil {
+				return err
+			}
+		}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("X returned %s: %s", resp.Status, strings.TrimSpace(string(respBody)))
@@ -396,8 +537,8 @@ func (c *Client) DownloadMedia(ctx context.Context, mediaID, mediaURL string) ([
 	if err != nil {
 		return nil, "", err
 	}
-	if c.bearerToken != "" {
-		req.Header.Set("Authorization", "Bearer "+c.bearerToken)
+	if token, err := c.bearerToken(ctx, false); err == nil && token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {

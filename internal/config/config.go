@@ -142,9 +142,15 @@ type Config struct {
 
 	// X (Twitter) DM channel. Full-parity attempt over the current X API v2 DM surface.
 	// Webhook verification uses X_WEBHOOK_SECRET (HMAC-SHA256 over the raw body) when set.
+	// Outbound DM calls use X_BEARER_TOKEN (OAuth 2.0 access token). When
+	// X_REFRESH_TOKEN is set, the client refreshes the access token automatically.
 	XEnabled       bool
 	XAPIBase       string
 	XBearerToken   string
+	XRefreshToken  string
+	XClientID      string
+	XClientSecret  string
+	XOAuth2TokenURL string
 	XWebhookSecret string
 	XBotUserID     string
 
@@ -643,11 +649,15 @@ func Load() (Config, error) {
 		TikTokAppSecret:                  os.Getenv("TIKTOK_APP_SECRET"),
 		TikTokAccessToken:                os.Getenv("TIKTOK_ACCESS_TOKEN"),
 		TikTokAPIBase:                    strings.TrimRight(env("TIKTOK_API_BASE", "https://open.tiktokapis.com"), "/"),
-		XEnabled:                         envBool("X_ENABLED", false),
-		XAPIBase:                         strings.TrimRight(env("X_API_BASE", "https://api.x.com"), "/"),
-		XBearerToken:                     os.Getenv("X_BEARER_TOKEN"),
-		XWebhookSecret:                   os.Getenv("X_WEBHOOK_SECRET"),
-		XBotUserID:                       strings.TrimSpace(os.Getenv("X_BOT_USER_ID")),
+		XEnabled:        envBool("X_ENABLED", false),
+		XAPIBase:        strings.TrimRight(env("X_API_BASE", "https://api.x.com"), "/"),
+		XBearerToken:    os.Getenv("X_BEARER_TOKEN"),
+		XRefreshToken:   os.Getenv("X_REFRESH_TOKEN"),
+		XClientID:       strings.TrimSpace(os.Getenv("X_CLIENT_ID")),
+		XClientSecret:   os.Getenv("X_CLIENT_SECRET"),
+		XOAuth2TokenURL: strings.TrimRight(env("X_OAUTH2_TOKEN_URL", "https://api.x.com/2/oauth2/token"), "/"),
+		XWebhookSecret:  os.Getenv("X_WEBHOOK_SECRET"),
+		XBotUserID:      strings.TrimSpace(os.Getenv("X_BOT_USER_ID")),
 		WebhookBodyLogEnabled:            envBool("WEBHOOK_BODY_LOG_ENABLED", false),
 		SMSEnabled:                       envBool("SMS_ENABLED", false),
 		SMSProvider:                      env("SMS_PROVIDER", "webhook"),

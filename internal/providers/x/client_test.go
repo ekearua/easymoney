@@ -1,4 +1,4 @@
-package x
+﻿package x
 
 import (
 	"context"
@@ -21,7 +21,7 @@ func signBody(secret string, body []byte) string {
 
 func TestValidateSignatureAndCRC(t *testing.T) {
 	t.Parallel()
-	client := New("https://api.x.com", "token", "secret", "")
+	client := New("https://api.x.com", "token", "", "", "", "", "secret", "")
 	body := []byte(`{"hello":"world"}`)
 	if err := client.ValidateSignature(body, signBody("secret", body)); err != nil {
 		t.Fatalf("valid signature rejected: %v", err)
@@ -79,7 +79,7 @@ func TestSendTextAndInteractive(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := New(srv.URL, "token", "secret", "bot")
+	client := New(srv.URL, "token", "", "", "", "", "secret", "bot")
 	if err := client.SendText(context.Background(), "123", "hello"); err != nil {
 		t.Fatal(err)
 	}

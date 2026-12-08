@@ -228,7 +228,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		messengers[service.ChannelTikTok] = tiktokClient
 	}
 	if cfg.XEnabled {
-		xClient = xprovider.New(cfg.XAPIBase, cfg.XBearerToken, cfg.XWebhookSecret, cfg.XBotUserID)
+		xClient = xprovider.New(cfg.XAPIBase, cfg.XBearerToken, cfg.XRefreshToken, cfg.XClientID, cfg.XClientSecret, cfg.XOAuth2TokenURL, cfg.XWebhookSecret, cfg.XBotUserID)
 		messengers[service.ChannelX] = xClient
 	}
 	paymentService := service.NewPaymentService(cfg, repository, gateways, router, logger)
