@@ -1,0 +1,61 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} &mdash; {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Marketplace</p><h1>{{if .IsNew}}Add product{{else}}Edit product{{end}}</h1><p class="admin-page-subtitle">{{if .IsNew}}Draft products can be submitted for admin approval.{{else}}Update product details. Material edits require re-approval.{{end}}</p></div>
+  <div class="admin-page-actions">
+    {{if not .IsNew}}
+      {{if eq .Product.Status "approved"}}<span class="status ok">Approved</span>
+      {{else if eq .Product.Status "pending_approval"}}<span class="status warn">Pending approval</span>
+      {{else if eq .Product.Status "rejected"}}<span class="status failed">Rejected</span>
+      {{else}}<span class="status">Draft</span>{{end}}
+    {{end}}
+    <a class="btn" href="/merchant/products">Back to products</a>
+  </div></header>
+
+  {{if and (not .IsNew) (eq .Product.Status "rejected") .Product.RejectionReason}}
+  <div class="alert error"><strong>Rejected.</strong> {{.Product.RejectionReason}}</div>
+  {{end}}
+
+  <section class="admin-panel">
+    <form method="post" action="{{if .IsNew}}/merchant/products{{else}}/merchant/products/{{.Product.ID}}{{end}}">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <label>Product name <input name="name" value="{{.Product.Name}}" required></label>
+      <label>Description <textarea name="description" rows="4">{{.Product.Description}}</textarea></label>
+      <div class="form-grid-2">
+        <label>Price (NGN) <input name="price" value="{{.PriceDisplay}}" placeholder="0.00" inputmode="decimal" required></label>
+        <label>Category <input name="category" value="{{.Product.Category}}" placeholder="e.g. Food"></label>
+      </div>
+      <div class="form-grid-2">
+        <label>Availability
+          <select name="availability">
+            <option value="in_stock" {{if eq .Product.Availability "in_stock"}}selected{{end}}>In stock</option>
+            <option value="out_of_stock" {{if eq .Product.Availability "out_of_stock"}}selected{{end}}>Out of stock</option>
+          </select>
+        </label>
+        <label>Stock quantity (optional) <input name="stock_qty" value="{{.StockQtyDisplay}}" inputmode="numeric"></label>
+      </div>
+      <label>Product image URL <input name="image_url" value="{{.Product.ImageURL}}" placeholder="https://..."></label>
+      <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
+        <button type="submit" name="action" value="save" class="btn">Save draft</button>
+        <button type="submit" name="action" value="submit" class="btn btn-primary">Submit for approval</button>
+      </div>
+      <p class="muted small-text" style="margin-top:.75rem">Submitted products are reviewed by an admin before appearing on the marketplace.</p>
+    </form>
+  </section>
+
+  {{if and (not .IsNew) .Events}}
+  <section class="admin-panel">
+    <h2>History</h2>
+    <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>When</th><th>Change</th><th>Actor</th><th>Note</th></tr></thead><tbody>
+      {{range .Events}}<tr>
+        <td class="nowrap">{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td>
+        <td>{{.FromStatus}} &rarr; {{.ToStatus}}</td>
+        <td>{{if .ActorEmail}}{{.ActorEmail}}{{else}}{{.ActorKind}}{{end}}</td>
+        <td>{{.Note}}</td>
+      </tr>{{end}}
+    </tbody></table></div>
+  </section>
+  {{end}}
+</main></div></body></html>
+

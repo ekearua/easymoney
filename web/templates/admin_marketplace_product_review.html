@@ -1,0 +1,65 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} &mdash; {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Marketplace</p><h1>Product review</h1><p class="admin-page-subtitle">{{.Product.Name}} &middot; {{.Merchant.Name}}</p></div>
+  <div class="admin-page-actions"><a class="btn" href="/admin/marketplace/products">Back to approvals</a></div></header>
+
+  {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
+
+  <div class="admin-grid-2">
+    <section class="admin-panel">
+      <h2>Product details</h2>
+      {{if .Product.ImageURL}}<p><a href="{{.Product.ImageURL}}" target="_blank" rel="noopener">View image</a></p>{{end}}
+      <table class="admin-kv">
+        <tr><th>Name</th><td>{{.Product.Name}}</td></tr>
+        <tr><th>Merchant</th><td>{{.Merchant.Name}}</td></tr>
+        <tr><th>Category</th><td>{{if .Product.Category}}{{.Product.Category}}{{else}}&mdash;{{end}}</td></tr>
+        <tr><th>Price</th><td>{{money .Product.PriceKobo}}</td></tr>
+        <tr><th>Availability</th><td>{{if eq .Product.Availability "out_of_stock"}}Out of stock{{else}}In stock{{end}}</td></tr>
+        <tr><th>Status</th><td>
+          {{if eq .Product.Status "approved"}}<span class="status ok">Approved</span>
+          {{else if eq .Product.Status "pending_approval"}}<span class="status warn">Pending approval</span>
+          {{else if eq .Product.Status "rejected"}}<span class="status failed">Rejected</span>
+          {{else}}<span class="status">Draft</span>{{end}}
+        </td></tr>
+        <tr><th>Submitted</th><td class="nowrap">{{if .Product.SubmittedAt}}{{.Product.SubmittedAt.Format "02 Jan 2006 15:04"}}{{else}}&mdash;{{end}}</td></tr>
+        <tr><th>Description</th><td>{{if .Product.Description}}{{.Product.Description}}{{else}}&mdash;{{end}}</td></tr>
+        {{if .Product.RejectionReason}}<tr><th>Rejection reason</th><td>{{.Product.RejectionReason}}</td></tr>{{end}}
+      </table>
+    </section>
+
+    <section class="admin-panel">
+      <h2>Decision</h2>
+      <p class="muted small-text">Approving makes the product eligible to appear when the merchant is listed.</p>
+      <p>Merchant placement: {{if eq .Placement.Status "listed"}}<span class="status ok">Listed</span>{{else if eq .Placement.Status "featured"}}<span class="status ok">Featured</span>{{else if eq .Placement.Status "suspended"}}<span class="status failed">Suspended</span>{{else}}<span class="status warn">Not listed</span>{{end}}</p>
+      {{if eq .Product.Status "pending_approval"}}
+      <form method="post" action="/admin/marketplace/products/{{.Product.ID}}/review">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+        <label>Reason / notes (required for reject)
+          <textarea name="reason" rows="4" placeholder="Explain the decision">{{.Product.RejectionReason}}</textarea>
+        </label>
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
+          <button class="btn btn-primary" type="submit" name="decision" value="approve">Approve product</button>
+          <button class="btn btn-danger" type="submit" name="decision" value="reject">Reject product</button>
+        </div>
+      </form>
+      {{else}}
+      <p class="muted">This product is not pending approval.</p>
+      {{end}}
+    </section>
+  </div>
+
+  <section class="admin-panel">
+    <h2>Approval history</h2>
+    <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>When</th><th>Change</th><th>Actor</th><th>Note</th></tr></thead><tbody>
+      {{range .Events}}<tr>
+        <td class="nowrap">{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td>
+        <td>{{.FromStatus}} &rarr; {{.ToStatus}}</td>
+        <td>{{if .ActorEmail}}{{.ActorEmail}}{{else}}{{.ActorKind}}{{end}}</td>
+        <td>{{.Note}}</td>
+      </tr>{{else}}<tr><td colspan="4">No history yet.</td></tr>{{end}}
+    </tbody></table></div>
+  </section>
+</main></div></body></html>
+

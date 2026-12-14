@@ -1,0 +1,84 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} &mdash; {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Marketplace</p><h1>Merchant placement</h1><p class="admin-page-subtitle">Control which merchants appear on the marketplace and where they are featured.</p></div>
+  <div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}</div></header>
+
+  {{if .Saved}}<div class="alert success">Placement updated.</div>{{end}}
+  {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
+
+  <section class="admin-panel">
+    <h2>Merchants</h2>
+    <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Merchant</th><th>Readiness</th><th>Approved products</th><th>Placement</th><th>Action</th></tr></thead><tbody>
+      {{range .Rows}}<tr>
+        <td><strong>{{.MerchantName}}</strong><div class="muted small-text">{{if .Category}}{{.Category}}{{end}}{{if and .Category .City}} &middot; {{end}}{{if .City}}{{.City}}{{end}}</div></td>
+        <td>{{if .HasStorefront}}<span class="status ok">Storefront ready</span>{{else}}<span class="status warn">Missing storefront</span>{{end}}</td>
+        <td>{{.ApprovedProducts}}</td>
+        <td>
+          {{if eq .PlacementStatus "featured"}}<span class="status ok">Featured</span>
+          {{else if eq .PlacementStatus "listed"}}<span class="status ok">Listed</span>
+          {{else if eq .PlacementStatus "suspended"}}<span class="status failed">Suspended</span>
+          {{else}}<span class="status warn">Not listed</span>{{end}}
+        </td>
+        <td><a href="/admin/marketplace/merchants?merchant={{.MerchantID}}">Manage</a></td>
+      </tr>{{else}}<tr><td colspan="5">No merchants found.</td></tr>{{end}}
+    </tbody></table></div>
+  </section>
+
+  {{if .Selected}}
+  <div class="admin-grid-2">
+    <section class="admin-panel">
+      <h2>Placement details: {{.Selected.MerchantName}}</h2>
+      <p class="muted small-text">Admin-controlled visibility. Only listed/featured merchants appear on the marketplace.</p>
+      <form method="post" action="/admin/marketplace/merchants/{{.Selected.MerchantID}}/placement">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+        <div class="form-grid-2">
+          <label>Placement
+            <select name="status">
+              <option value="not_listed" {{if eq .Selected.PlacementStatus "not_listed"}}selected{{end}}>Not listed</option>
+              <option value="listed" {{if eq .Selected.PlacementStatus "listed"}}selected{{end}}>Listed</option>
+              <option value="featured" {{if eq .Selected.PlacementStatus "featured"}}selected{{end}}>Featured</option>
+              <option value="suspended" {{if eq .Selected.PlacementStatus "suspended"}}selected{{end}}>Suspended</option>
+            </select>
+          </label>
+          <label>Featured rank <input name="featured_rank" type="number" min="0" value="{{.Selected.FeaturedRank}}"></label>
+        </div>
+        <div class="form-grid-2">
+          <label>Featured section
+            <select name="featured_section">
+              <option value="" {{if eq .Selected.FeaturedSection ""}}selected{{end}}>None</option>
+              <option value="homepage" {{if eq .Selected.FeaturedSection "homepage"}}selected{{end}}>Homepage featured</option>
+              <option value="category" {{if eq .Selected.FeaturedSection "category"}}selected{{end}}>Category spotlight</option>
+            </select>
+          </label>
+          <label>Badge
+            <select name="badge">
+              <option value="" {{if eq .Selected.Badge ""}}selected{{end}}>None</option>
+              <option value="verified" {{if eq .Selected.Badge "verified"}}selected{{end}}>Verified</option>
+            </select>
+          </label>
+        </div>
+        <label>Reason / note (required for suspend/remove)
+          <textarea name="reason" rows="3" placeholder="Reason for placement change">{{.Selected.PlacementReason}}</textarea>
+        </label>
+        <button type="submit">Save placement</button>
+      </form>
+    </section>
+
+    <section class="admin-panel">
+      <h2>Audit log</h2>
+      <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>When</th><th>Change</th><th>Actor</th><th>Reason</th></tr></thead><tbody>
+        {{range .Events}}<tr>
+          <td class="nowrap">{{.CreatedAt.Format "02 Jan 2006 15:04"}}</td>
+          <td>{{.FromStatus}} &rarr; {{.ToStatus}}</td>
+          <td>{{.ActorEmail}}</td>
+          <td>{{.Reason}}</td>
+        </tr>{{else}}<tr><td colspan="4">No placement changes yet.</td></tr>{{end}}
+      </tbody></table></div>
+    </section>
+  </div>
+  {{end}}
+</main></div></body></html>
+
+

@@ -1,0 +1,32 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} &mdash; {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><meta name="htmx-config" content='{"includeIndicatorStyles":false}'><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Marketplace</p><h1>Product approvals</h1><p class="admin-page-subtitle">Review merchant products before they appear on the marketplace.</p></div>
+  <div class="admin-page-actions"><span class="admin-page-updated">Pending {{.PendingCount}} &middot; Approved {{.ApprovedCount}}</span></div></header>
+
+  <section class="admin-panel">
+    <div class="tabs" style="margin-bottom:1rem">
+      <a class="tab {{if eq .StatusFilter "pending_approval"}}active{{end}}" href="/admin/marketplace/products?status=pending_approval">Pending approval</a>
+      <a class="tab {{if eq .StatusFilter "approved"}}active{{end}}" href="/admin/marketplace/products?status=approved">Approved</a>
+      <a class="tab {{if eq .StatusFilter "rejected"}}active{{end}}" href="/admin/marketplace/products?status=rejected">Rejected</a>
+      <a class="tab {{if eq .StatusFilter "all"}}active{{end}}" href="/admin/marketplace/products?status=all">All</a>
+    </div>
+    <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Product</th><th>Merchant</th><th>Price</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>
+      {{range .Products}}<tr>
+        <td><strong>{{.Product.Name}}</strong>{{if .Product.Category}}<div class="muted small-text">{{.Product.Category}}</div>{{end}}</td>
+        <td>{{.MerchantName}}</td>
+        <td>{{money .Product.PriceKobo}}</td>
+        <td class="nowrap">{{if .Product.SubmittedAt}}{{.Product.SubmittedAt.Format "02 Jan 2006 15:04"}}{{else}}&mdash;{{end}}</td>
+        <td>
+          {{if eq .Product.Status "approved"}}<span class="status ok">Approved</span>
+          {{else if eq .Product.Status "pending_approval"}}<span class="status warn">Pending approval</span>
+          {{else if eq .Product.Status "rejected"}}<span class="status failed">Rejected</span>
+          {{else}}<span class="status">Draft</span>{{end}}
+        </td>
+        <td><a href="/admin/marketplace/products/{{.Product.ID}}">Review</a></td>
+      </tr>{{else}}<tr><td colspan="6">No products found.</td></tr>{{end}}
+    </tbody></table></div>
+  </section>
+</main></div></body></html>
+

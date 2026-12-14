@@ -1,0 +1,62 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{.Title}} - {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <a class="public-head-lead" href="/marketplace" aria-label="Back to marketplace" style="text-decoration:none;color:inherit;">&larr;</a>
+    <span class="public-head-title">Merchant</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">{{if .Storefront.Category}}{{.Storefront.Category}}{{else}}Marketplace merchant{{end}}</p>
+      <h1>{{.DisplayName}}</h1>
+      {{if .Storefront.Description}}<p class="public-subtitle">{{.Storefront.Description}}</p>{{end}}
+      <p>
+        {{if eq .Placement.Status "featured"}}<span class="public-status public-status--ok"><span class="public-status-icon" aria-hidden="true">&#10003;</span>Featured</span>{{end}}
+        {{if eq .Placement.Badge "verified"}}<span class="public-status public-status--ok"><span class="public-status-icon" aria-hidden="true">&#10003;</span>Verified</span>{{end}}
+      </p>
+    </div>
+
+    <section class="public-panel" aria-label="Store details">
+      <h2>Store details</h2>
+      <dl>
+        {{if .Storefront.City}}<div><dt>Location</dt><dd>{{.Storefront.City}}</dd></div>{{end}}
+        {{if .Storefront.WhatsApp}}<div><dt>WhatsApp</dt><dd><a href="https://wa.me/{{.Storefront.WhatsApp}}">{{.Storefront.WhatsApp}}</a></dd></div>{{end}}
+        {{if .Storefront.WebsiteURL}}<div><dt>Website</dt><dd><a href="{{.Storefront.WebsiteURL}}" target="_blank" rel="noopener noreferrer">Visit website</a></dd></div>{{end}}
+        {{if .Storefront.InstagramURL}}<div><dt>Instagram</dt><dd><a href="{{.Storefront.InstagramURL}}" target="_blank" rel="noopener noreferrer">Instagram</a></dd></div>{{end}}
+        {{if .Storefront.XURL}}<div><dt>X</dt><dd><a href="{{.Storefront.XURL}}" target="_blank" rel="noopener noreferrer">X</a></dd></div>{{end}}
+        {{if .Storefront.FacebookURL}}<div><dt>Facebook</dt><dd><a href="{{.Storefront.FacebookURL}}" target="_blank" rel="noopener noreferrer">Facebook</a></dd></div>{{end}}
+        {{if .Storefront.TikTokURL}}<div><dt>TikTok</dt><dd><a href="{{.Storefront.TikTokURL}}" target="_blank" rel="noopener noreferrer">TikTok</a></dd></div>{{end}}
+      </dl>
+    </section>
+
+    <section class="public-panel" aria-label="Products">
+      <p class="public-eyebrow">Products</p>
+      <h2>Available products</h2>
+      {{if .Products}}
+      <div class="marketplace-grid">
+        {{range .Products}}
+        <a class="marketplace-card" href="/marketplace/products/{{.ID}}">
+          <div class="marketplace-card-top">
+            <span class="marketplace-card-name">{{.Name}}</span>
+            {{if eq .Availability "out_of_stock"}}<span class="status failed">Out of stock</span>{{else}}<span class="status ok">In stock</span>{{end}}
+          </div>
+          {{if .Category}}<p class="muted small-text">{{.Category}}</p>{{end}}
+          <p class="marketplace-price">{{money .PriceKobo}}</p>
+        </a>
+        {{end}}
+      </div>
+      {{else}}
+      <p class="muted">No approved products yet.</p>
+      {{end}}
+    </section>
+  </div>
+</main></body>
+</html>
+

@@ -1,0 +1,43 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} &mdash; {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Marketplace</p><h1>Storefront</h1><p class="admin-page-subtitle">Set up how your business appears on the marketplace.</p></div>
+  <div class="admin-page-actions">
+    {{if eq .Placement.Status "listed"}}<span class="status ok">Listed</span>{{else if eq .Placement.Status "featured"}}<span class="status ok">Featured</span>{{else if eq .Placement.Status "suspended"}}<span class="status failed">Suspended</span>{{else}}<span class="status warn">Not listed</span>{{end}}
+    {{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}
+  </div></header>
+  {{if .Saved}}<div class="alert success">Storefront saved.</div>{{end}}
+  <section class="admin-panel">
+    <h2>Business details</h2>
+    <form method="post" action="/merchant/storefront">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <div class="form-grid-2">
+        <label>Business name <input name="display_name" value="{{.Storefront.DisplayName}}" required></label>
+        <label>Category <input name="category" value="{{.Storefront.Category}}" placeholder="e.g. Food"></label>
+      </div>
+      <label>Description <textarea name="description" rows="4">{{.Storefront.Description}}</textarea></label>
+      <div class="form-grid-2">
+        <label>City / service area <input name="city" value="{{.Storefront.City}}"></label>
+        <label>WhatsApp number <input name="whatsapp" value="{{.Storefront.WhatsApp}}" placeholder="+234..."></label>
+      </div>
+      <h3 style="margin-top:1.25rem">Social media links</h3>
+      <p class="muted small-text">Add public links customers can use to learn more about your business.</p>
+      <div class="form-grid-2">
+        <label>Website <input name="website_url" value="{{.Storefront.WebsiteURL}}" placeholder="https://..." inputmode="url"></label>
+        <label>Instagram <input name="instagram_url" value="{{.Storefront.InstagramURL}}" placeholder="https://instagram.com/..."></label>
+        <label>X (Twitter) <input name="x_url" value="{{.Storefront.XURL}}" placeholder="https://x.com/..."></label>
+        <label>Facebook <input name="facebook_url" value="{{.Storefront.FacebookURL}}" placeholder="https://facebook.com/..."></label>
+        <label>TikTok <input name="tiktok_url" value="{{.Storefront.TikTokURL}}" placeholder="https://tiktok.com/@..."></label>
+      </div>
+      <button type="submit">Save storefront</button>
+    </form>
+  </section>
+  <section class="admin-panel">
+    <h2>Marketplace visibility</h2>
+    <p class="muted">Your storefront is shown on the marketplace only after admin review and placement. Complete your profile and add approved products to be eligible.</p>
+    <p>Status: {{if eq .Placement.Status "listed"}}<span class="status ok">Listed</span>{{else if eq .Placement.Status "featured"}}<span class="status ok">Featured</span>{{else if eq .Placement.Status "suspended"}}<span class="status failed">Suspended</span>{{else}}<span class="status warn">Not listed</span>{{end}}
+    {{if .Placement.Reason}}<span class="muted"> &mdash; {{.Placement.Reason}}</span>{{end}}</p>
+  </section>
+</main></div></body></html>
+

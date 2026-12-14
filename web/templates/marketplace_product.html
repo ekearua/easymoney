@@ -1,0 +1,66 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{.Title}} - {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <a class="public-head-lead" href="/marketplace/merchants/{{.Merchant.ID}}" aria-label="Back to merchant" style="text-decoration:none;color:inherit;">&larr;</a>
+    <span class="public-head-title">Product</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow"><a href="/marketplace/merchants/{{.Merchant.ID}}" style="color:inherit;">{{.MerchantName}}</a>{{if .Product.Category}} &middot; {{.Product.Category}}{{end}}</p>
+      <h1>{{.Product.Name}}</h1>
+      {{if .Product.Description}}<p class="public-subtitle">{{.Product.Description}}</p>{{end}}
+      <p class="public-amount">{{money .Product.PriceKobo}}</p>
+      {{if eq .Product.Availability "out_of_stock"}}
+      <span class="public-status public-status--bad"><span class="public-status-icon" aria-hidden="true">!</span>Out of stock</span>
+      {{else}}
+      <span class="public-status public-status--ok"><span class="public-status-icon" aria-hidden="true">&#10003;</span>In stock</span>
+      {{end}}
+    </div>
+
+    <section class="public-panel" aria-label="Product details">
+      <h2>Product details</h2>
+      <dl>
+        <div><dt>Merchant</dt><dd><a href="/marketplace/merchants/{{.Merchant.ID}}">{{.MerchantName}}</a></dd></div>
+        <div><dt>Price</dt><dd>{{money .Product.PriceKobo}}</dd></div>
+        {{if .Product.Category}}<div><dt>Category</dt><dd>{{.Product.Category}}</dd></div>{{end}}
+        <div><dt>Availability</dt><dd>{{if eq .Product.Availability "out_of_stock"}}Out of stock{{else}}In stock{{end}}</dd></div>
+      </dl>
+      {{if .Product.ImageURL}}<p style="margin-top:1rem"><a href="{{.Product.ImageURL}}" target="_blank" rel="noopener noreferrer">View product image</a></p>{{end}}
+    </section>
+
+    <section class="public-panel" aria-label="Merchant contact">
+      <h2>Contact merchant</h2>
+      <p class="muted small-text">Use the merchant's public contact links to ask about this product.</p>
+      <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:.75rem">
+        {{if .Storefront.WhatsApp}}<a class="btn" href="https://wa.me/{{.Storefront.WhatsApp}}" target="_blank" rel="noopener noreferrer">WhatsApp</a>{{end}}
+        {{if .Storefront.WebsiteURL}}<a class="btn" href="{{.Storefront.WebsiteURL}}" target="_blank" rel="noopener noreferrer">Website</a>{{end}}
+        {{if .Storefront.InstagramURL}}<a class="btn" href="{{.Storefront.InstagramURL}}" target="_blank" rel="noopener noreferrer">Instagram</a>{{end}}
+      </div>
+      {{if and (not .Storefront.WhatsApp) (not .Storefront.WebsiteURL) (not .Storefront.InstagramURL)}}<p class="muted">No public contact links provided.</p>{{end}}
+    </section>
+
+    {{if .MoreProducts}}
+    <section class="public-panel" aria-label="More from merchant">
+      <h2>More from {{.MerchantName}}</h2>
+      <div class="marketplace-grid">
+        {{range .MoreProducts}}
+        <a class="marketplace-card" href="/marketplace/products/{{.ID}}">
+          <div class="marketplace-card-top"><span class="marketplace-card-name">{{.Name}}</span></div>
+          <p class="marketplace-price">{{money .PriceKobo}}</p>
+        </a>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+  </div>
+</main></body>
+</html>
+

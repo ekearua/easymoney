@@ -1972,3 +1972,83 @@ a.admin-queue-footer:hover { text-decoration: underline; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Marketplace admin/merchant helpers */
+.admin-layout .form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.admin-layout .admin-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 18px;
+  align-items: start;
+}
+.admin-layout .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-layout .tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--admin-line);
+  border-radius: 999px;
+  color: var(--admin-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--admin-surface);
+}
+.admin-layout .tab.active {
+  border-color: var(--admin-orange);
+  background: var(--admin-orange);
+  color: var(--admin-ink);
+}
+.admin-layout .tab:focus-visible {
+  outline: 3px solid var(--admin-ink);
+  outline-offset: 2px;
+}
+.admin-layout .tab:hover { border-color: var(--admin-amber); }
+.admin-kv { width: 100%; min-width: 0; border-collapse: collapse; }
+.admin-kv th,
+.admin-kv td { padding: 9px 0; border-bottom: 1px solid var(--admin-line); text-align: left; vertical-align: top; font-size: 13px; }
+.admin-kv th { width: 150px; color: var(--admin-muted); font-weight: 600; text-transform: none; letter-spacing: 0; background: none; }
+.admin-kv tr:last-child th,
+.admin-kv tr:last-child td { border-bottom: 0; }
+@media (max-width: 860px) {
+  .admin-layout .form-grid-2,
+  .admin-layout .admin-grid-2 { grid-template-columns: 1fr; }
+}
+
+/* Public marketplace */
+.marketplace-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.marketplace-card {
+  display: block;
+  padding: 16px;
+  border: 1px solid var(--line, #D2D2D2);
+  border-radius: 14px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+}
+.marketplace-card:hover { border-color: var(--brand, #FA6501); }
+.marketplace-card:focus-visible { outline: 3px solid #000; outline-offset: 2px; }
+.marketplace-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.marketplace-card-name { font-weight: 700; color: #0A0A0A; }
+.marketplace-price { margin: 10px 0 0; font-weight: 700; color: #0A0A0A; }

@@ -1,0 +1,81 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{.Title}} - {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Marketplace</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">{{.AppName}} marketplace</p>
+      <h1>Discover trusted merchants</h1>
+      <p class="public-subtitle">Browse verified businesses, explore products, and pay with confidence.</p>
+    </div>
+
+    <section class="public-panel" aria-label="Search marketplace">
+      <form method="get" action="/marketplace" class="public-form">
+        <div class="public-field">
+          <label for="q">Search businesses or products</label>
+          <input id="q" name="q" type="search" value="{{.Query}}" placeholder="Search by name, category, or keyword">
+        </div>
+        <div class="public-field">
+          <label for="category">Category</label>
+          <select id="category" name="category">
+            <option value="">All categories</option>
+            {{range .Categories}}<option value="{{.}}" {{if eq $.Category .}}selected{{end}}>{{.}}</option>{{end}}
+          </select>
+        </div>
+        <button type="submit">Search</button>
+      </form>
+    </section>
+
+    {{if .Featured}}
+    <section class="public-panel" aria-label="Featured merchants">
+      <p class="public-eyebrow">Featured</p>
+      <h2>Featured merchants</h2>
+      <div class="marketplace-grid">
+        {{range .Featured}}
+        <a class="marketplace-card" href="/marketplace/merchants/{{.MerchantID}}">
+          <div class="marketplace-card-top">
+            <span class="marketplace-card-name">{{.MerchantName}}</span>
+            {{if eq .Badge "verified"}}<span class="public-status public-status--ok"><span class="public-status-icon" aria-hidden="true">&#10003;</span>Verified</span>{{end}}
+          </div>
+          <p class="muted small-text">{{if .Category}}{{.Category}}{{end}}{{if and .Category .City}} &middot; {{end}}{{if .City}}{{.City}}{{end}}</p>
+          <p class="small-text">{{.ApprovedProducts}} approved product{{if ne .ApprovedProducts 1}}s{{end}}</p>
+        </a>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+
+    <section class="public-panel" aria-label="Merchants">
+      <p class="public-eyebrow">All merchants</p>
+      <h2>{{if or .Query .Category}}Results{{else}}Marketplace merchants{{end}}</h2>
+      {{if .Merchants}}
+      <div class="marketplace-grid">
+        {{range .Merchants}}
+        <a class="marketplace-card" href="/marketplace/merchants/{{.MerchantID}}">
+          <div class="marketplace-card-top">
+            <span class="marketplace-card-name">{{.MerchantName}}</span>
+            {{if eq .PlacementStatus "featured"}}<span class="status ok">Featured</span>{{else}}<span class="status ok">Listed</span>{{end}}
+          </div>
+          <p class="muted small-text">{{if .Category}}{{.Category}}{{end}}{{if and .Category .City}} &middot; {{end}}{{if .City}}{{.City}}{{end}}</p>
+          <p class="small-text">{{.ApprovedProducts}} approved product{{if ne .ApprovedProducts 1}}s{{end}}</p>
+        </a>
+        {{end}}
+      </div>
+      {{else}}
+      <p class="muted">No merchants found. Try a different search or category.</p>
+      {{end}}
+    </section>
+  </div>
+</main></body>
+</html>
+

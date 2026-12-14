@@ -1,0 +1,32 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} &mdash; {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Marketplace</p><h1>Products</h1><p class="admin-page-subtitle">Create products and submit them for admin approval before they go live.</p></div>
+  <div class="admin-page-actions"><a class="btn btn-primary" href="/merchant/products/new">Add product</a></div></header>
+
+  <section class="admin-panel">
+    <div class="tabs" style="margin-bottom:1rem">
+      <a class="tab {{if eq .StatusFilter ""}}active{{end}}" href="/merchant/products">All</a>
+      <a class="tab {{if eq .StatusFilter "draft"}}active{{end}}" href="/merchant/products?status=draft">Draft</a>
+      <a class="tab {{if eq .StatusFilter "pending_approval"}}active{{end}}" href="/merchant/products?status=pending_approval">Pending approval</a>
+      <a class="tab {{if eq .StatusFilter "approved"}}active{{end}}" href="/merchant/products?status=approved">Approved</a>
+      <a class="tab {{if eq .StatusFilter "rejected"}}active{{end}}" href="/merchant/products?status=rejected">Rejected</a>
+    </div>
+    <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Product</th><th>Price</th><th>Status</th><th>Updated</th><th>Action</th></tr></thead><tbody>
+      {{range .Products}}<tr>
+        <td><strong>{{.Name}}</strong>{{if .Category}}<div class="muted small-text">{{.Category}}</div>{{end}}</td>
+        <td>{{money .PriceKobo}}</td>
+        <td>
+          {{if eq .Status "approved"}}<span class="status ok">Approved</span>
+          {{else if eq .Status "pending_approval"}}<span class="status warn">Pending approval</span>
+          {{else if eq .Status "rejected"}}<span class="status failed">Rejected</span>
+          {{else}}<span class="status">Draft</span>{{end}}
+        </td>
+        <td class="nowrap">{{.UpdatedAt.Format "02 Jan 2006 15:04"}}</td>
+        <td>{{if eq .Status "rejected"}}<a href="/merchant/products/{{.ID}}">Review &amp; fix</a>{{else}}<a href="/merchant/products/{{.ID}}">Edit</a>{{end}}</td>
+      </tr>{{else}}<tr><td colspan="5">No products yet.</td></tr>{{end}}
+    </tbody></table></div>
+  </section>
+</main></div></body></html>
+

@@ -1,4 +1,4 @@
-{{define "merchant_nav"}}
+﻿{{define "merchant_nav"}}
 {{$role := .Role}}
 {{$isBulk := .BulkEnabled}}
 <input type="checkbox" id="merchant-sidebar-toggle" class="admin-sidebar-toggle-checkbox">
@@ -6,7 +6,7 @@
 <div class="admin-layout">
   <aside class="admin-sidebar">
     <div class="admin-sidebar-header">
-      <label for="merchant-sidebar-toggle" class="admin-sidebar-close" aria-label="Close menu">✕</label>
+      <label for="merchant-sidebar-toggle" class="admin-sidebar-close" aria-label="Close menu">âœ•</label>
       {{if $isBulk}}
         {{if or (eq $role "owner") (eq $role "payments")}}<a class="admin-sidebar-brand" href="/merchant/payables"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{else if eq $role "records"}}<a class="admin-sidebar-brand" href="/merchant/records"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{else}}<a class="admin-sidebar-brand" href="/merchant/payables"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{end}}
       {{else}}
@@ -21,6 +21,8 @@
         {{if eq $role "owner"}}<a class="sidebar-link{{if eq .Path "/merchant/records"}} active{{end}}" href="/merchant/records">Records</a>{{end}}
         {{if or (eq $role "owner") (eq $role "payments")}}<a class="sidebar-link{{if hasPrefix .Path "/merchant/bulk"}} active{{end}}" href="/merchant/bulk/batches">Batches</a>{{end}}
         {{if eq $role "owner"}}<a class="sidebar-link{{if eq .Path "/merchant/team"}} active{{end}}" href="/merchant/team">Team</a>{{end}}
+        {{if eq $role "owner"}}<a class="sidebar-link{{if eq .Path "/merchant/storefront"}} active{{end}}" href="/merchant/storefront">Storefront</a>{{end}}
+        {{if eq $role "owner"}}<a class="sidebar-link{{if hasPrefix .Path "/merchant/products"}} active{{end}}" href="/merchant/products">Products</a>{{end}}
         <a class="sidebar-link{{if eq .Path "/merchant/security"}} active{{end}}" href="/merchant/security">Security</a>
         <a class="sidebar-link{{if eq .Path "/merchant/audit"}} active{{end}}" href="/merchant/audit">Audit</a>
       </div>
@@ -31,6 +33,11 @@
         <a class="sidebar-link{{if eq .Path "/merchant/scanner"}} active{{end}}" href="/merchant/scanner">Scanner</a>
         <a class="sidebar-link{{if eq .Path "/merchant/services"}} active{{end}}" href="/merchant/services">Services</a>
         <a class="sidebar-link{{if eq .Path "/merchant/events"}} active{{end}}" href="/merchant/events">Events</a>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-header">Marketplace</div>
+        <a class="sidebar-link{{if eq .Path "/merchant/storefront"}} active{{end}}" href="/merchant/storefront">Storefront</a>
+        <a class="sidebar-link{{if hasPrefix .Path "/merchant/products"}} active{{end}}" href="/merchant/products">Products</a>
       </div>
       {{end}}
       <div class="sidebar-section">
@@ -79,3 +86,5 @@
     {{end}}
   </header>
 {{end}}
+
+
