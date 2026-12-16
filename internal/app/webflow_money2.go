@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"whatsapp-payment-demo/internal/domain"
 	"whatsapp-payment-demo/internal/ports"
 	"whatsapp-payment-demo/internal/service"
@@ -475,31 +477,49 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 		page.Title = "Airtime/Data/Bills"
 		page.Intro = "Choose a category."
 		field := webFlowField{Name: "bill_category", Label: "Category", Type: "select", Required: true, Options: opts}
-		if v := flow.Payload["bill_category_id"]; v != "" { field.Value = v }
+		if v := flow.Payload["bill_category_id"]; v != "" {
+			field.Value = v
+		}
 		page.Fields = []webFlowField{field}
 		page.Actions = []webFlowAction{{Name: "next", Label: "Continue"}}
+		if saved, err := a.store.ListSavedBills(r.Context(), user.ID, 5); err == nil {
+			for _, bill := range saved {
+				page.Actions = append(page.Actions, webFlowAction{
+					Name:  "pay_saved_bill:" + bill.ID.String(),
+					Label: "Pay " + firstNonEmpty(bill.BillerName, "saved bill") + " — " + bill.CustomerID,
+				})
+			}
+		}
 		return page, nil
 	case "biller":
 		catID, _ := strconv.Atoi(flow.Payload["bill_category_id"])
 		billers, err := a.bills.ListBillers(r.Context(), catID)
-		if err != nil { return page, err }
+		if err != nil {
+			return page, err
+		}
 		opts := make([]webFlowOption, 0, len(billers))
 		for _, b := range billers {
 			label := b.Name
-			if b.ShortName != "" && !strings.EqualFold(b.ShortName, b.Name) { label = b.Name }
+			if b.ShortName != "" && !strings.EqualFold(b.ShortName, b.Name) {
+				label = b.Name
+			}
 			opts = append(opts, webFlowOption{Value: strconv.Itoa(b.ID), Label: label, Description: b.ShortName})
 		}
 		page.Title = "Choose provider"
 		page.Intro = "Choose a provider/biller for " + firstNonEmpty(flow.Payload["bill_category_name"], "this category") + "."
 		field := webFlowField{Name: "bill_biller", Label: "Provider", Type: "select", Required: true, Options: opts}
-		if v := flow.Payload["bill_biller_id"]; v != "" { field.Value = v }
+		if v := flow.Payload["bill_biller_id"]; v != "" {
+			field.Value = v
+		}
 		page.Fields = []webFlowField{field}
 		page.Actions = []webFlowAction{{Name: "next", Label: "Continue"}, {Name: "back", Label: "Back"}}
 		return page, nil
 	case "item":
 		billerID, _ := strconv.Atoi(flow.Payload["bill_biller_id"])
 		items, err := a.bills.ListItems(r.Context(), billerID)
-		if err != nil { return page, err }
+		if err != nil {
+			return page, err
+		}
 		opts := make([]webFlowOption, 0, len(items))
 		for _, it := range items {
 			label := it.Name
@@ -513,7 +533,9 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 		page.Title = "Choose item"
 		page.Intro = "Choose an item/package for " + firstNonEmpty(flow.Payload["bill_biller_name"], "this provider") + "."
 		field := webFlowField{Name: "bill_item", Label: "Item", Type: "select", Required: true, Options: opts}
-		if v := flow.Payload["bill_payment_code"]; v != "" { field.Value = v }
+		if v := flow.Payload["bill_payment_code"]; v != "" {
+			field.Value = v
+		}
 		page.Fields = []webFlowField{field}
 		page.Actions = []webFlowAction{{Name: "next", Label: "Continue"}, {Name: "back", Label: "Back"}}
 		return page, nil
@@ -562,47 +584,117 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 	}
 	switch flow.Step {
 	case "", "category":
+		if strings.HasPrefix(action, "pay_saved_bill:") {
+			savedBillID, err := uuid.Parse(strings.TrimPrefix(action, "pay_saved_bill:"))
+			if err != nil {
+				return a.wfPageWithError(flow, page, "That saved bill could not be opened."), nil
+			}
+			repayment, err := a.bills.PrepareSavedBillRepayment(r.Context(), user.ID, savedBillID, service.SavedBillRepaymentInput{})
+			if err != nil {
+				return a.wfPageWithError(flow, page, "That saved bill is no longer available: "+err.Error()), nil
+			}
+			payload := clonePayload(flow.Payload)
+			payload["saved_bill_id"] = savedBillID.String()
+			payload["bill_category_id"] = strconv.Itoa(repayment.Bill.CategoryID)
+			payload["bill_category_name"] = firstNonEmpty(repayment.CategoryName, repayment.Bill.CategoryName)
+			payload["bill_biller_id"] = strconv.Itoa(repayment.Bill.BillerID)
+			payload["bill_biller_name"] = firstNonEmpty(repayment.BillerName, repayment.Bill.BillerName)
+			payload["bill_payment_code"] = repayment.Bill.PaymentCode
+			payload["bill_item_name"] = firstNonEmpty(repayment.ItemName, repayment.Bill.ItemName)
+			payload["bill_item_code"] = repayment.Bill.ItemID
+			payload["bill_is_amount_fixed"] = "true"
+			payload["bill_surcharge_kobo"] = strconv.FormatInt(repayment.SurchargeKobo, 10)
+			payload["bill_amount_kobo"] = strconv.FormatInt(repayment.AmountKobo, 10)
+			payload["bill_customer_id"] = repayment.CustomerID
+			payload["bill_customer_name"] = repayment.CustomerName
+			payload["bill_customer_field"] = firstNonEmpty(flow.Payload["bill_customer_field"], "Customer ID / phone number")
+			a.wfAdvance(w, r, flow, "customer", payload)
+			return nil, nil
+		}
 		catID, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("bill_category")))
-		if catID <= 0 { return a.wfPageWithError(flow, page, "Choose a category."), nil }
+		if catID <= 0 {
+			return a.wfPageWithError(flow, page, "Choose a category."), nil
+		}
 		cats, err := a.bills.ListCategories(r.Context())
-		if err != nil { return a.wfPageWithError(flow, page, err.Error()), nil }
+		if err != nil {
+			return a.wfPageWithError(flow, page, err.Error()), nil
+		}
 		name := ""
-		for _, c := range cats { if c.ID == catID { name = c.Name; break } }
-		if name == "" { return a.wfPageWithError(flow, page, "Selected category was not found."), nil }
+		for _, c := range cats {
+			if c.ID == catID {
+				name = c.Name
+				break
+			}
+		}
+		if name == "" {
+			return a.wfPageWithError(flow, page, "Selected category was not found."), nil
+		}
 		payload := clonePayload(flow.Payload)
 		payload["bill_category_id"] = strconv.Itoa(catID)
 		payload["bill_category_name"] = name
 		// reset downstream
-		for _, k := range []string{"bill_biller_id","bill_biller_name","bill_payment_code","bill_item_name","bill_customer_id","bill_customer_name","bill_amount_kobo","bill_surcharge_kobo","bill_is_amount_fixed","bill_customer_field"} { delete(payload, k) }
+		for _, k := range []string{"bill_biller_id", "bill_biller_name", "bill_payment_code", "bill_item_name", "bill_customer_id", "bill_customer_name", "bill_amount_kobo", "bill_surcharge_kobo", "bill_is_amount_fixed", "bill_customer_field"} {
+			delete(payload, k)
+		}
 		a.wfAdvance(w, r, flow, "biller", payload)
 		return nil, nil
 	case "biller":
-		if action == "back" { a.wfAdvance(w, r, flow, "category", flow.Payload); return nil, nil }
+		if action == "back" {
+			a.wfAdvance(w, r, flow, "category", flow.Payload)
+			return nil, nil
+		}
 		billerID, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("bill_biller")))
-		if billerID <= 0 { return a.wfPageWithError(flow, page, "Choose a provider."), nil }
+		if billerID <= 0 {
+			return a.wfPageWithError(flow, page, "Choose a provider."), nil
+		}
 		catID, _ := strconv.Atoi(flow.Payload["bill_category_id"])
 		billers, err := a.bills.ListBillers(r.Context(), catID)
-		if err != nil { return a.wfPageWithError(flow, page, err.Error()), nil }
+		if err != nil {
+			return a.wfPageWithError(flow, page, err.Error()), nil
+		}
 		var picked *ports.BillBiller
-		for i := range billers { if billers[i].ID == billerID { picked = &billers[i]; break } }
-		if picked == nil { return a.wfPageWithError(flow, page, "Selected provider was not found."), nil }
+		for i := range billers {
+			if billers[i].ID == billerID {
+				picked = &billers[i]
+				break
+			}
+		}
+		if picked == nil {
+			return a.wfPageWithError(flow, page, "Selected provider was not found."), nil
+		}
 		payload := clonePayload(flow.Payload)
 		payload["bill_biller_id"] = strconv.Itoa(billerID)
 		payload["bill_biller_name"] = picked.Name
 		payload["bill_customer_field"] = firstNonEmpty(strings.TrimSpace(picked.CustomerField1), "Customer ID / phone number")
-		for _, k := range []string{"bill_payment_code","bill_item_name","bill_customer_id","bill_customer_name","bill_amount_kobo","bill_surcharge_kobo","bill_is_amount_fixed"} { delete(payload, k) }
+		for _, k := range []string{"bill_payment_code", "bill_item_name", "bill_customer_id", "bill_customer_name", "bill_amount_kobo", "bill_surcharge_kobo", "bill_is_amount_fixed"} {
+			delete(payload, k)
+		}
 		a.wfAdvance(w, r, flow, "item", payload)
 		return nil, nil
 	case "item":
-		if action == "back" { a.wfAdvance(w, r, flow, "biller", flow.Payload); return nil, nil }
+		if action == "back" {
+			a.wfAdvance(w, r, flow, "biller", flow.Payload)
+			return nil, nil
+		}
 		paymentCode := strings.TrimSpace(r.FormValue("bill_item"))
-		if paymentCode == "" { return a.wfPageWithError(flow, page, "Choose an item."), nil }
+		if paymentCode == "" {
+			return a.wfPageWithError(flow, page, "Choose an item."), nil
+		}
 		billerID, _ := strconv.Atoi(flow.Payload["bill_biller_id"])
 		items, err := a.bills.ListItems(r.Context(), billerID)
-		if err != nil { return a.wfPageWithError(flow, page, err.Error()), nil }
+		if err != nil {
+			return a.wfPageWithError(flow, page, err.Error()), nil
+		}
 		var picked *ports.BillItem
-		for i := range items { if strings.TrimSpace(items[i].PaymentCode) == paymentCode { picked = &items[i]; break } }
-		if picked == nil { return a.wfPageWithError(flow, page, "Selected item was not found."), nil }
+		for i := range items {
+			if strings.TrimSpace(items[i].PaymentCode) == paymentCode {
+				picked = &items[i]
+				break
+			}
+		}
+		if picked == nil {
+			return a.wfPageWithError(flow, page, "Selected item was not found."), nil
+		}
 		payload := clonePayload(flow.Payload)
 		payload["bill_payment_code"] = picked.PaymentCode
 		payload["bill_item_name"] = picked.Name
@@ -618,16 +710,53 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 		a.wfAdvance(w, r, flow, "customer", payload)
 		return nil, nil
 	case "customer":
-		if action == "back" { a.wfAdvance(w, r, flow, "item", flow.Payload); return nil, nil }
+		if action == "back" {
+			a.wfAdvance(w, r, flow, "item", flow.Payload)
+			return nil, nil
+		}
 		customerID := strings.TrimSpace(r.FormValue("bill_customer_id"))
-		if customerID == "" { return a.wfPageWithError(flow, page, "Enter the customer ID."), nil }
 		amount := wfInt(flow.Payload["bill_amount_kobo"])
+		savedBillID := strings.TrimSpace(flow.Payload["saved_bill_id"])
+		if savedBillID != "" {
+			id, err := uuid.Parse(savedBillID)
+			if err != nil {
+				return a.wfPageWithError(flow, page, "That saved bill could not be opened."), nil
+			}
+			// Ignore any customer ID or amount typed into the form: the saved
+			// record's customer and the provider's live item always win.
+			if flow.Payload["bill_is_amount_fixed"] != "true" {
+				parsed, err := domain.ParseNGNAmount(strings.TrimSpace(r.FormValue("amount_kobo")), a.cfg.PaymentMinKobo, a.cfg.PaymentMaxKobo)
+				if err == nil && parsed > 0 {
+					amount = parsed
+				}
+			}
+			repayment, err := a.bills.PrepareSavedBillRepayment(r.Context(), user.ID, id, service.SavedBillRepaymentInput{AmountKobo: amount})
+			if err != nil {
+				return a.wfPageWithError(flow, page, "Customer validation failed. Check the details and try again."), nil
+			}
+			customerID = repayment.CustomerID
+			amount = repayment.AmountKobo
+			payload := clonePayload(flow.Payload)
+			payload["bill_customer_id"] = customerID
+			payload["bill_customer_name"] = repayment.CustomerName
+			payload["bill_amount_kobo"] = strconv.FormatInt(amount, 10)
+			payload["bill_surcharge_kobo"] = strconv.FormatInt(repayment.SurchargeKobo, 10)
+			a.wfAdvance(w, r, flow, "review", payload)
+			return nil, nil
+		}
+		if customerID == "" {
+			return a.wfPageWithError(flow, page, "Enter the customer ID."), nil
+		}
 		if flow.Payload["bill_is_amount_fixed"] != "true" {
 			parsed, err := domain.ParseNGNAmount(strings.TrimSpace(r.FormValue("amount_kobo")), a.cfg.PaymentMinKobo, a.cfg.PaymentMaxKobo)
-			if err != nil { return a.wfPageWithError(flow, page, "Enter a valid amount."), nil }
+			if err != nil {
+				return a.wfPageWithError(flow, page, "Enter a valid amount."), nil
+			}
 			amount = parsed
 		}
-		if amount <= 0 { return a.wfPageWithError(flow, page, "Enter a valid amount."), nil }
+		if amount <= 0 {
+			return a.wfPageWithError(flow, page, "Enter a valid amount."), nil
+		}
 		// Mandatory customer validation before payment.
 		validation, err := a.bills.ValidateCustomer(r.Context(), flow.Payload["bill_payment_code"], customerID)
 		if err != nil {
@@ -635,18 +764,52 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 		}
 		payload := clonePayload(flow.Payload)
 		payload["bill_customer_id"] = customerID
-		if strings.TrimSpace(validation.CustomerName) != "" { payload["bill_customer_name"] = validation.CustomerName } else { delete(payload, "bill_customer_name") }
+		if strings.TrimSpace(validation.CustomerName) != "" {
+			payload["bill_customer_name"] = validation.CustomerName
+		} else {
+			delete(payload, "bill_customer_name")
+		}
 		payload["bill_amount_kobo"] = strconv.FormatInt(amount, 10)
 		a.wfAdvance(w, r, flow, "review", payload)
 		return nil, nil
 	case "review":
-		if action == "back" { a.wfAdvance(w, r, flow, "customer", flow.Payload); return nil, nil }
+		if action == "back" {
+			a.wfAdvance(w, r, flow, "customer", flow.Payload)
+			return nil, nil
+		}
 		method := action
-		if !wfProviderValid(method, true) { return a.wfPageWithError(flow, page, "Choose a payment method."), nil }
+		if !wfProviderValid(method, true) {
+			return a.wfPageWithError(flow, page, "Choose a payment method."), nil
+		}
 		amount := wfInt(flow.Payload["bill_amount_kobo"])
 		surcharge := wfInt(flow.Payload["bill_surcharge_kobo"])
 		total := amount + surcharge
-		if amount <= 0 || total <= 0 { return a.wfPageWithError(flow, page, "Amount is missing. Go back and try again."), nil }
+		savedBillID := strings.TrimSpace(flow.Payload["saved_bill_id"])
+		if savedBillID != "" {
+			id, err := uuid.Parse(savedBillID)
+			if err == nil {
+				repayment, err := a.bills.PrepareSavedBillRepayment(r.Context(), user.ID, id, service.SavedBillRepaymentInput{AmountKobo: amount})
+				if err != nil {
+					return a.wfPageWithError(flow, page, "This saved bill could not be revalidated: "+err.Error()), nil
+				}
+				if repayment.AmountKobo != amount || repayment.SurchargeKobo != surcharge || repayment.CustomerID != flow.Payload["bill_customer_id"] || repayment.CustomerName != flow.Payload["bill_customer_name"] {
+					payload := clonePayload(flow.Payload)
+					payload["bill_amount_kobo"] = strconv.FormatInt(repayment.AmountKobo, 10)
+					payload["bill_surcharge_kobo"] = strconv.FormatInt(repayment.SurchargeKobo, 10)
+					payload["bill_customer_id"] = repayment.CustomerID
+					payload["bill_customer_name"] = repayment.CustomerName
+					a.wfAdvance(w, r, flow, "review", payload)
+					http.Redirect(w, r, "/w/"+flow.Token, http.StatusSeeOther)
+					return nil, nil
+				}
+				amount = repayment.AmountKobo
+				surcharge = repayment.SurchargeKobo
+				total = amount + surcharge
+			}
+		}
+		if amount <= 0 || total <= 0 {
+			return a.wfPageWithError(flow, page, "Amount is missing. Go back and try again."), nil
+		}
 		catID, _ := strconv.Atoi(flow.Payload["bill_category_id"])
 		billerID, _ := strconv.Atoi(flow.Payload["bill_biller_id"])
 		order, err := a.bills.CreateOrder(r.Context(), user, flow.Channel, user.WhatsAppNumber, store.BillOrderView{
@@ -654,17 +817,26 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 			BillerID: billerID, BillerName: flow.Payload["bill_biller_name"],
 			ItemID: flow.Payload["bill_item_code"], ItemName: flow.Payload["bill_item_name"],
 			PaymentCode: flow.Payload["bill_payment_code"],
-			CustomerID: flow.Payload["bill_customer_id"], CustomerName: flow.Payload["bill_customer_name"],
+			CustomerID:  flow.Payload["bill_customer_id"], CustomerName: flow.Payload["bill_customer_name"],
 			AmountKobo: amount, SurchargeKobo: surcharge, TotalKobo: total,
 			Currency: "NGN", IsAmountFixed: flow.Payload["bill_is_amount_fixed"] == "true",
 		})
-		if err != nil { return a.wfPageWithError(flow, page, "The bill order could not be created: "+err.Error()), nil }
+		if err != nil {
+			return a.wfPageWithError(flow, page, "The bill order could not be created: "+err.Error()), nil
+		}
 		payment, _, err := a.bills.CreatePaymentForOrder(r.Context(), user, order, method, flow.Channel, user.WhatsAppNumber)
-		if err != nil { return a.wfAllowancePageError(flow, page, err), nil }
-		if err := a.wfRoutePayment(w, r, flow, payment, method); err != nil { return a.wfRoutePaymentFailed(r, flow, user, err) }
+		if err != nil {
+			return a.wfAllowancePageError(flow, page, err), nil
+		}
+		if err := a.wfRoutePayment(w, r, flow, payment, method); err != nil {
+			return a.wfRoutePaymentFailed(r, flow, user, err)
+		}
 		return nil, nil
 	case "checkout", "done":
-		if action == "change_method" { a.wfChangeMethod(w, r, flow); return nil, nil }
+		if action == "change_method" {
+			a.wfChangeMethod(w, r, flow)
+			return nil, nil
+		}
 		http.Redirect(w, r, "/w/"+flow.Token, http.StatusSeeOther)
 		return nil, nil
 	}

@@ -184,7 +184,7 @@ var wfFlowLayouts = map[string]wfFlowLayout{
 	service.WebFlowPay:              {[]string{"Pay"}, map[string]int{"": 0, "merchant": 0, "item": 0, "qty": 0, "custom_fields": 0, "amount": 0, "review": 0, "checkout": 0, "done": 0}},
 	service.WebFlowPayInvoice:       {[]string{"Pay"}, map[string]int{"": 0, "amount": 0, "review": 0, "checkout": 0, "done": 0}},
 	service.WebFlowThriftContribute: {[]string{"Pay"}, map[string]int{"": 0, "group": 0, "review": 0, "checkout": 0, "done": 0}},
-	service.WebFlowData:             {[]string{"Pay"}, map[string]int{"": 0, "network": 0, "plan": 0, "phone": 0, "review": 0, "checkout": 0, "done": 0}},
+	service.WebFlowData:             {[]string{"Pay"}, map[string]int{"": 0, "category": 0, "biller": 0, "item": 0, "customer": 0, "network": 0, "plan": 0, "phone": 0, "review": 0, "checkout": 0, "done": 0}},
 	service.WebFlowTopup:            {[]string{"Pay"}, map[string]int{"": 0, "amount": 0, "review": 0, "checkout": 0, "done": 0}},
 	service.WebFlowIndividualPay:    {[]string{"Recipient", "Pay"}, map[string]int{"": 0, "phone": 0, "amount": 1, "bank": 1, "bank_pick": 1, "account": 1, "review": 1, "checkout": 1, "done": 1}},
 	// KYC / onboarding: identity and profile setup walk the same shell.
@@ -349,7 +349,11 @@ func (a *App) webFlowPage(w http.ResponseWriter, r *http.Request) {
 	}
 	a.wfPrefillMediaValues(&page, flow)
 	a.wfDecorate(&page, flow)
-	a.renderStatus(w, "webflow.html", page, http.StatusOK)
+	templateName := "webflow.html"
+	if flow.FlowType == service.WebFlowUserProfile {
+		templateName = "user_profile.html"
+	}
+	a.renderStatus(w, templateName, page, http.StatusOK)
 }
 
 // webFlowSubmit advances a web flow (POST). Step handlers either save

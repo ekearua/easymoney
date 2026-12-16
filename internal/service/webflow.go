@@ -36,6 +36,7 @@ const (
 	WebFlowMerchantRegister  = "merchant_register"
 	WebFlowKYBRequest        = "kyb_request"
 	WebFlowMyDetails         = "my_details"
+	WebFlowUserProfile       = "user_profile"
 	WebFlowMerchantHub       = "merchant_hub"
 	WebFlowThriftHub         = "thrift_hub"
 )
@@ -71,7 +72,7 @@ var webFlowCatalog = map[string]webFlowMeta{
 // FSM (Telegram by rollout decision, TikTok because its DMs restrict external
 // link buttons), per config, per-flow override allowed.
 func (s *ConversationService) WebFlowEnabled(channel, flowType string) bool {
-	if !s.cfg.WebFlowsEnabled {
+	if !s.cfg.WebFlowsEnabled && !(flowType == WebFlowOnboard && s.cfg.InterswitchWalletsEnabled) {
 		return false
 	}
 	switch channel {
@@ -99,8 +100,8 @@ func (s *ConversationService) WebFlowEnabled(channel, flowType string) bool {
 
 func telegramWebFlowAllowed(flowType string) bool {
 	switch flowType {
-	case WebFlowData, WebFlowMyDetails, WebFlowMerchantHub, WebFlowThriftHub,
-		WebFlowPay, WebFlowIndividualPay, WebFlowInvoiceCreate, WebFlowTopup,
+	case WebFlowData, WebFlowMyDetails, WebFlowUserProfile, WebFlowMerchantHub, WebFlowThriftHub,
+		WebFlowIndividualPay, WebFlowInvoiceCreate, WebFlowTopup, WebFlowOnboard,
 		WebFlowThriftCreate, WebFlowThriftJoin, WebFlowThriftContribute,
 		WebFlowMerchantRegister, WebFlowKYBRequest, WebFlowPayInvoice, WebFlowIndividualUpgrade:
 		return true

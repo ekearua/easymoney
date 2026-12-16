@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"whatsapp-payment-demo/internal/domain"
 	"whatsapp-payment-demo/internal/ports"
 	"whatsapp-payment-demo/internal/store"
@@ -30,8 +32,12 @@ func (s *BillService) SetProviderName(name string) {
 		s.providerName = name
 	}
 }
-func (s *BillService) SetInterswitchReferencePrefix(prefix string) { s.interswitchReferencePrefix = strings.TrimSpace(prefix) }
-func (s *BillService) SetItemAmountUnit(unit string)               { s.itemAmountUnit = strings.ToLower(strings.TrimSpace(unit)) }
+func (s *BillService) SetInterswitchReferencePrefix(prefix string) {
+	s.interswitchReferencePrefix = strings.TrimSpace(prefix)
+}
+func (s *BillService) SetItemAmountUnit(unit string) {
+	s.itemAmountUnit = strings.ToLower(strings.TrimSpace(unit))
+}
 
 func (s *BillService) ListCategories(ctx context.Context) ([]ports.BillCategory, error) {
 	if s.provider == nil {
@@ -175,6 +181,7 @@ func (s *BillService) ProcessFulfilments(ctx context.Context, limit int) error {
 			if err := s.store.CompleteBillOrderFulfilment(ctx, order.ID, domain.BillOrderFulfilled, result.ProviderReference, result.Token, result.Message); err != nil {
 				return err
 			}
+			s.rememberFulfilledBill(ctx, order)
 			_ = s.enqueueStatus(ctx, order, domain.BillOrderFulfilled, result.Message, result.Token)
 		case "failed":
 			msg := strings.TrimSpace(result.Message)
@@ -207,9 +214,148 @@ func (s *BillService) ApplyProviderResult(ctx context.Context, providerReference
 	}
 	view, changed, err := s.store.ApplyBillOrderProviderStatus(ctx, providerReference, target, "", message)
 	if err == nil && changed {
+		if target == domain.BillOrderFulfilled {
+			s.rememberFulfilledBill(ctx, order)
+		}
 		_ = s.enqueueStatus(ctx, order, target, message, "")
 	}
 	return view, changed, err
+}
+
+// rememberFulfilledBill saves the reusable identity of a successful bill.
+// Failures are deliberately ignored: saving is a convenience, never a reason
+// to hold a fulfilled payment. Provider tokens are never persisted here.
+func (s *BillService) rememberFulfilledBill(ctx context.Context, order store.BillOrderView) {
+	if s.store == nil || order.UserID == uuid.Nil {
+		return
+	}
+	_, _ = s.store.UpsertSavedBill(ctx, store.SavedBillView{
+		UserID:        order.UserID,
+		Provider:      s.providerName,
+		CategoryID:    order.CategoryID,
+		CategoryName:  order.CategoryName,
+		BillerID:      order.BillerID,
+		BillerName:    order.BillerName,
+		ItemID:        order.ItemID,
+		ItemName:      order.ItemName,
+		PaymentCode:   order.PaymentCode,
+		CustomerID:    order.CustomerID,
+		CustomerName:  order.CustomerName,
+		CustomerField: "",
+	})
+}
+
+// SavedBillRepayment is the live, fail-closed input for paying a saved bill
+// again. Every amount and surcharge is refreshed from the provider at repayment
+// time; the saved record supplies only stable identity and the customer ID.
+type SavedBillRepayment struct {
+	Bill          store.SavedBillView
+	CategoryName  string
+	BillerName    string
+	ItemName      string
+	AmountKobo    int64
+	SurchargeKobo int64
+	TotalKobo     int64
+	CustomerID    string
+	CustomerName  string
+}
+
+// SavedBillRepaymentInput carries explicit overrides supplied by the caller.
+// An empty CustomerID means the saved bill's customer is used.
+type SavedBillRepaymentInput struct {
+	CustomerID string
+	AmountKobo int64
+}
+
+// PrepareSavedBillRepayment verifies that a saved bill is still payable and
+// returns its current price and validated customer. It never uses saved amount
+// or saved customer details: unknown amount units, a missing item, and an
+// invalid/unconfirmed customer all fail closed.
+func (s *BillService) PrepareSavedBillRepayment(ctx context.Context, userID, savedBillID uuid.UUID, input SavedBillRepaymentInput) (SavedBillRepayment, error) {
+	if s.provider == nil {
+		return SavedBillRepayment{}, errors.New("bill provider is not configured")
+	}
+	bill, err := s.store.SavedBillByID(ctx, userID, savedBillID)
+	if err != nil {
+		return SavedBillRepayment{}, err
+	}
+	customerID := strings.TrimSpace(input.CustomerID)
+	if customerID == "" {
+		customerID = strings.TrimSpace(bill.CustomerID)
+	}
+	if customerID == "" {
+		return SavedBillRepayment{}, errors.New("saved bill customer is missing")
+	}
+	items, err := s.ListItems(ctx, bill.BillerID)
+	if err != nil {
+		return SavedBillRepayment{}, err
+	}
+	var item ports.BillItem
+	found := false
+	for _, candidate := range items {
+		if candidate.ID == bill.ItemID || candidate.PaymentCode == bill.PaymentCode {
+			item = candidate
+			found = true
+			break
+		}
+	}
+	if !found {
+		return SavedBillRepayment{}, errors.New("this bill item is no longer available")
+	}
+	paymentCode := strings.TrimSpace(item.PaymentCode)
+	if paymentCode == "" {
+		paymentCode = strings.TrimSpace(bill.PaymentCode)
+	}
+	if paymentCode == "" {
+		return SavedBillRepayment{}, errors.New("this bill cannot be paid right now")
+	}
+	validation, err := s.ValidateCustomer(ctx, paymentCode, customerID)
+	if err != nil {
+		return SavedBillRepayment{}, err
+	}
+	customerName := strings.TrimSpace(validation.CustomerName)
+	if customerName == "" {
+		return SavedBillRepayment{}, errors.New("customer could not be confirmed")
+	}
+	amount := item.AmountKobo
+	if !item.IsAmountFixed {
+		amount = input.AmountKobo
+	}
+	if amount <= 0 {
+		return SavedBillRepayment{}, errors.New("enter an amount greater than zero")
+	}
+	if item.SurchargeKobo < 0 {
+		return SavedBillRepayment{}, errors.New("this bill cannot be paid right now")
+	}
+	categoryName := strings.TrimSpace(bill.CategoryName)
+	if all, err := s.ListCategories(ctx); err == nil {
+		for _, category := range all {
+			if category.ID == bill.CategoryID {
+				categoryName = category.Name
+				break
+			}
+		}
+	}
+	billerName := strings.TrimSpace(bill.BillerName)
+	if all, err := s.ListBillers(ctx, bill.CategoryID); err == nil {
+		for _, biller := range all {
+			if biller.ID == bill.BillerID {
+				billerName = biller.Name
+				break
+			}
+		}
+	}
+	return SavedBillRepayment{
+		Bill:          bill,
+		CategoryName:  categoryName,
+		BillerName:    billerName,
+		ItemName:      strings.TrimSpace(item.Name),
+		AmountKobo:    amount,
+		SurchargeKobo: item.SurchargeKobo,
+		TotalKobo:     amount + item.SurchargeKobo,
+		CustomerID:    customerID,
+		CustomerName:  customerName,
+	}, nil
 }
 
 func mapBillProviderStatus(status string) domain.BillOrderStatus {

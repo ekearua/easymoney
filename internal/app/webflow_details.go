@@ -15,6 +15,33 @@ import (
 // page. There are no fields and no actions — tapping the link views the
 // details and returns to the chat. A POST to this page (only a fabricated
 // client sends one) re-renders the same page.
+// wfUserProfileStep renders the dedicated user profile page data. It reuses the
+// account summary so chat and browser stay in sync.
+func (a *App) wfUserProfileStep(r *http.Request, flow store.WebFlow, user store.User) (webFlowPage, error) {
+	page := a.wfPage(flow)
+	page.Title = "Your profile"
+	page.Intro = "Your Faya account, wallet, and saved bills."
+	summary := a.conversation.MyDetailsSummaryOf(r.Context(), user)
+	review := make([]webFlowLine, 0, 8)
+	review = append(review,
+		webFlowLine{Term: "Name", Desc: summary.Name},
+		webFlowLine{Term: "WhatsApp", Desc: summary.Phone},
+		webFlowLine{Term: "Email", Desc: summary.Email},
+		webFlowLine{Term: "Tier", Desc: summary.Tier},
+		webFlowLine{Term: "Account level", Desc: summary.AccountLevel},
+		webFlowLine{Term: "Wallet status", Desc: summary.WalletStatus},
+		webFlowLine{Term: "Wallet balance", Desc: summary.WalletBalance},
+	)
+	page.Review = review
+	page.Done = false
+	return page, nil
+}
+
+func (a *App) wfUserProfileSubmit(w http.ResponseWriter, r *http.Request, flow store.WebFlow, user store.User, action string) (*webFlowPage, error) {
+	page := a.wfPage(flow)
+	return &page, nil
+}
+
 func (a *App) wfMyDetailsStep(r *http.Request, flow store.WebFlow, user store.User) (webFlowPage, error) {
 	page := a.wfPage(flow)
 	page.Title = "Your Faya details"
