@@ -78,6 +78,7 @@ type App struct {
 	whatsapp              *whatsapp.Client
 	payments              *service.PaymentService
 	data                  *service.DataService
+	bills                 *service.BillService
 	conversation          *service.ConversationService
 	templates             *template.Template
 	limiter               *loginLimiter
@@ -254,6 +255,10 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	if dataProviderName == "interswitch" {
 		dataService.SetInterswitchReferencePrefix(cfg.InterswitchVTUReferencePrefix)
 	}
+	billService := service.NewBillService(repository, paymentService, interswitchClient)
+	billService.SetProviderName("interswitch")
+	billService.SetInterswitchReferencePrefix(cfg.InterswitchVTUReferencePrefix)
+	billService.SetItemAmountUnit(cfg.InterswitchVTUItemAmountUnit)
 	var identityVerifier ports.IdentityVerifier
 	identityProviderName := "ninbvnportal"
 	switch strings.ToLower(cfg.IdentityProvider) {
@@ -614,6 +619,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		telegram: telegramClient, instagram: instagramClient, facebookmessenger: facebookMessengerClient, tiktok: tiktokClient, x: xClient,
 		whatsapp: whatsappClient, payments: paymentService,
 		data:         dataService,
+		bills:        billService,
 		conversation: convo,
 		templates:    templates, limiter: newLoginLimiter(), totpKey: totpKey,
 		rateLimiter: rateLimiter, rateClose: rateClose, sanctionsScreener: sanctionsScreener, screeningProviderName: screeningProviderName,

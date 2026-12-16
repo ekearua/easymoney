@@ -53,7 +53,7 @@ var webFlowCatalog = map[string]webFlowMeta{
 	WebFlowThriftCreate:      {intro: "Set up a thrift contribution group in your browser.", label: "Create thrift"},
 	WebFlowThriftJoin:        {intro: "Join a thrift contribution group in your browser.", label: "Join thrift"},
 	WebFlowThriftContribute:  {intro: "Pay your thrift contribution in your browser.", label: "Pay contribution"},
-	WebFlowData:              {intro: "Buy mobile data — pick a network and plan in your browser.", label: "Buy data"},
+	WebFlowData:              {intro: "Airtime, data, and bills — choose a category, provider, and item in your browser.", label: "Airtime/Data/Bills"},
 	WebFlowIndividualPay:     {intro: "Send money to a Nigerian bank account in your browser.", label: "Send money"},
 	WebFlowTopup:             {intro: "Top up your Xego wallet in your browser.", label: "Top up"},
 	WebFlowOnboard:           {intro: "Finish setting up your Xego profile in your browser.", label: "Complete profile"},
@@ -75,8 +75,8 @@ func (s *ConversationService) WebFlowEnabled(channel, flowType string) bool {
 		return false
 	}
 	switch channel {
-	case ChannelWhatsApp, ChannelInstagram, ChannelFacebookMessenger, ChannelX:
-		// full webflow support
+	case ChannelWhatsApp, ChannelInstagram, ChannelFacebookMessenger, ChannelX, ChannelTikTok:
+		// web-link capable channels (TikTok included for Airtime/Data/Bills link flow)
 	case ChannelTelegram:
 		// Telegram keeps chat FSM by default (free messaging), but selected flows
 		// can open webpages where requested.

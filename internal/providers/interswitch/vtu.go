@@ -76,7 +76,7 @@ type vtuCustomerValidationResponse struct {
 
 // FulfilData purchases a fixed-price airtime/data item through Quickteller v5.
 // ProviderSKU is its paymentCode, and ProviderReference is the pre-persisted
-// 12-digit request reference used for idempotency and later status queries.
+// request reference used for idempotency and later status queries.
 func (c *Client) FulfilData(ctx context.Context, request ports.DataFulfilmentRequest) (ports.DataFulfilmentResult, error) {
 	paymentCode := strings.TrimSpace(request.ProviderSKU)
 	if err := c.ValidateDataPlan(request.PlanCode, paymentCode, request.AmountKobo); err != nil {
@@ -88,7 +88,7 @@ func (c *Client) FulfilData(ctx context.Context, request ports.DataFulfilmentReq
 	}
 	requestReference := strings.TrimSpace(request.ProviderReference)
 	if !validVTURequestReference(requestReference) {
-		return ports.DataFulfilmentResult{}, errors.New("interswitch VTU: a persisted 12-digit request reference is required")
+		return ports.DataFulfilmentResult{}, errors.New("interswitch VTU: a persisted request reference is required")
 	}
 	amount := strconv.FormatInt(request.AmountKobo, 10)
 	if request.AmountKobo <= 0 {
@@ -214,42 +214,40 @@ func normalizeVTURechargeResult(resp vtuRechargeResponse) (status, message strin
 	msg := firstNonEmptyVTU(desc, group, code)
 	switch {
 	case group == "FAILED" || group == "FAILURE":
-		return "failed", msg
+		return "failed", firstNonEmptyVTU(msg, "provider rejected the request")
 	case isVTUPendingCode(code) || group == "PENDING":
-		return "pending", msg
-	case code == "90000" || group == "SUCCESSFUL":
+		return "pending", firstNonEmptyVTU(msg, "awaiting provider confirmation")
+	case code == "90000" && (group == "SUCCESSFUL" || group == ""):
 		if isPendingDescription(desc) {
-			return "pending", msg
+			return "pending", firstNonEmptyVTU(msg, "awaiting provider confirmation")
 		}
-		return "fulfilled", msg
+		return "fulfilled", firstNonEmptyVTU(msg, "successful")
+	case code == "" && group == "" && desc == "":
+		return "pending", "awaiting provider confirmation"
 	default:
-		return "pending", firstNonEmptyVTU(msg, "awaiting recharge status")
+		return "failed", firstNonEmptyVTU(msg, "provider returned a non-success response")
 	}
 }
 
 func normalizeVTUQueryResult(resp vtuQueryResponse) (status, message string) {
-	s := strings.ToLower(strings.TrimSpace(resp.Status))
 	code := strings.TrimSpace(firstNonEmptyVTU(resp.TransactionResponseCode, resp.ResponseCode))
 	group := strings.ToUpper(strings.TrimSpace(resp.ResponseCodeGrouping))
 	desc := strings.TrimSpace(resp.ResponseDescription)
-	msg := firstNonEmptyVTU(desc, strings.TrimSpace(resp.Status), group, code)
-	switch s {
-	case "complete", "completed", "successful", "success", "fulfilled", "delivered":
-		return "fulfilled", msg
-	case "pending", "processing", "in progress", "queued", "initiated":
-		return "pending", msg
-	case "failed", "reversed", "cancelled", "canceled", "declined", "rejected":
-		return "failed", msg
-	}
+	msg := firstNonEmptyVTU(desc, group, code)
 	switch {
 	case group == "FAILED" || group == "FAILURE":
-		return "failed", msg
-	case code == "90000" && (group == "" || group == "SUCCESSFUL"):
-		return "fulfilled", msg
+		return "failed", firstNonEmptyVTU(msg, "provider returned a failed status")
 	case isVTUPendingCode(code) || group == "PENDING":
-		return "pending", msg
+		return "pending", firstNonEmptyVTU(msg, "awaiting provider confirmation")
+	case code == "90000" && (group == "SUCCESSFUL" || group == ""):
+		if isPendingDescription(desc) {
+			return "pending", firstNonEmptyVTU(msg, "awaiting provider confirmation")
+		}
+		return "fulfilled", firstNonEmptyVTU(msg, "successful")
+	case code == "" && group == "" && desc == "":
+		return "pending", "awaiting provider confirmation"
 	default:
-		return "pending", firstNonEmptyVTU(msg, "awaiting recharge status")
+		return "failed", firstNonEmptyVTU(msg, "provider returned a non-success response")
 	}
 }
 
@@ -283,15 +281,25 @@ func messageWithRef(message, txnRef string) string {
 }
 
 func validVTURequestReference(reference string) bool {
-	if len(reference) != 12 {
+	reference = strings.TrimSpace(reference)
+	switch len(reference) {
+	case 12:
+		for _, r := range reference {
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+		return true
+	case 16:
+		for _, r := range reference {
+			if (r < '0' || r > '9') && (r < 'A' || r > 'Z') && (r < 'a' || r > 'z') {
+				return false
+			}
+		}
+		return true
+	default:
 		return false
 	}
-	for _, digit := range reference {
-		if digit < '0' || digit > '9' {
-			return false
-		}
-	}
-	return true
 }
 
 func validVTUPaymentCode(paymentCode string) bool {

@@ -29,8 +29,8 @@ func NewDataService(repository *store.Store, payments *PaymentService, provider 
 	return &DataService{store: repository, payments: payments, provider: provider}
 }
 
-// SetInterswitchReferencePrefix configures the four-digit Quickteller prefix
-// and enables write-ahead request-reference allocation for Interswitch orders.
+// SetInterswitchReferencePrefix configures the Quickteller request-reference
+// prefix and enables write-ahead request-reference allocation for Interswitch orders.
 func (s *DataService) SetInterswitchReferencePrefix(prefix string) {
 	s.interswitchReferencePrefix = strings.TrimSpace(prefix)
 	s.requiresInterswitchReference = true
@@ -255,11 +255,12 @@ func mapProviderDataStatus(status string) domain.DataOrderStatus {
 }
 
 func validInterswitchReferencePrefix(prefix string) bool {
+	prefix = strings.TrimSpace(prefix)
 	if len(prefix) != 4 {
 		return false
 	}
-	for _, digit := range prefix {
-		if digit < '0' || digit > '9' {
+	for _, r := range prefix {
+		if (r < '0' || r > '9') && (r < 'A' || r > 'Z') && (r < 'a' || r > 'z') {
 			return false
 		}
 	}

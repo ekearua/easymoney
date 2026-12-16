@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -309,26 +310,40 @@ func (s *Store) ReplaceDataPlansFromProvider(ctx context.Context, networkCodes [
 	return nil
 }
 
-// NextInterswitchDataReference reserves a monotonically unique 12-digit
-// Quickteller request reference with the configured four-digit merchant prefix.
+// NextInterswitchDataReference reserves a unique Quickteller request reference.
+// Format: 4-char configured prefix + 12 uppercase alphanumeric chars (16 chars).
+// It is used for both data and bills and is safe to retry on collision.
 func (s *Store) NextInterswitchDataReference(ctx context.Context, prefix string) (string, error) {
+	prefix = strings.TrimSpace(prefix)
 	if len(prefix) != 4 {
-		return "", fmt.Errorf("interswitch VTU: request-reference prefix must be four digits")
+		return "", fmt.Errorf("interswitch VTU: request-reference prefix must be four characters")
 	}
-	for _, digit := range prefix {
-		if digit < '0' || digit > '9' {
-			return "", fmt.Errorf("interswitch VTU: request-reference prefix must be four digits")
+	for _, r := range prefix {
+		if (r < '0' || r > '9') && (r < 'A' || r > 'Z') && (r < 'a' || r > 'z') {
+			return "", fmt.Errorf("interswitch VTU: request-reference prefix must be alphanumeric")
 		}
 	}
+	prefix = strings.ToUpper(prefix)
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	for attempt := 0; attempt < 1000; attempt++ {
-		var suffix int64
-		if err := s.pool.QueryRow(ctx, `SELECT nextval('data_order_provider_reference_seq')`).Scan(&suffix); err != nil {
-			return "", fmt.Errorf("interswitch VTU: reserve request reference: %w", err)
+		suffix := make([]byte, 12)
+		if _, err := rand.Read(suffix); err != nil {
+			return "", fmt.Errorf("interswitch VTU: generate request reference: %w", err)
 		}
-		reference := fmt.Sprintf("%s%08d", prefix, suffix)
+		for i := range suffix {
+			suffix[i] = alphabet[int(suffix[i])%len(alphabet)]
+		}
+		reference := prefix + string(suffix)
 		var exists bool
-		if err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM data_orders WHERE provider_reference=$1)`, reference).Scan(&exists); err != nil {
-			return "", fmt.Errorf("interswitch VTU: check request reference uniqueness: %w", err)
+		if err := s.pool.QueryRow(ctx, `
+			SELECT (
+				EXISTS(SELECT 1 FROM data_orders WHERE provider_reference=$1)
+				OR EXISTS(SELECT 1 FROM bill_orders WHERE provider_reference=$1)
+			)`, reference).Scan(&exists); err != nil {
+			// bill_orders may not exist on old DBs before migration; fall back to data_orders-only check.
+			if err2 := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM data_orders WHERE provider_reference=$1)`, reference).Scan(&exists); err2 != nil {
+				return "", fmt.Errorf("interswitch VTU: check request reference uniqueness: %w", err)
+			}
 		}
 		if !exists {
 			return reference, nil

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestNextInterswitchDataReferenceUsesUniqueTwelveDigitValues(t *testing.T) {
+func TestNextInterswitchDataReferenceUsesUniqueSixteenCharValues(t *testing.T) {
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
 	if databaseURL == "" {
 		t.Skip("set TEST_DATABASE_URL to run PostgreSQL integration tests")
@@ -31,19 +31,19 @@ func TestNextInterswitchDataReferenceUsesUniqueTwelveDigitValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, reference := range []string{first, second} {
-		if len(reference) != 12 || !strings.HasPrefix(reference, "1453") {
+		if len(reference) != 16 || !strings.HasPrefix(reference, "1453") {
 			t.Fatalf("invalid provider reference %q", reference)
 		}
-		for _, digit := range reference {
-			if digit < '0' || digit > '9' {
-				t.Fatalf("provider reference is not numeric: %q", reference)
+		for _, r := range reference {
+			if (r < '0' || r > '9') && (r < 'A' || r > 'Z') {
+				t.Fatalf("provider reference is not uppercase alphanumeric: %q", reference)
 			}
 		}
 	}
 	if first == second {
 		t.Fatalf("provider reference sequence repeated %q", first)
 	}
-	if _, err := repository.NextInterswitchDataReference(ctx, "14A3"); err == nil {
-		t.Fatal("expected non-numeric prefix to be rejected")
+	if _, err := repository.NextInterswitchDataReference(ctx, "14A!"); err == nil {
+		t.Fatal("expected invalid prefix to be rejected")
 	}
 }

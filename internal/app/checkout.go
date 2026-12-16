@@ -238,13 +238,17 @@ func (a *App) renderHostedCheckout(w http.ResponseWriter, r *http.Request, payme
 	if order, err := a.store.DataOrderByPaymentID(r.Context(), payment.ID); err == nil {
 		dataOrder = &order
 	}
+	var billOrder *store.BillOrderView
+	if order, err := a.store.BillOrderByPaymentID(r.Context(), payment.ID); err == nil {
+		billOrder = &order
+	}
 	var thrift *store.ThriftContributionView
 	if view, err := a.store.ThriftContributionByPaymentID(r.Context(), payment.ID); err == nil {
 		thrift = &view
 	}
 	a.renderStatus(w, "checkout.html", map[string]any{
 		"AppName": a.cfg.AppName, "Payment": payment, "Invoice": invoice,
-		"DataOrder": dataOrder, "Thrift": thrift, "BaseURL": a.cfg.BaseURL,
+		"DataOrder": dataOrder, "BillOrder": billOrder, "Thrift": thrift, "BaseURL": a.cfg.BaseURL,
 		"WhatsAppDeepLink": a.whatsappDeepLink(),
 	}, status)
 }
@@ -345,6 +349,10 @@ func (a *App) receipt(w http.ResponseWriter, r *http.Request) {
 	if order, err := a.store.DataOrderByPaymentID(r.Context(), payment.ID); err == nil {
 		dataOrder = &order
 	}
+	var billOrder *store.BillOrderView
+	if order, err := a.store.BillOrderByPaymentID(r.Context(), payment.ID); err == nil {
+		billOrder = &order
+	}
 	var invoice *store.InvoiceView
 	if view, err := a.store.InvoiceByPaymentID(r.Context(), payment.ID); err == nil {
 		invoice = &view
@@ -358,7 +366,7 @@ func (a *App) receipt(w http.ResponseWriter, r *http.Request) {
 		scanToken = &view
 	}
 	a.render(w, "receipt.html", map[string]any{
-		"AppName": a.cfg.AppName, "Payment": payment, "DataOrder": dataOrder,
+		"AppName": a.cfg.AppName, "Payment": payment, "DataOrder": dataOrder, "BillOrder": billOrder,
 		"Invoice": invoice, "Thrift": thrift, "ScanToken": scanToken, "BaseURL": a.cfg.BaseURL,
 		"WhatsAppDeepLink": a.whatsappDeepLink(),
 	})

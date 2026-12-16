@@ -62,6 +62,7 @@ func (a *App) runWorkers(ctx context.Context) {
 			a.dispatch(ctx, a.workerPools.webhook, "vtpass_webhooks", a.processVTPassWebhooks)
 			a.dispatch(ctx, a.workerPools.webhook, "merchant_webhooks", a.processMerchantWebhooks)
 			a.dispatch(ctx, a.workerPools.data, "data_fulfilments", a.processDataFulfilments)
+			a.dispatch(ctx, a.workerPools.data, "bill_fulfilments", a.processBillFulfilments)
 			a.dispatch(ctx, nil, "outbox", a.deliverOutbox)
 			a.dispatch(ctx, a.workerPools.misc, "expire_checkouts", a.expireCheckouts)
 			a.dispatch(ctx, a.workerPools.misc, "expire_remittances", a.expireRemittances)
@@ -375,6 +376,15 @@ func (a *App) processPendingPaymentHooks(ctx context.Context) {
 func (a *App) processDataFulfilments(ctx context.Context) {
 	if err := a.data.ProcessFulfilments(ctx, 20); err != nil {
 		a.logger.WarnContext(ctx, "process data fulfilments", "error", err)
+	}
+}
+
+func (a *App) processBillFulfilments(ctx context.Context) {
+	if a.bills == nil {
+		return
+	}
+	if err := a.bills.ProcessFulfilments(ctx, 20); err != nil {
+		a.logger.WarnContext(ctx, "process bill fulfilments", "error", err)
 	}
 }
 

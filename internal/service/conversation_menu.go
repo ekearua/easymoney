@@ -103,20 +103,12 @@ func (s *ConversationService) handleMenu(ctx context.Context, channel, recipient
 		return s.sendWalletMenu(ctx, channel, recipient, user)
 	case "cash out", "cashout", "withdraw", "withdraw to bank", "send to bank", "bank withdrawal", "wallet_cash_out", "menu_withdraw":
 		return s.startWalletCashOut(ctx, channel, recipient, user, session)
-	case "data", "menu_buy_data", "buy data":
-		if s.WebFlowEnabled(channel, WebFlowData) {
-			intro := ""
-			if channel == ChannelTelegram {
-				intro = "Buy data on a web page (Telegram): pick network, plan, and phone number there. Reply here anytime if you need help."
-			}
-			return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowData, intro, "", nil)
+	case "data", "menu_buy_data", "buy data", "airtime", "bills", "bill", "pay bills", "buy airtime":
+		intro := "Airtime, data, and bills — choose a category, provider, and item in your browser."
+		if channel == ChannelTelegram {
+			intro = "Airtime, data, and bills (web page): choose category, provider, and item there. Reply here anytime if you need help."
 		}
-		session.State = "select_data_network"
-		session.Data = map[string]string{}
-		if err := s.saveSession(ctx, session); err != nil {
-			return err
-		}
-		return s.sendDataNetworks(ctx, channel, recipient)
+		return s.StartWebFlow(ctx, channel, recipient, user, session, WebFlowData, intro, "Airtime/Data/Bills", nil)
 	case "register merchant", "register business", "merchant registration", "menu_register_merchant":
 		if !s.cfg.EmailConfirmationEnabled {
 			return s.sendText(ctx, channel, recipient, "Merchant registration is not accepting email-verified requests right now. Please try again later.")
@@ -323,7 +315,7 @@ func mainMenuRows() []ports.InteractiveRow {
 		{ID: "menu_pay", Title: "Pay", Description: "A merchant"},
 		{ID: "menu_pay_individual", Title: "Send money", Description: "To a person"},
 		{ID: "menu_fund_wallet", Title: "Wallet", Description: "Add or withdraw"},
-		{ID: "menu_buy_data", Title: "Buy data"},
+		{ID: "menu_buy_data", Title: "Airtime/Data/Bills"},
 		{ID: "menu_merchant_services", Title: "Merchant tools", Description: "Register, invoices"},
 		{ID: "menu_thrift_services", Title: "Thrift", Description: "Groups and contributions"},
 		{ID: "menu_my_details", Title: "My account", Description: "History and limits"},

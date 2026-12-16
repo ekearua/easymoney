@@ -168,6 +168,75 @@ type DataPlanValidator interface {
 	ValidateDataPlan(string, string, int64) error
 }
 
+// BillCategory is a Quickteller service category.
+type BillCategory struct {
+	ID          int
+	Name        string
+	Description string
+}
+
+// BillBiller is a biller/service within a category.
+type BillBiller struct {
+	ID             int
+	Name           string
+	ShortName      string
+	CustomerField1 string
+	CurrencyCode   string
+	AmountType     int
+	CategoryID     int
+	CategoryName   string
+}
+
+// BillItem is a payment option/item for a biller.
+type BillItem struct {
+	ID            string
+	Name          string
+	Code          string
+	AmountKobo    int64
+	IsAmountFixed bool
+	PaymentCode   string
+	AmountType    int
+	CurrencyCode  string
+	SurchargeKobo int64
+}
+
+// BillCustomerValidation is the confirmed customer identity for a bill item.
+type BillCustomerValidation struct {
+	CustomerID   string
+	CustomerName string
+	Raw          map[string]string
+}
+
+// BillFulfilmentRequest is a generic Quickteller bill/data payment request.
+type BillFulfilmentRequest struct {
+	PaymentCode       string
+	CustomerID        string
+	CustomerMobile    string
+	CustomerEmail     string
+	AmountKobo        int64
+	RequestReference  string
+	ProviderReference string
+}
+
+// BillFulfilmentResult is the normalized outcome of a bill payment/query.
+type BillFulfilmentResult struct {
+	ProviderReference string
+	Status            string
+	Message           string
+	Token             string
+	Raw               map[string]string
+}
+
+// BillProvider exposes Quickteller category/biller/item/validate/pay/query.
+type BillProvider interface {
+	ListBillCategories(context.Context) ([]BillCategory, error)
+	ListBillBillers(context.Context, int) ([]BillBiller, error)
+	ListBillItems(context.Context, int) ([]BillItem, error)
+	ValidateBillCustomer(ctx context.Context, paymentCode, customerID string) (BillCustomerValidation, error)
+	PayBill(context.Context, BillFulfilmentRequest) (BillFulfilmentResult, error)
+	CheckBillStatus(context.Context, string) (BillFulfilmentResult, error)
+}
+
 // IdentityVerificationRequest contains the customer details sent to an
 // identity verification provider.
 type IdentityVerificationRequest struct {

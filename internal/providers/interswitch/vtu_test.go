@@ -101,7 +101,7 @@ func TestFulfilDataRejected(t *testing.T) {
 	}
 }
 
-func TestNormalizeVTURechargeResultKeepsUnknownAndIntermediateOutcomesPending(t *testing.T) {
+func TestNormalizeVTURechargeResultUsesResponseCodeGroupingOnly(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name     string
@@ -112,7 +112,8 @@ func TestNormalizeVTURechargeResultKeepsUnknownAndIntermediateOutcomesPending(t 
 		{name: "provider pending code despite successful grouping", response: vtuRechargeResponse{ResponseCode: "90009", ResponseCodeGrouping: "SUCCESSFUL"}, want: "pending"},
 		{name: "pending grouping", response: vtuRechargeResponse{ResponseCode: "10001", ResponseCodeGrouping: "PENDING"}, want: "pending"},
 		{name: "explicit failure", response: vtuRechargeResponse{ResponseCode: "90001", ResponseCodeGrouping: "FAILED"}, want: "failed"},
-		{name: "unknown response", response: vtuRechargeResponse{ResponseCode: "80000"}, want: "pending"},
+		{name: "unknown non-success response fails closed", response: vtuRechargeResponse{ResponseCode: "80000"}, want: "failed"},
+		{name: "empty response treated as pending", response: vtuRechargeResponse{}, want: "pending"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -188,7 +189,7 @@ func TestCheckDataStatusMapsQuicktellerStatusesConservatively(t *testing.T) {
 		{name: "successful grouping", code: "90000", group: "SUCCESSFUL", want: "fulfilled"},
 		{name: "failed grouping", status: "", code: "90001", group: "FAILED", want: "failed"},
 		{name: "pending response code", code: "90009", group: "SUCCESSFUL", want: "pending"},
-		{name: "unknown response remains pending", status: "NewStatus", code: "80000", want: "pending"},
+		{name: "unknown response fails closed", status: "NewStatus", code: "80000", group: "", want: "failed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -254,13 +255,13 @@ func TestValidateDataCustomerFailsClosedOnUnconfirmedResponse(t *testing.T) {
 	}
 }
 
-func TestFulfilDataRequiresPersistedTwelveDigitReference(t *testing.T) {
+func TestFulfilDataRequiresPersistedRequestReference(t *testing.T) {
 	t.Parallel()
 	client := New(Options{ClientID: "c", ClientSecret: "s", BaseURL: "http://localhost", TransferBaseURL: "http://localhost", TerminalID: "TERM1"})
 	_, err := client.FulfilData(context.Background(), ports.DataFulfilmentRequest{
 		RequestCode: "REQ-004", PlanCode: "ISW_MTN_10903", ProviderSKU: "10903", BeneficiaryPhone: "08031234567", AmountKobo: 100000,
 	})
-	if err == nil || !strings.Contains(err.Error(), "persisted 12-digit") {
+	if err == nil || !strings.Contains(err.Error(), "persisted request reference") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
@@ -276,19 +277,21 @@ func TestValidateDataPlanRejectsNonQuicktellerSKU(t *testing.T) {
 	}
 }
 
-func TestCheckDataStatusFailedReversed(t *testing.T) {
+func TestCheckDataStatusFailedByResponseCodeGrouping(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name   string
-		status string
+		name  string
+		code  string
+		group string
+		desc  string
 	}{
-		{"failed", "Failed"},
-		{"reversed", "Reversed"},
+		{"failed grouping", "90006", "FAILED", "Declined"},
+		{"failure grouping", "90020", "FAILURE", "Reversed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := newAPIServer(t, func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(vtuQueryResponse{RequestReference: "REF1", Status: tc.status, TransactionResponseCode: "90006"})
+				_ = json.NewEncoder(w).Encode(vtuQueryResponse{RequestReference: "REF1", TransactionResponseCode: tc.code, ResponseCodeGrouping: tc.group, ResponseDescription: tc.desc})
 			})
 			client := New(Options{ClientID: "c", ClientSecret: "s", BaseURL: srv.URL, TransferBaseURL: srv.URL, TerminalID: "TERM1"})
 			result, err := client.CheckDataStatus(context.Background(), "REF1")
