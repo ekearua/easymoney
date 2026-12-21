@@ -51,10 +51,11 @@ const (
 
 // Quickteller Service v5 hosts (transfers, name-enquiry, airtime/data recharge,
 // and related transactions) live on their own host, distinct from the API/requery
-// and checkout hosts. TEST uses the QA host; LIVE defaults to the documented
-// production host unless overridden via Options.TransferBaseURL.
+// and checkout hosts. TEST defaults to the sandbox host (pairs with the
+// passport-sandbox token). LIVE defaults to the documented production host.
+// Override with INTERSWITCH_TRANSFER_BASE_URL (e.g. QA host) when needed.
 const (
-	testTransferHost = "https://qa.interswitchng.com/quicktellerservice/api/v5"
+	testTransferHost = "https://sandbox.interswitchng.com/quicktellerservice/api/v5"
 	liveTransferHost = "https://interswitchng.com/quicktellerservice/api/v5"
 )
 
@@ -73,15 +74,12 @@ const (
 	liveVirtualAccountHost = "https://api.interswitchng.com"
 )
 
-// OAuth token (Passport) hosts. The legacy sandbox API host refuses Basic
-// credentials on /passport/oauth/token with 401 Bad credentials, so sandbox
-// direct-API calls (virtual accounts, transfers, refunds, VTU) must mint
-// tokens on the dedicated passport-sandbox host instead. LIVE has no
-// separate passport host, and any non-sandbox BaseURL (proxies, test
-// servers) keeps deriving the token URL from its own host.
+// OAuth token (Passport) hosts. Sandbox/test uses passport-sandbox; live
+// uses passport. An explicit INTERSWITCH_TOKEN_URL override still wins for
+// exotic setups.
 const (
 	testTokenHost      = "https://passport-sandbox.interswitchng.com"
-	sandboxAPIHost     = "https://sandbox.interswitchng.com"
+	liveTokenHost      = "https://passport.interswitchng.com"
 	merchantWalletHost = "https://merchant-wallet.k8.isw.la/merchant-wallet"
 )
 
@@ -188,12 +186,14 @@ func New(o Options) *Client {
 	}
 	tokenURL := strings.TrimRight(o.TokenURL, "/")
 	if tokenURL == "" {
-		// The sandbox API host cannot mint tokens; redirect to passport-sandbox.
-		// An explicit INTERSWITCH_TOKEN_URL still wins for exotic setups.
-		if baseURL == sandboxAPIHost {
+		// OAuth token (Passport) hosts are fixed per environment. Sandbox/test
+		// uses passport-sandbox; live uses passport. An explicit
+		// INTERSWITCH_TOKEN_URL still wins for exotic setups.
+		switch mode {
+		case "LIVE":
+			tokenURL = liveTokenHost + "/passport/oauth/token"
+		default:
 			tokenURL = testTokenHost + "/passport/oauth/token"
-		} else {
-			tokenURL = baseURL + "/passport/oauth/token"
 		}
 	}
 	c := &Client{

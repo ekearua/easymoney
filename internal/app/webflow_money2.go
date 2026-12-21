@@ -464,7 +464,12 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 	case "", "category":
 		cats, err := a.bills.ListCategories(r.Context())
 		if err != nil {
-			return page, err
+			a.logger.WarnContext(r.Context(), "web flow list bill categories failed", "flow", flow.ID, "error", err)
+			page.Title = "Airtime/Data/Bills"
+			page.Intro = "We couldn't load categories right now. Please try again."
+			page.Error = "Could not load categories right now."
+			page.Actions = []webFlowAction{{Kind: "link", Label: "Try again", URL: "/w/" + flow.Token}}
+			return page, nil
 		}
 		opts := make([]webFlowOption, 0, len(cats))
 		for _, cat := range cats {
@@ -495,7 +500,12 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 		catID, _ := strconv.Atoi(flow.Payload["bill_category_id"])
 		billers, err := a.bills.ListBillers(r.Context(), catID)
 		if err != nil {
-			return page, err
+			a.logger.WarnContext(r.Context(), "web flow list bill billers failed", "flow", flow.ID, "category_id", catID, "error", err)
+			page.Title = "Choose provider"
+			page.Intro = "We couldn't load providers right now. Please try again."
+			page.Error = "Could not load providers right now."
+			page.Actions = []webFlowAction{{Kind: "link", Label: "Try again", URL: "/w/" + flow.Token}, {Name: "back", Label: "Back"}}
+			return page, nil
 		}
 		opts := make([]webFlowOption, 0, len(billers))
 		for _, b := range billers {
@@ -518,7 +528,12 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 		billerID, _ := strconv.Atoi(flow.Payload["bill_biller_id"])
 		items, err := a.bills.ListItems(r.Context(), billerID)
 		if err != nil {
-			return page, err
+			a.logger.WarnContext(r.Context(), "web flow list bill items failed", "flow", flow.ID, "biller_id", billerID, "error", err)
+			page.Title = "Choose item"
+			page.Intro = "We couldn't load items right now. Please try again."
+			page.Error = "Could not load items right now."
+			page.Actions = []webFlowAction{{Kind: "link", Label: "Try again", URL: "/w/" + flow.Token}, {Name: "back", Label: "Back"}}
+			return page, nil
 		}
 		opts := make([]webFlowOption, 0, len(items))
 		for _, it := range items {

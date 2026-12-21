@@ -269,17 +269,22 @@ func webhookSignature(secret string, body []byte) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// The legacy sandbox API host refuses Basic credentials on /passport/oauth/token
-// (401 Bad credentials), so the client must mint sandbox tokens on the
-// passport-sandbox host — proven live when the DVA smoke first ran. Explicit
-// TokenURL and non-sandbox BaseURLs keep deriving from their own host.
-func TestTokenURLRedirectsSandboxToPassport(t *testing.T) {
+// OAuth token (Passport) hosts are fixed per environment: sandbox/test uses
+// passport-sandbox.interswitchng.com and live uses passport.interswitchng.com.
+// An explicit TokenURL override still wins.
+func TestTokenURLUsesPassportHostPerMode(t *testing.T) {
 	client := New(Options{BaseURL: "https://sandbox.interswitchng.com", Mode: "TEST"})
 	if got, want := client.token.tokenURL, "https://passport-sandbox.interswitchng.com/passport/oauth/token"; got != want {
 		t.Fatalf("sandbox token URL = %q, want %q", got, want)
 	}
+	// The QA API host used for VTU calls is not a token issuer; TEST mode must
+	// still mint tokens on the sandbox Passport host.
+	client = New(Options{BaseURL: "https://qa.interswitchng.com", Mode: "TEST"})
+	if got, want := client.token.tokenURL, "https://passport-sandbox.interswitchng.com/passport/oauth/token"; got != want {
+		t.Fatalf("QA/test token URL = %q, want %q", got, want)
+	}
 	client = New(Options{BaseURL: "https://webpay.live.interswitchng.com", Mode: "LIVE"})
-	if got, want := client.token.tokenURL, "https://webpay.live.interswitchng.com/passport/oauth/token"; got != want {
+	if got, want := client.token.tokenURL, "https://passport.interswitchng.com/passport/oauth/token"; got != want {
 		t.Fatalf("live token URL = %q, want %q", got, want)
 	}
 	client = New(Options{BaseURL: srv(), TokenURL: "https://passport.example.com/oauth/token"})

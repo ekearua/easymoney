@@ -182,7 +182,7 @@ func (a *App) wfMediaError(w http.ResponseWriter, r *http.Request, flow store.We
 	page, err := a.wfRenderStep(r, flow, user)
 	if err != nil {
 		a.logger.WarnContext(r.Context(), "web flow media error render failed", "flow", flow.ID, "error", err)
-		http.Error(w, "Something went wrong. Go back to WhatsApp and tap the link again.", http.StatusInternalServerError)
+		http.Error(w, "Something went wrong. Go back to your chat and tap the link again.", http.StatusInternalServerError)
 		return
 	}
 	a.wfPrefillMediaValues(&page, flow)

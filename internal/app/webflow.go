@@ -344,7 +344,7 @@ func (a *App) webFlowPage(w http.ResponseWriter, r *http.Request) {
 	page, err := a.wfRenderStep(r, flow, user)
 	if err != nil {
 		a.logger.WarnContext(r.Context(), "web flow render failed", "flow", flow.ID, "step", flow.Step, "error", err)
-		http.Error(w, "Something went wrong loading this page. Go back to WhatsApp and tap the link again.", http.StatusInternalServerError)
+		http.Error(w, "Something went wrong loading this page. Go back to your chat and tap the link again.", http.StatusInternalServerError)
 		return
 	}
 	a.wfPrefillMediaValues(&page, flow)

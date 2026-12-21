@@ -270,7 +270,7 @@ func (a *App) wfLocationError(w http.ResponseWriter, r *http.Request, flow store
 	page, err := a.wfRenderStep(r, flow, user)
 	if err != nil {
 		a.logger.WarnContext(r.Context(), "web flow location error render failed", "flow", flow.ID, "error", err)
-		http.Error(w, "Something went wrong. Go back to WhatsApp and tap the link again.", http.StatusInternalServerError)
+		http.Error(w, "Something went wrong. Go back to your chat and tap the link again.", http.StatusInternalServerError)
 		return
 	}
 	a.wfPrefillMediaValues(&page, flow)
