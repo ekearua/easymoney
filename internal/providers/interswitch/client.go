@@ -51,11 +51,11 @@ const (
 
 // Quickteller Service v5 hosts (transfers, name-enquiry, airtime/data recharge,
 // and related transactions) live on their own host, distinct from the API/requery
-// and checkout hosts. TEST defaults to the sandbox host (pairs with the
-// passport-sandbox token). LIVE defaults to the documented production host.
-// Override with INTERSWITCH_TRANSFER_BASE_URL (e.g. QA host) when needed.
+// and checkout hosts. TEST defaults to the QA host. LIVE defaults to the
+// documented production host. Override with INTERSWITCH_TRANSFER_BASE_URL when
+// needed.
 const (
-	testTransferHost = "https://sandbox.interswitchng.com/quicktellerservice/api/v5"
+	testTransferHost = "https://qa.interswitchng.com/quicktellerservice/api/v5"
 	liveTransferHost = "https://interswitchng.com/quicktellerservice/api/v5"
 )
 
