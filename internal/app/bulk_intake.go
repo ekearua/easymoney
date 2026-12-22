@@ -189,25 +189,30 @@ func (a *App) renderIntakeUnavailable(w http.ResponseWriter, r *http.Request) {
 func (a *App) intakeOriginAllowed(r *http.Request) bool {
 	origin := strings.TrimSpace(r.Header.Get("Origin"))
 	sfs := strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))
-	if origin == "" && sfs == "" {
+	// A browser reporting a same-origin or no-site request is trusted even
+	// when the Origin header is absent or opaque.
+	if sfs == "same-origin" || sfs == "none" {
 		return true
 	}
-	if origin != "" {
-		u, err := url.Parse(origin)
-		if err != nil || strings.TrimSpace(u.Host) == "" {
-			return false
-		}
-		if strings.EqualFold(u.Host, strings.TrimSpace(r.Host)) {
-			return true
-		}
-		if base, err := url.Parse(strings.TrimSpace(a.cfg.BaseURL)); err == nil && base.Host != "" {
-			if strings.EqualFold(u.Host, base.Host) && strings.EqualFold(u.Scheme, base.Scheme) {
-				return true
-			}
-		}
+	if origin == "" {
+		return true
+	}
+	if origin == "null" {
+		return sfs == "" // opaque origin with no fetch metadata is ambiguous; allow only if no metadata
+	}
+	u, err := url.Parse(origin)
+	if err != nil || strings.TrimSpace(u.Host) == "" {
 		return false
 	}
-	return sfs == "same-origin" || sfs == "none"
+	if strings.EqualFold(u.Host, strings.TrimSpace(r.Host)) {
+		return true
+	}
+	if base, err := url.Parse(strings.TrimSpace(a.cfg.BaseURL)); err == nil && base.Host != "" {
+		if strings.EqualFold(u.Host, base.Host) {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *App) auditIntakeSubmission(r *http.Request, link store.BulkIntakeLink, sub store.BulkIntakeSubmission) {
