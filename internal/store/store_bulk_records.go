@@ -176,31 +176,38 @@ func normalizeRecipientInput(in BulkRecipientInput) (BulkRecipientInput, error) 
 	return in, nil
 }
 
-// UpsertBulkRecipient creates or edits one record. Editing resets verification,
+// recipientQuerier is the query surface shared by the pool and a transaction,
+// so recipient writes can run inside the reviewer's promotion transaction.
+type recipientQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// upsertBulkRecipientTx writes one recipient inside an existing transaction (or
+// against the pool) and returns its id. It resets verification on conflict,
 // because a changed identity or bank value has not been attested yet.
-func (s *Store) UpsertBulkRecipient(ctx context.Context, merchantID uuid.UUID, in BulkRecipientInput) (BulkRecipient, error) {
+func (s *Store) upsertBulkRecipientTx(ctx context.Context, q recipientQuerier, merchantID uuid.UUID, in BulkRecipientInput) (uuid.UUID, error) {
 	in, err := normalizeRecipientInput(in)
 	if err != nil {
-		return BulkRecipient{}, err
+		return uuid.Nil, err
 	}
 	bvnSealed, err := s.sealIdentity(in.BVN)
 	if err != nil {
-		return BulkRecipient{}, err
+		return uuid.Nil, err
 	}
 	ninSealed, err := s.sealIdentity(in.NIN)
 	if err != nil {
-		return BulkRecipient{}, err
+		return uuid.Nil, err
 	}
 	vinSealed, err := s.sealIdentity(in.VIN)
 	if err != nil {
-		return BulkRecipient{}, err
+		return uuid.Nil, err
 	}
 	var center any
 	if in.CenterID != nil && *in.CenterID != uuid.Nil {
 		center = *in.CenterID
 	}
 	var id uuid.UUID
-	err = s.pool.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO center_users(merchant_id, center_id, phone_e164, display_name, source, source_file,
 			bvn_sealed, bvn_index, nin_sealed, nin_index, vin_sealed, vin_index,
 			account_number, bank_name, bank_code, account_name,
@@ -228,12 +235,22 @@ func (s *Store) UpsertBulkRecipient(ctx context.Context, merchantID uuid.UUID, i
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "center_users_bvn_idx"):
-			return BulkRecipient{}, errors.New("another recipient already uses this BVN")
+			return uuid.Nil, errors.New("another recipient already uses this BVN")
 		case strings.Contains(err.Error(), "center_users_nin_idx"):
-			return BulkRecipient{}, errors.New("another recipient already uses this NIN")
+			return uuid.Nil, errors.New("another recipient already uses this NIN")
 		case strings.Contains(err.Error(), "center_users_vin_idx"):
-			return BulkRecipient{}, errors.New("another recipient already uses this VIN")
+			return uuid.Nil, errors.New("another recipient already uses this VIN")
 		}
+		return uuid.Nil, err
+	}
+	return id, nil
+}
+
+// UpsertBulkRecipient creates or edits one record. Editing resets verification,
+// because a changed identity or bank value has not been attested yet.
+func (s *Store) UpsertBulkRecipient(ctx context.Context, merchantID uuid.UUID, in BulkRecipientInput) (BulkRecipient, error) {
+	id, err := s.upsertBulkRecipientTx(ctx, s.pool, merchantID, in)
+	if err != nil {
 		return BulkRecipient{}, err
 	}
 	return s.BulkRecipientByID(ctx, merchantID, id)
