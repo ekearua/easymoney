@@ -49,9 +49,11 @@
       </div>
       <div class="public-field">
         <label for="intake-bank-name">Bank</label>
-        <input id="intake-bank-name" type="text" name="bank_name" required list="intake-bank-list" value="{{index .Values "bank_name"}}">
-        <datalist id="intake-bank-list">{{range .Banks}}<option value="{{.Name}}"></option>{{end}}</datalist>
-        <p class="public-note">Choose your bank from the list if it appears; otherwise type the bank name.</p>
+        <select id="intake-bank-name" name="bank_name" required>
+          <option value="">Select your bank</option>
+          {{range .Banks}}<option value="{{.Name}}" {{if eq (index $.Values "bank_name") .Name}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        <p class="public-note">Choose your bank from the list.</p>
         {{with index .Errors "bank_name"}}<p class="error">{{.}}</p>{{end}}
       </div>
       <div class="public-field">
