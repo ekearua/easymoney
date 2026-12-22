@@ -1,0 +1,96 @@
+{{define "bulk_intake_form.html"}}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"></head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head">
+    <span class="public-head-lead" aria-hidden="true"></span>
+    <span class="public-head-title">Recipient details</span>
+    <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      <p class="public-eyebrow">Faya recipient intake</p>
+      <h1>Your payment details</h1>
+      <p class="public-subtitle">Enter the details exactly as they appear on your ID and bank records. Every field is required.</p>
+    </div>
+    <form method="post" action="{{.ActionURL}}" class="public-form" autocomplete="off">
+      <input type="hidden" name="form_started" value="{{.FormStarted}}">
+      <input type="hidden" name="form_sig" value="{{.FormSig}}">
+      <div class="public-field">
+        <label for="intake-phone">Phone number</label>
+        <input id="intake-phone" type="tel" name="phone" required inputmode="tel" autocomplete="tel" value="{{index .Values "phone"}}">
+        {{with index .Errors "phone"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-name">Full name</label>
+        <input id="intake-name" type="text" name="name" required autocomplete="name" value="{{index .Values "name"}}">
+        {{with index .Errors "name"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-bvn">BVN</label>
+        <input id="intake-bvn" type="text" name="bvn" required inputmode="numeric" value="{{index .Values "bvn"}}">
+        {{with index .Errors "bvn"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-nin">NIN</label>
+        <input id="intake-nin" type="text" name="nin" required inputmode="numeric" value="{{index .Values "nin"}}">
+        {{with index .Errors "nin"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-vin">VIN</label>
+        <input id="intake-vin" type="text" name="vin" required value="{{index .Values "vin"}}">
+        {{with index .Errors "vin"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-account-number">Account number</label>
+        <input id="intake-account-number" type="text" name="account_number" required inputmode="numeric" value="{{index .Values "account_number"}}">
+        {{with index .Errors "account_number"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-bank-name">Bank</label>
+        <input id="intake-bank-name" type="text" name="bank_name" required list="intake-bank-list" value="{{index .Values "bank_name"}}">
+        <datalist id="intake-bank-list">{{range .Banks}}<option value="{{.Name}}"></option>{{end}}</datalist>
+        <p class="public-note">Choose your bank from the list if it appears; otherwise type the bank name.</p>
+        {{with index .Errors "bank_name"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-account-name">Account name</label>
+        <input id="intake-account-name" type="text" name="account_name" required value="{{index .Values "account_name"}}">
+        {{with index .Errors "account_name"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-state">State</label>
+        <input id="intake-state" type="text" name="state" required value="{{index .Values "state"}}">
+        {{with index .Errors "state"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-lga">LGA</label>
+        <input id="intake-lga" type="text" name="lga" required value="{{index .Values "lga"}}">
+        {{with index .Errors "lga"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-ward">Ward</label>
+        <input id="intake-ward" type="text" name="ward" required value="{{index .Values "ward"}}">
+        {{with index .Errors "ward"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-field">
+        <label for="intake-polling-unit">Polling unit / booth</label>
+        <input id="intake-polling-unit" type="text" name="polling_unit" required value="{{index .Values "polling_unit"}}">
+        {{with index .Errors "polling_unit"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="public-consent">
+        <label class="public-check"><input type="checkbox" name="consent" value="1" required {{if .Consent}}checked{{end}}> <span>I agree that Faya may store and use these details to process my payment.</span></label>
+        <p class="public-note">Records are kept for up to {{.RetentionDays}} days after submission unless promoted to a payment record. You may request a copy or deletion by contacting the sender.</p>
+        {{with index .Errors "consent"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div class="visually-hidden" aria-hidden="true">
+        <label for="intake-website">Website</label>
+        <input id="intake-website" type="text" name="website" tabindex="-1" autocomplete="off">
+      </div>
+      <button type="submit" class="public-btn">Submit details</button>
+    </form>
+    <p class="public-note">Do not share this link with anyone else.</p>
+  </div>
+</main></body></html>
+{{end}}

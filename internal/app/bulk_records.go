@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"whatsapp-payment-demo/internal/service"
 	"whatsapp-payment-demo/internal/store"
 )
 
@@ -57,6 +58,7 @@ func (a *App) merchantRecords(w http.ResponseWriter, r *http.Request) {
 		"LocationEnabled": settings.LocationRequired,
 		"Page":            page, "HasNext": page*pageSize < count,
 		"Saved": r.URL.Query().Get("saved"), "Error": r.URL.Query().Get("error"),
+		"Staged": r.URL.Query().Get("staged"), "Notice": r.URL.Query().Get("notice"),
 	})
 }
 
@@ -179,7 +181,8 @@ func (a *App) merchantRecordDelete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/merchant/records", http.StatusSeeOther)
 }
 
-// merchantRecordImport parses an uploaded Records Template file.
+// merchantRecordImport parses an uploaded Records Template file and stages each
+// row into the intake cleaning table. Nothing is promoted to center_users here.
 func (a *App) merchantRecordImport(w http.ResponseWriter, r *http.Request) {
 	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
 		http.Error(w, "invalid CSRF token", http.StatusForbidden)
@@ -203,22 +206,50 @@ func (a *App) merchantRecordImport(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/merchant/records?error=No+usable+rows+found+in+that+file", http.StatusSeeOther)
 		return
 	}
-	saved := 0
+	staged := 0
 	for i := range rows {
-		if _, err := a.store.UpsertBulkRecipient(r.Context(), merchantID, rows[i]); err != nil {
+		input := store.BulkIntakeSubmissionInput{
+			PhoneE164:     rows[i].PhoneE164,
+			DisplayName:   rows[i].DisplayName,
+			BVN:           rows[i].BVN,
+			NIN:           rows[i].NIN,
+			VIN:           rows[i].VIN,
+			AccountNumber: rows[i].AccountNumber,
+			BankName:      rows[i].BankName,
+			BankCode:      rows[i].BankCode,
+			AccountName:   rows[i].AccountName,
+			State:         rows[i].State,
+			LGA:           rows[i].LGA,
+			Ward:          rows[i].Ward,
+			PollingUnit:   rows[i].PollingUnit,
+			SourceFile:    rows[i].SourceFile,
+			CenterID:      rows[i].CenterID,
+		}
+		validation := service.ValidateIntakeSubmission(input)
+		input = validation.Input
+		notes, err := service.CleanIntakeBank(r.Context(), a.store, &input)
+		if err != nil {
 			problems = append(problems, "Row "+strconv.Itoa(i+1)+": "+err.Error())
 			continue
 		}
-		saved++
+		input.CleaningErrors = notes
+		if !validation.Valid() {
+			input.CleaningErrors = append(input.CleaningErrors, validation.Errors...)
+		}
+		if _, err := a.store.CreateBulkIntakeSubmission(r.Context(), merchantID, input); err != nil {
+			problems = append(problems, "Row "+strconv.Itoa(i+1)+": "+err.Error())
+			continue
+		}
+		staged++
 	}
-	a.audit(r, "merchant.records.imported", "bulk_recipient", header.Filename, map[string]any{
-		"saved": saved, "file": header.Filename, "problems": len(problems),
+	a.audit(r, "merchant.records.intake_import_staged", "bulk_intake_submission", header.Filename, map[string]any{
+		"staged": staged, "file": header.Filename, "problems": len(problems),
 	})
 	if len(problems) > 0 {
-		http.Redirect(w, r, "/merchant/records?saved="+strconv.Itoa(saved)+"&error="+url.QueryEscape(strings.Join(problems[:minInt(len(problems), 3)], "; ")), http.StatusSeeOther)
+		http.Redirect(w, r, "/merchant/records?staged="+strconv.Itoa(staged)+"&error="+url.QueryEscape(strings.Join(problems[:minInt(len(problems), 3)], "; ")), http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, "/merchant/records?saved="+strconv.Itoa(saved), http.StatusSeeOther)
+	http.Redirect(w, r, "/merchant/records?staged="+strconv.Itoa(staged), http.StatusSeeOther)
 }
 
 func minInt(a, b int) int {

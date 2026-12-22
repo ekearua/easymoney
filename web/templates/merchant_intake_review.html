@@ -1,0 +1,86 @@
+{{define "merchant_intake_review.html"}}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Records</p><h1>{{if .Submission}}Review submission{{else}}Intake submissions{{end}}</h1><p class="admin-page-subtitle">Staged recipient details awaiting review.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}<a class="admin-button admin-button-secondary" href="/merchant/records/intake-links">Intake links</a></div></header>
+  {{if .Promoted}}<div class="alert success">Submission promoted. The recipient is unverified until the records team verifies it.</div>{{end}}
+  {{if .Rejected}}<div class="alert success">Submission rejected.</div>{{end}}
+  {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
+  {{if .Submission}}
+  <div class="admin-panel">
+    <h2>Submission details</h2>
+    <dl>
+      <div><dt>Phone</dt><dd>{{.Submission.PhoneE164}}</dd></div>
+      <div><dt>Name</dt><dd>{{if .Submission.DisplayName}}{{.Submission.DisplayName}}{{else}}-{{end}}</dd></div>
+      <div><dt>BVN</dt><dd>{{if .Submission.BVN}}{{.Submission.BVN}}{{else}}-{{end}}</dd></div>
+      <div><dt>NIN</dt><dd>{{if .Submission.NIN}}{{.Submission.NIN}}{{else}}-{{end}}</dd></div>
+      <div><dt>VIN</dt><dd>{{if .Submission.VIN}}{{.Submission.VIN}}{{else}}-{{end}}</dd></div>
+      <div><dt>Account number</dt><dd>{{if .Submission.AccountNumber}}{{.Submission.AccountNumber}}{{else}}-{{end}}</dd></div>
+      <div><dt>Bank name</dt><dd>{{if .Submission.BankName}}{{.Submission.BankName}}{{else}}-{{end}}</dd></div>
+      <div><dt>Bank code</dt><dd>{{if .Submission.BankCode}}{{.Submission.BankCode}}{{else}}not resolved{{end}}</dd></div>
+      <div><dt>Account name</dt><dd>{{if .Submission.AccountName}}{{.Submission.AccountName}}{{else}}-{{end}}</dd></div>
+      <div><dt>State</dt><dd>{{if .Submission.State}}{{.Submission.State}}{{else}}-{{end}}</dd></div>
+      <div><dt>LGA</dt><dd>{{if .Submission.LGA}}{{.Submission.LGA}}{{else}}-{{end}}</dd></div>
+      <div><dt>Ward</dt><dd>{{if .Submission.Ward}}{{.Submission.Ward}}{{else}}-{{end}}</dd></div>
+      <div><dt>Polling unit</dt><dd>{{if .Submission.PollingUnit}}{{.Submission.PollingUnit}}{{else}}-{{end}}</dd></div>
+      <div><dt>Status</dt><dd>{{.Submission.CleaningStatus}}</dd></div>
+      <div><dt>Created</dt><dd>{{date .Submission.CreatedAt}}</dd></div>
+      {{if .Submission.DuplicateOf}}<div><dt>Duplicate recipient</dt><dd>{{.Submission.DuplicateOf}}</dd></div>{{end}}
+      {{if .Submission.CleaningErrors}}<div><dt>Notes</dt><dd>{{join .Submission.CleaningErrors ", "}}</dd></div>{{end}}
+    </dl>
+  </div>
+  <div class="admin-panel">
+    <h2>Promote to recipient record</h2>
+    <form method="post" action="/merchant/records/intake-submissions/{{.Submission.ID}}/promote">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <label>Bank (select if not resolved)
+        <select name="bank_code">
+          <option value="">Keep / resolve from name</option>
+          {{range .Banks}}<option value="{{.Code}}" {{if eq $.Submission.BankCode .Code}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+      </label>
+      {{if .Submission.DuplicateOf}}<label class="checkbox-row"><input type="checkbox" name="confirm_overwrite" value="1"> Confirm merge/overwrite the existing recipient record (resets verification)</label>{{end}}
+      <label>Review note <input type="text" name="note"></label>
+      <button type="submit">Promote</button>
+    </form>
+  </div>
+  <div class="admin-panel">
+    <h2>Reject</h2>
+    <form method="post" action="/merchant/records/intake-submissions/{{.Submission.ID}}/reject">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <label>Reason <input type="text" name="note"></label>
+      <button type="submit">Reject</button>
+    </form>
+  </div>
+  {{else}}
+  <div class="admin-panel">
+    <form method="get" action="/merchant/records/intake-submissions" class="form-grid">
+      <label>Status
+        <select name="status">
+          <option value="" {{if eq .StatusFilter ""}}selected{{end}}>All</option>
+          <option value="needs_review" {{if eq .StatusFilter "needs_review"}}selected{{end}}>Needs review</option>
+          <option value="clean" {{if eq .StatusFilter "clean"}}selected{{end}}>Clean</option>
+          <option value="pending" {{if eq .StatusFilter "pending"}}selected{{end}}>Pending</option>
+          <option value="promoted" {{if eq .StatusFilter "promoted"}}selected{{end}}>Promoted</option>
+          <option value="rejected" {{if eq .StatusFilter "rejected"}}selected{{end}}>Rejected</option>
+        </select>
+      </label>
+      <button type="submit">Apply</button>
+    </form>
+  </div>
+  {{if .Submissions}}
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Created</th><th>Phone</th><th>Name</th><th>Bank</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
+  {{range .Submissions}}<tr>
+    <td>{{date .CreatedAt}}</td>
+    <td>{{.PhoneE164}}</td>
+    <td>{{if .DisplayName}}{{.DisplayName}}{{else}}-{{end}}</td>
+    <td>{{if .BankName}}{{.BankName}}{{else}}-{{end}}</td>
+    <td><span class="status {{statusClass .CleaningStatus}}">{{.CleaningStatus}}</span></td>
+    <td>{{if .CleaningErrors}}{{join .CleaningErrors ", "}}{{else}}-{{end}}</td>
+    <td><a href="/merchant/records/intake-submissions/{{.ID}}">Open</a></td>
+  </tr>{{end}}</tbody></table></div>
+  {{else}}<div class="admin-panel"><p class="muted">No submissions match this filter.</p></div>{{end}}
+  {{end}}
+</main></div></body></html>
+{{end}}

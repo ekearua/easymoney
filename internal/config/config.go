@@ -144,15 +144,15 @@ type Config struct {
 	// Webhook verification uses X_WEBHOOK_SECRET (HMAC-SHA256 over the raw body) when set.
 	// Outbound DM calls use X_BEARER_TOKEN (OAuth 2.0 access token). When
 	// X_REFRESH_TOKEN is set, the client refreshes the access token automatically.
-	XEnabled       bool
-	XAPIBase       string
-	XBearerToken   string
-	XRefreshToken  string
-	XClientID      string
-	XClientSecret  string
+	XEnabled        bool
+	XAPIBase        string
+	XBearerToken    string
+	XRefreshToken   string
+	XClientID       string
+	XClientSecret   string
 	XOAuth2TokenURL string
-	XWebhookSecret string
-	XBotUserID     string
+	XWebhookSecret  string
+	XBotUserID      string
 
 	// WebhookBodyLogEnabled logs the raw bytes of every inbound HTTPS webhook
 	// before signature validation. Off by default; mainly a field-debug tool to
@@ -275,6 +275,15 @@ type Config struct {
 	BulkSendRatePerSec    int
 	BulkMaxTargets        int
 	BulkStage1Template    string
+
+	// Bulk recipient intake links (single-use public form + staging review).
+	// TTL is clamped to a 7-day ceiling; retention governs how long staged
+	// submissions live before the retention sweep deletes them.
+	BulkIntakeLinkTTL                 time.Duration
+	BulkIntakeRetention               time.Duration
+	BulkIntakeMinFill                 time.Duration
+	BulkIntakeRateLimitIPPerMinute    int
+	BulkIntakeRateLimitTokenPerMinute int
 
 	// Database connection-pool sizing (requirements workbook #1): the store
 	// pool was hardcoded at 25/5, so raising it for production needed a
@@ -649,15 +658,15 @@ func Load() (Config, error) {
 		TikTokAppSecret:                  os.Getenv("TIKTOK_APP_SECRET"),
 		TikTokAccessToken:                os.Getenv("TIKTOK_ACCESS_TOKEN"),
 		TikTokAPIBase:                    strings.TrimRight(env("TIKTOK_API_BASE", "https://open.tiktokapis.com"), "/"),
-		XEnabled:        envBool("X_ENABLED", false),
-		XAPIBase:        strings.TrimRight(env("X_API_BASE", "https://api.x.com"), "/"),
-		XBearerToken:    os.Getenv("X_BEARER_TOKEN"),
-		XRefreshToken:   os.Getenv("X_REFRESH_TOKEN"),
-		XClientID:       strings.TrimSpace(os.Getenv("X_CLIENT_ID")),
-		XClientSecret:   os.Getenv("X_CLIENT_SECRET"),
-		XOAuth2TokenURL: strings.TrimRight(env("X_OAUTH2_TOKEN_URL", "https://api.x.com/2/oauth2/token"), "/"),
-		XWebhookSecret:  os.Getenv("X_WEBHOOK_SECRET"),
-		XBotUserID:      strings.TrimSpace(os.Getenv("X_BOT_USER_ID")),
+		XEnabled:                         envBool("X_ENABLED", false),
+		XAPIBase:                         strings.TrimRight(env("X_API_BASE", "https://api.x.com"), "/"),
+		XBearerToken:                     os.Getenv("X_BEARER_TOKEN"),
+		XRefreshToken:                    os.Getenv("X_REFRESH_TOKEN"),
+		XClientID:                        strings.TrimSpace(os.Getenv("X_CLIENT_ID")),
+		XClientSecret:                    os.Getenv("X_CLIENT_SECRET"),
+		XOAuth2TokenURL:                  strings.TrimRight(env("X_OAUTH2_TOKEN_URL", "https://api.x.com/2/oauth2/token"), "/"),
+		XWebhookSecret:                   os.Getenv("X_WEBHOOK_SECRET"),
+		XBotUserID:                       strings.TrimSpace(os.Getenv("X_BOT_USER_ID")),
 		WebhookBodyLogEnabled:            envBool("WEBHOOK_BODY_LOG_ENABLED", false),
 		SMSEnabled:                       envBool("SMS_ENABLED", false),
 		SMSProvider:                      env("SMS_PROVIDER", "webhook"),
@@ -706,7 +715,13 @@ func Load() (Config, error) {
 		BulkWorkerConcurrency: int(EnvInt64("BULK_WORKER_CONCURRENCY", 8)),
 		BulkSendRatePerSec:    int(EnvInt64("BULK_SEND_RATE_PER_SEC", 20)),
 		BulkMaxTargets:        int(EnvInt64("BULK_MAX_TARGETS", 100000)),
-		BulkStage1Template:    env("BULK_STAGE1_TEMPLATE", ""), DBMaxConns: int(EnvInt64("DB_POOL_MAX", 25)),
+		BulkStage1Template:                env("BULK_STAGE1_TEMPLATE", ""),
+		BulkIntakeLinkTTL:                 envDuration("BULK_INTAKE_LINK_TTL", 24*time.Hour),
+		BulkIntakeRetention:               envDuration("BULK_INTAKE_RETENTION", 30*24*time.Hour),
+		BulkIntakeMinFill:                 envDuration("BULK_INTAKE_MIN_FILL", 2*time.Second),
+		BulkIntakeRateLimitIPPerMinute:    int(EnvInt64("BULK_INTAKE_RATE_LIMIT_IP_PER_MINUTE", 30)),
+		BulkIntakeRateLimitTokenPerMinute: int(EnvInt64("BULK_INTAKE_RATE_LIMIT_TOKEN_PER_MINUTE", 10)),
+		DBMaxConns:                        int(EnvInt64("DB_POOL_MAX", 25)),
 		DBMinConns:                 int(EnvInt64("DB_POOL_MIN", 5)),
 		WorkerInboundConcurrency:   int(EnvInt64("WORKER_INBOUND_CONCURRENCY", 10)),
 		WorkerOutboxConcurrency:    int(EnvInt64("WORKER_OUTBOX_CONCURRENCY", 5)),
@@ -839,6 +854,24 @@ func Load() (Config, error) {
 		CardRequestPickupTTL: envDuration("CARD_REQUEST_PICKUP_TTL", 30*24*time.Hour),
 
 		AuthSessionTTL: envDuration("AUTH_SESSION_TTL", 12*time.Hour),
+	}
+	if cfg.BulkIntakeLinkTTL <= 0 {
+		cfg.BulkIntakeLinkTTL = 24 * time.Hour
+	}
+	if maxIntakeTTL := 7 * 24 * time.Hour; cfg.BulkIntakeLinkTTL > maxIntakeTTL {
+		cfg.BulkIntakeLinkTTL = maxIntakeTTL
+	}
+	if cfg.BulkIntakeRetention <= 0 {
+		cfg.BulkIntakeRetention = 30 * 24 * time.Hour
+	}
+	if cfg.BulkIntakeMinFill < 0 {
+		cfg.BulkIntakeMinFill = 0
+	}
+	if cfg.BulkIntakeRateLimitIPPerMinute <= 0 {
+		cfg.BulkIntakeRateLimitIPPerMinute = 30
+	}
+	if cfg.BulkIntakeRateLimitTokenPerMinute <= 0 {
+		cfg.BulkIntakeRateLimitTokenPerMinute = 10
 	}
 	if cfg.InterswitchCheckoutMode == "" {
 		if strings.EqualFold(cfg.Environment, "production") {

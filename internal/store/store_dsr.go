@@ -15,6 +15,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"whatsapp-payment-demo/internal/domain"
 )
 
 // ConsentPurpose values covered by consent_records.
@@ -401,6 +403,13 @@ func (s *Store) completeErasure(ctx context.Context, req DataSubjectRequest, rev
 	if _, err := tx.Exec(ctx, `DELETE FROM legal_holds WHERE subject_type='user' AND subject_id=$1`, req.UserID.String()); err != nil {
 		return DataSubjectRequest{}, fmt.Errorf("release erasure hold: %w", err)
 	}
+	// DSR erasure covers the intake staging table and uploaded source file names.
+	var phone string
+	_ = tx.QueryRow(ctx, `SELECT whatsapp_number FROM users WHERE id=$1`, req.UserID).Scan(&phone)
+	if canonical := domain.CanonicalE164Phone(phone); canonical != "" {
+		_, _ = tx.Exec(ctx, `DELETE FROM bulk_intake_submissions WHERE phone_e164=$1`, canonical)
+	}
+	_, _ = tx.Exec(ctx, `UPDATE center_users SET source_file='' WHERE user_id=$1`, req.UserID)
 	if _, err := tx.Exec(ctx, `DELETE FROM users WHERE id=$1`, req.UserID); err != nil {
 		return DataSubjectRequest{}, fmt.Errorf("erase user: %w", err)
 	}

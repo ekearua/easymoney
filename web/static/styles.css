@@ -1627,7 +1627,24 @@ a.admin-queue-footer:hover { text-decoration: underline; }
 }
 .public-body .receipt-scan h2 { color: var(--pub-muted); }
 .public-body .receipt-scan .public-subtitle { font-size: 12px; }
-.public-field .public-note { text-align: left; }
+.public-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  color: var(--pub-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.public-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--pub-orange);
+}
+.public-consent { gap: 8px; }
 .public-body .public-content > h2 { margin-top: 4px; margin-bottom: -8px; }
 .public-body a:not(.public-btn):not(.button):not(.button-primary) {
   color: var(--pub-blue);

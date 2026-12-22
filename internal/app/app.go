@@ -889,6 +889,8 @@ func (a *App) routes() http.Handler {
 	router.With(publicLimit).Post("/w/{token}/location", a.webFlowLocation)
 	router.With(publicLimit).Get("/bulk/loc", a.publicBulkLocationPage)
 	router.With(publicLimit).Post("/bulk/loc", a.publicBulkLocationCapture)
+	router.With(publicLimit).Get("/r/{token}", a.publicBulkIntakeForm)
+	router.With(publicLimit).Post("/r/{token}", a.publicBulkIntakeSubmit)
 	router.With(publicLimit).Get("/receipts/{token}", a.receipt)
 	router.With(publicLimit).Get("/receipts/{token}/scan-qr.png", a.receiptScanQR)
 	router.With(publicLimit).Get("/invoices/{reference}", a.invoice)
@@ -1155,6 +1157,13 @@ func (a *App) routes() http.Handler {
 			bg.With(records).Get("/merchant/records", a.merchantRecords)
 			bg.With(records).Post("/merchant/records/import", a.merchantRecordImport)
 			bg.With(records).Post("/merchant/records/save", a.merchantRecordSave)
+			bg.With(records).Get("/merchant/records/intake-links", a.merchantIntakeLinks)
+			bg.With(records).Post("/merchant/records/intake-links", a.merchantIntakeLinkCreate)
+			bg.With(records).Post("/merchant/records/intake-links/{id}/revoke", a.merchantIntakeLinkRevoke)
+			bg.With(records).Get("/merchant/records/intake-submissions", a.merchantIntakeSubmissions)
+			bg.With(records).Get("/merchant/records/intake-submissions/{id}", a.merchantIntakeSubmissionDetail)
+			bg.With(records).Post("/merchant/records/intake-submissions/{id}/promote", a.merchantIntakeSubmissionPromote)
+			bg.With(records).Post("/merchant/records/intake-submissions/{id}/reject", a.merchantIntakeSubmissionReject)
 			bg.With(records).Get("/merchant/records/{id}", a.merchantRecordDetail)
 			bg.With(records).Post("/merchant/records/{id}", a.merchantRecordSave)
 			bg.With(records).Post("/merchant/records/{id}/verify", a.merchantRecordVerify)
@@ -1534,6 +1543,10 @@ func (a *App) limitLogin(next http.Handler) http.Handler {
 func (a *App) rateLimit(class string, limit int) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if a.rateLimiter == nil || limit <= 0 {
+				next.ServeHTTP(w, r)
+				return
+			}
 			key := class + ":" + clientIP(r)
 			allowed, retryAfter := a.rateLimiter.Allow(r.Context(), key, limit, time.Minute)
 			if !allowed {
@@ -1551,9 +1564,13 @@ func (a *App) accessLog(next http.Handler) http.Handler {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(sw, r)
+		path := r.URL.Path
+		if strings.HasPrefix(path, "/r/") {
+			path = "/r/:token"
+		}
 		a.logger.InfoContext(r.Context(), "request",
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", path,
 			"status", sw.status,
 			"duration_ms", time.Since(start).Milliseconds(),
 			"remote", r.RemoteAddr,
@@ -1577,7 +1594,10 @@ func (a *App) securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: blob:; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: blob:; font-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'")
+		if a.cfg.Environment == "production" {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -1652,10 +1672,47 @@ func randomToken(size int) (string, error) {
 
 func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err == nil {
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	remote := net.ParseIP(host)
+	if remote == nil || !trustedProxyIP(remote) {
 		return host
 	}
-	return r.RemoteAddr
+	// Behind a trusted reverse proxy (Caddy in compose), prefer the
+	// client identity forwarded by the proxy. Never trust these headers
+	// when the direct peer is not a trusted proxy.
+	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
+		if ip := net.ParseIP(xri); ip != nil {
+			return ip.String()
+		}
+	}
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		// Leftmost is the original client; proxies append to the right.
+		for _, part := range strings.Split(xff, ",") {
+			part = strings.TrimSpace(part)
+			if ip := net.ParseIP(part); ip != nil {
+				return ip.String()
+			}
+		}
+	}
+	return host
+}
+
+// trustedProxyIP reports whether an immediate peer is a proxy we trust to
+// supply forwarded client IP headers. In this deployment Caddy runs on the same
+// private/docker network; public clients never connect to the app directly.
+func trustedProxyIP(ip net.IP) bool {
+	if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
+		return true
+	}
+	for _, cidr := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"} {
+		_, network, err := net.ParseCIDR(cidr)
+		if err == nil && network.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 func maskPII(value string) string {

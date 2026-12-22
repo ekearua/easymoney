@@ -1,7 +1,6 @@
 package app
 
 import (
-	"time"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -10,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -81,6 +81,7 @@ func (a *App) merchantBulkCenterDetail(w http.ResponseWriter, r *http.Request) {
 	a.renderMerchant(w, "merchant_bulk_center_detail.html", r, center.Name, map[string]any{"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Center": center, "Users": users, "Balance": balance,
 		"Error": r.URL.Query().Get("error"), "Saved": r.URL.Query().Get("saved") == "1",
+		"Staged": r.URL.Query().Get("staged"), "Notice": r.URL.Query().Get("notice"),
 	})
 }
 
@@ -155,24 +156,38 @@ func (a *App) merchantBulkRecipientUpload(w http.ResponseWriter, r *http.Request
 		http.Redirect(w, r, "/merchant/bulk/centers/"+centerID.String()+"?error=Could+not+read+the+file", http.StatusSeeOther)
 		return
 	}
-	added := 0
+	staged := 0
 	for _, row := range rows {
-		if row.phone == "" {
+		if strings.TrimSpace(row.phone) == "" {
 			continue
 		}
-		if _, err := a.store.UpsertCenterUser(r.Context(), merchantID, centerID, row.phone, row.name, "upload"); err != nil {
+		input := store.BulkIntakeSubmissionInput{
+			PhoneE164:   row.phone,
+			DisplayName: row.name,
+			CenterID:    &centerID,
+			SourceFile:  header.Filename,
+		}
+		validation := service.ValidateIntakeSubmission(input)
+		input = validation.Input
+		notes, err := service.CleanIntakeBank(r.Context(), a.store, &input)
+		if err != nil {
 			a.logger.WarnContext(r.Context(), "bulk recipient upload row failed", "phone", row.phone, "error", err)
 			continue
 		}
-		added++
-		if a.smsSender != nil {
-			msg := "Welcome to Faya. You have been invited to opt into your Faya account. Reply YES or follow the instructions to activate your account."
-			if _, err := a.smsSender.Send(r.Context(), row.phone, msg); err != nil {
-				a.logger.WarnContext(r.Context(), "bulk recipient opt-in sms failed", "phone", row.phone, "error", err)
-			}
+		input.CleaningErrors = notes
+		if !validation.Valid() {
+			input.CleaningErrors = append(input.CleaningErrors, validation.Errors...)
 		}
+		if _, err := a.store.CreateBulkIntakeSubmission(r.Context(), merchantID, input); err != nil {
+			a.logger.WarnContext(r.Context(), "bulk recipient upload row failed", "phone", row.phone, "error", err)
+			continue
+		}
+		staged++
 	}
-	http.Redirect(w, r, "/merchant/bulk/centers/"+centerID.String()+"?saved="+strconv.Itoa(added), http.StatusSeeOther)
+	a.audit(r, "merchant.records.intake_upload_staged", "bulk_intake_submission", header.Filename, map[string]any{
+		"staged": staged, "file": header.Filename,
+	})
+	http.Redirect(w, r, "/merchant/bulk/centers/"+centerID.String()+"?staged="+strconv.Itoa(staged), http.StatusSeeOther)
 }
 
 func (a *App) merchantBulkRecipientDelete(w http.ResponseWriter, r *http.Request) {
@@ -423,7 +438,7 @@ func recipientFromCells(cells []string, first bool) (recipientRow, bool) {
 						if cand != "" && !looksLikePhone(cand) {
 							name = cand
 						}
-						}
+					}
 					if phone == "" {
 						continue
 					}

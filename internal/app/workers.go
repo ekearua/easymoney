@@ -92,6 +92,11 @@ func (a *App) runWorkers(ctx context.Context) {
 				if err := a.PurgeExpiredData(ctx); err != nil {
 					a.logger.WarnContext(ctx, "scheduled retention failed", "error", err)
 				}
+				if expired, deleted, err := a.store.SweepBulkIntake(ctx, time.Now().UTC(), a.cfg.BulkIntakeRetention); err != nil {
+					a.logger.WarnContext(ctx, "bulk intake sweep failed", "error", err)
+				} else if expired > 0 || deleted > 0 {
+					a.logger.InfoContext(ctx, "bulk intake sweep", "links_expired", expired, "submissions_deleted", deleted)
+				}
 			})
 		case <-rescreenTicker.C:
 			a.dispatch(ctx, a.workerPools.misc, "rescreen", func(ctx context.Context) {
