@@ -39,7 +39,7 @@
       </div>
       <div class="public-field">
         <label for="intake-vin">VIN</label>
-        <input id="intake-vin" type="text" name="vin" required value="{{index .Values "vin"}}">
+        <input id="intake-vin" type="text" name="vin" required inputmode="numeric" value="{{index .Values "vin"}}">
         {{with index .Errors "vin"}}<p class="error">{{.}}</p>{{end}}
       </div>
       <div class="public-field">
