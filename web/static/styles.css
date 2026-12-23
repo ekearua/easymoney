@@ -1522,9 +1522,9 @@ a.admin-queue-footer:hover { text-decoration: underline; }
 .public-body .alert.success { border-color: var(--pub-blue); }
 .public-body .error {
   margin: 0;
-  color: var(--pub-ink);
+  color: var(--pub-orange);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .public-body .error::before {
   content: "! ";
