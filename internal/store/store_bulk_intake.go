@@ -525,7 +525,9 @@ func (s *Store) ConsumeBulkIntakeLink(ctx context.Context, tokenHash string, in 
 	var linkID, merchantID uuid.UUID
 	err = tx.QueryRow(ctx, `
 		UPDATE bulk_intake_links
-		SET status='used', consumed_at=now(), submission_count=submission_count+1
+		SET submission_count = submission_count + 1,
+		    consumed_at = CASE WHEN max_submissions > 0 AND submission_count + 1 >= max_submissions THEN now() ELSE consumed_at END,
+		    status = CASE WHEN max_submissions > 0 AND submission_count + 1 >= max_submissions THEN 'used' ELSE status END
 		WHERE token_hash=$1 AND status='active' AND expires_at > now()
 		  AND (max_submissions = 0 OR submission_count < max_submissions)
 		RETURNING id, merchant_id`, tokenHash).Scan(&linkID, &merchantID)
