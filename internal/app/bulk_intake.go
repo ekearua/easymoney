@@ -501,6 +501,28 @@ func (a *App) merchantIntakeLinkCreate(w http.ResponseWriter, r *http.Request) {
 	memberID := merchantMemberIDFromContext(r.Context())
 	label := strings.TrimSpace(r.FormValue("label"))
 	ttl := a.intakeLinkTTL(r.FormValue("ttl"), r.FormValue("ttl_hours"))
+	maxSubmissions := 1
+	if raw := strings.TrimSpace(r.FormValue("max_submissions")); raw != "" {
+		if strings.EqualFold(raw, "unlimited") {
+			maxSubmissions = 0
+		} else if n, err := strconv.Atoi(raw); err == nil {
+			maxSubmissions = n
+		}
+	}
+	if maxSubmissions < 0 {
+		maxSubmissions = 0
+	}
+
+	// Prohibit duplicate titles per merchant.
+	if label != "" {
+		links, _ := a.store.ListBulkIntakeLinks(r.Context(), merchantID, 500)
+		for _, existing := range links {
+			if strings.EqualFold(strings.TrimSpace(existing.Label), label) {
+				http.Redirect(w, r, "/merchant/records/intake-links?error=An+intake+link+with+that+title+already+exists", http.StatusSeeOther)
+				return
+			}
+		}
+	}
 
 	token, err := randomToken(32)
 	if err != nil {
@@ -512,8 +534,12 @@ func (a *App) merchantIntakeLinkCreate(w http.ResponseWriter, r *http.Request) {
 	if len(prefix) > 8 {
 		prefix = prefix[:8]
 	}
-	link, err := a.store.CreateBulkIntakeLink(r.Context(), merchantID, memberID, label, tokenHash, prefix, ttl)
+	link, err := a.store.CreateBulkIntakeLink(r.Context(), merchantID, memberID, label, tokenHash, prefix, ttl, maxSubmissions)
 	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+			http.Redirect(w, r, "/merchant/records/intake-links?error=An+intake+link+with+that+title+already+exists", http.StatusSeeOther)
+			return
+		}
 		http.Error(w, "could not create link", http.StatusInternalServerError)
 		return
 	}

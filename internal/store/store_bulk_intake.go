@@ -162,9 +162,15 @@ func scanIntakeLink(row pgx.Row) (BulkIntakeLink, error) {
 
 // CreateBulkIntakeLink stores a new single-use link. Only the token hash is
 // persisted; the caller returns the raw token URL to the merchant once.
-func (s *Store) CreateBulkIntakeLink(ctx context.Context, merchantID, memberID uuid.UUID, label, tokenHash, tokenPrefix string, ttl time.Duration) (BulkIntakeLink, error) {
+func (s *Store) CreateBulkIntakeLink(ctx context.Context, merchantID, memberID uuid.UUID, label, tokenHash, tokenPrefix string, ttl time.Duration, maxSubmissions int) (BulkIntakeLink, error) {
 	if ttl <= 0 {
 		return BulkIntakeLink{}, errors.New("link TTL must be positive")
+	}
+	if maxSubmissions < 0 {
+		maxSubmissions = 0
+	}
+	if maxSubmissions > 100000 {
+		maxSubmissions = 100000
 	}
 	var member any
 	if memberID != uuid.Nil {
@@ -173,9 +179,9 @@ func (s *Store) CreateBulkIntakeLink(ctx context.Context, merchantID, memberID u
 	row := s.pool.QueryRow(ctx, `
 		INSERT INTO bulk_intake_links(merchant_id, created_by, created_by_member, token_hash,
 			token_prefix, label, status, max_submissions, expires_at)
-		VALUES($1,$2,$3,$4,$5,$6,'active',1, now() + ($7 * interval '1 millisecond'))
+		VALUES($1,$2,$3,$4,$5,$6,'active',$7, now() + ($8 * interval '1 millisecond'))
 		RETURNING `+intakeLinkColumns,
-		merchantID, member, member, tokenHash, tokenPrefix, truncateBulkText(label), ttl.Milliseconds())
+		merchantID, member, member, tokenHash, tokenPrefix, truncateBulkText(label), maxSubmissions, ttl.Milliseconds())
 	return scanIntakeLink(row)
 }
 
@@ -186,7 +192,7 @@ func (s *Store) BulkIntakeLinkByTokenHash(ctx context.Context, tokenHash string)
 		SELECT `+intakeLinkColumns+`
 		FROM bulk_intake_links
 		WHERE token_hash=$1 AND status='active' AND expires_at > now()
-		  AND submission_count < max_submissions`, tokenHash)
+		  AND (max_submissions = 0 OR submission_count < max_submissions)`, tokenHash)
 	link, err := scanIntakeLink(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BulkIntakeLink{}, false, nil
@@ -521,7 +527,7 @@ func (s *Store) ConsumeBulkIntakeLink(ctx context.Context, tokenHash string, in 
 		UPDATE bulk_intake_links
 		SET status='used', consumed_at=now(), submission_count=submission_count+1
 		WHERE token_hash=$1 AND status='active' AND expires_at > now()
-		  AND submission_count < max_submissions
+		  AND (max_submissions = 0 OR submission_count < max_submissions)
 		RETURNING id, merchant_id`, tokenHash).Scan(&linkID, &merchantID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BulkIntakeSubmission{}, ErrIntakeLinkUnavailable

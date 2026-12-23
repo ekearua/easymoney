@@ -12,6 +12,17 @@
     <form method="post" action="/merchant/records/intake-links" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
       <label>Label <input type="text" name="label" placeholder="Ward 3 campaign"></label>
+      <label>Number of uses
+        <select name="max_submissions">
+          <option value="1">1 (single person)</option>
+          <option value="5">5</option>
+          <option value="10">10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+          <option value="0">Unlimited (until expiry/revocation)</option>
+        </select>
+      </label>
       <label>TTL (hours)
         <select name="ttl_hours">
           <option value="24">24 hours (default)</option>
@@ -29,7 +40,7 @@
     <td>{{if .Label}}{{.Label}}{{else}}-{{end}}</td>
     <td class="mono">{{.TokenPrefix}}</td>
     <td><span class="status {{statusClass .Status}}">{{.Status}}</span></td>
-    <td>{{.SubmissionCount}} / {{.MaxSubmissions}}</td>
+    <td>{{if eq .MaxSubmissions 0}}unlimited{{else}}{{.SubmissionCount}} / {{.MaxSubmissions}}{{end}}</td>
     <td>{{date .ExpiresAt}}</td>
     <td>{{date .CreatedAt}}</td>
     <td>{{if eq .Status "active"}}<form method="post" action="/merchant/records/intake-links/{{.ID}}/revoke" class="inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button class="link-button">Revoke</button></form>{{else}}-{{end}}</td>
