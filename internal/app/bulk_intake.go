@@ -759,16 +759,17 @@ func (a *App) merchantIntakeSubmissionReject(w http.ResponseWriter, r *http.Requ
 	http.Redirect(w, r, "/merchant/records/intake-submissions/"+id.String()+"?rejected=1", http.StatusSeeOther)
 }
 
+func formBool(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
 func mustMarshalJSON(v any) []byte {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return []byte("{}")
 	}
 	return b
-}
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "1", "true", "yes", "on":
-		return true
-	}
-	return false
 }
