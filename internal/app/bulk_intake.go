@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -128,7 +129,7 @@ func setIntakePublicHeaders(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
 	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'none'; img-src 'self' data:; font-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'")
 }
 
 func (a *App) intakeServerError(w http.ResponseWriter, r *http.Request, op string, err error) {
@@ -171,6 +172,7 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 		"Banks":         banks,
 		"States":        states,
 		"LGAsByState":   lgasByState,
+		"LGAsByStateJSON": string(mustMarshalJSON(lgasByState)),
 		"FormStarted":   started,
 		"FormSig":       a.intakeFormSignature(started, store.HashBulkIntakeToken(token)),
 		"Consent":       strings.EqualFold(strings.TrimSpace(values["consent"]), "1") || strings.EqualFold(strings.TrimSpace(values["consent"]), "on") || strings.EqualFold(strings.TrimSpace(values["consent"]), "yes"),
@@ -757,7 +759,13 @@ func (a *App) merchantIntakeSubmissionReject(w http.ResponseWriter, r *http.Requ
 	http.Redirect(w, r, "/merchant/records/intake-submissions/"+id.String()+"?rejected=1", http.StatusSeeOther)
 }
 
-func formBool(value string) bool {
+func mustMarshalJSON(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return []byte("{}")
+	}
+	return b
+}
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "1", "true", "yes", "on":
 		return true

@@ -4,9 +4,8 @@
 <title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"></head>
 <body class="receipt-body public-body"><main class="receipt">
   <header class="public-head">
-    <span class="public-head-lead" aria-hidden="true"></span>
-    <span class="public-head-title">Recipient details</span>
     <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+    <span class="public-head-title">Recipient details</span>
   </header>
   <div class="public-content">
     <div class="public-hero">
@@ -96,7 +95,28 @@
       </div>
       <button type="submit" class="public-btn">Submit details</button>
     </form>
-    <p class="public-note">Do not share this link with anyone else.</p>
+    <script>
+      const lgasByState = {{.LGAsByStateJSON}};
+      const stateSel = document.getElementById('intake-state');
+      const lgaSel = document.getElementById('intake-lga');
+      function refreshLgas() {
+        const allowed = lgasByState[stateSel.value] || [];
+        const selected = lgaSel.value;
+        lgaSel.innerHTML = '';
+        allowed.forEach(function (lga) {
+          const opt = document.createElement('option');
+          opt.value = lga;
+          opt.textContent = lga;
+          if (lga === selected) opt.selected = true;
+          lgaSel.appendChild(opt);
+        });
+        if (lgaSel.options.length && !Array.from(lgaSel.options).some(function (o) { return o.selected; })) {
+          lgaSel.selectedIndex = 0;
+        }
+      }
+      stateSel.addEventListener('change', refreshLgas);
+      refreshLgas();
+    </script>
   </div>
 </main></body></html>
 {{end}}
