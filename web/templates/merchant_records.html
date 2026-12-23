@@ -16,8 +16,8 @@
   <div class="admin-panel">
     <h2>Filter</h2>
     <form method="get" action="/merchant/records" class="form-grid">
-      <label>State <input type="text" name="state" list="state-list" value="{{.Filter.State}}"><datalist id="state-list">{{range .States}}<option value="{{.}}"></option>{{end}}</datalist></label>
-      <label>LGA <input type="text" name="lga" list="lga-list" value="{{.Filter.LGA}}"><datalist id="lga-list">{{range .LGAs}}<option value="{{.}}"></option>{{end}}</datalist></label>
+      <label>State <select name="state"><option value="">All</option>{{range .States}}<option value="{{.}}" {{if eq $.Filter.State .}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+      <label>LGA <select name="lga"><option value="">All</option>{{range .States}}<optgroup label="{{.}}">{{range (index $.LGAsByState .)}}<option value="{{.}}" {{if eq $.Filter.LGA .}}selected{{end}}>{{.}}</option>{{end}}</optgroup>{{end}}</select></label>
       <label>Ward <input type="text" name="ward" value="{{.Filter.Ward}}"></label>
       <label>Polling unit / booth <input type="text" name="polling_unit" value="{{.Filter.PollingUnit}}"></label>
       <label>Verification
@@ -63,8 +63,8 @@
         <label>Account number <input type="text" name="account_number"></label>
         <label>Bank name <input type="text" name="bank_name"></label>
         <label>Account name <input type="text" name="account_name"></label>
-        <label>State <select name="state">{{range .States}}<option value="{{.}}" {{if eq . (index $.States 0)}}selected{{end}}>{{.}}</option>{{end}}</select></label>
-        <label>LGA <select name="lga">{{range .LGAs}}<option value="{{.}}" {{if eq . (index $.LGAs 0)}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+        <label>State <select name="state">{{range .States}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+        <label>LGA <select name="lga">{{range .States}}<optgroup label="{{.}}">{{range (index $.LGAsByState .)}}<option value="{{.}}">{{.}}</option>{{end}}</optgroup>{{end}}</select></label>
         <label>Ward <input type="text" name="ward"></label>
         <label>Polling unit / booth <input type="text" name="polling_unit"></label>
       </div>

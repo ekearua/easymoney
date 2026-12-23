@@ -138,7 +138,7 @@ func (a *App) intakeServerError(w http.ResponseWriter, r *http.Request, op strin
 	http.Error(w, "Something went wrong. Please try again later. Request ID: "+reqID, http.StatusInternalServerError)
 }
 
-func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token string, values map[string]string, fieldErrors map[string]string, banks []store.Bank, states []string, lgas []string, status int) {
+func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token string, values map[string]string, fieldErrors map[string]string, banks []store.Bank, states []string, lgasByState map[string][]string, status int) {
 	setIntakePublicHeaders(w)
 	if values == nil {
 		values = map[string]string{}
@@ -149,8 +149,10 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 	if strings.TrimSpace(values["state"]) == "" && len(states) > 0 {
 		values["state"] = states[0]
 	}
-	if strings.TrimSpace(values["lga"]) == "" && len(lgas) > 0 {
-		values["lga"] = lgas[0]
+	if strings.TrimSpace(values["lga"]) == "" {
+		if lgas, ok := lgasByState[values["state"]]; ok && len(lgas) > 0 {
+			values["lga"] = lgas[0]
+		}
 	}
 	retentionDays := 30
 	if a.cfg.BulkIntakeRetention > 0 {
@@ -168,7 +170,7 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 		"Errors":        fieldErrors,
 		"Banks":         banks,
 		"States":        states,
-		"LGAs":          lgas,
+		"LGAsByState":   lgasByState,
 		"FormStarted":   started,
 		"FormSig":       a.intakeFormSignature(started, store.HashBulkIntakeToken(token)),
 		"Consent":       strings.EqualFold(strings.TrimSpace(values["consent"]), "1") || strings.EqualFold(strings.TrimSpace(values["consent"]), "on") || strings.EqualFold(strings.TrimSpace(values["consent"]), "yes"),
@@ -277,9 +279,9 @@ func (a *App) publicBulkIntakeForm(w http.ResponseWriter, r *http.Request) {
 		a.intakeServerError(w, r, "load bank directory", err)
 		return
 	}
-	states, _ := a.store.ListDistinctStates(ctx, link.MerchantID)
-	lgas, _ := a.store.ListDistinctLGAs(ctx, link.MerchantID, "")
-	a.renderIntakeForm(w, r, token, map[string]string{}, map[string]string{}, banks, states, lgas, http.StatusOK)
+	states := service.NigeriaStates
+	lgasByState := service.NigeriaLGAsByState
+	a.renderIntakeForm(w, r, token, map[string]string{}, map[string]string{}, banks, states, lgasByState, http.StatusOK)
 	_ = link
 }
 
@@ -408,14 +410,14 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 
 	if len(fieldErrors) > 0 {
 		banks, _ := a.store.SearchBanks(ctx, "", 100)
-		states, _ := a.store.ListDistinctStates(ctx, link.MerchantID)
-		lgas, _ := a.store.ListDistinctLGAs(ctx, link.MerchantID, "")
+		states := service.NigeriaStates
+		lgasByState := service.NigeriaLGAsByState
 		values := map[string]string{}
 		for k, v := range rawValues {
 			values[k] = v
 		}
 		values["consent"] = consentRaw
-		a.renderIntakeForm(w, r, token, values, fieldErrors, banks, states, lgas, http.StatusUnprocessableEntity)
+		a.renderIntakeForm(w, r, token, values, fieldErrors, banks, states, lgasByState, http.StatusUnprocessableEntity)
 		return
 	}
 

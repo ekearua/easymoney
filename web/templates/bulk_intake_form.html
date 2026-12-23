@@ -71,7 +71,7 @@
       <div class="public-field">
         <label for="intake-lga">LGA</label>
         <select id="intake-lga" name="lga" required>
-          {{range .LGAs}}<option value="{{.}}" {{if eq (index $.Values "lga") .}}selected{{end}}>{{.}}</option>{{end}}
+          {{range .States}}<optgroup label="{{.}}">{{range (index $.LGAsByState .)}}<option value="{{.}}" {{if eq (index $.Values "lga") .}}selected{{end}}>{{.}}</option>{{end}}</optgroup>{{end}}
         </select>
         {{with index .Errors "lga"}}<p class="error">{{.}}</p>{{end}}
       </div>
