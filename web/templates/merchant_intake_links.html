@@ -37,7 +37,7 @@
   {{if .Links}}
   <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Label</th><th>Prefix</th><th>Status</th><th>Submissions</th><th>Expires</th><th>Created</th><th></th></tr></thead><tbody>
   {{range .Links}}<tr>
-    <td>{{if .Label}}{{.Label}}{{else}}-{{end}}</td>
+    <td><a href="/merchant/records/intake-submissions?link={{.ID}}">{{if .Label}}{{.Label}}{{else}}-{{end}}</a></td>
     <td class="mono">{{.TokenPrefix}}</td>
     <td><span class="status {{statusClass .Status}}">{{.Status}}</span></td>
     <td>{{if eq .MaxSubmissions 0}}unlimited{{else}}{{.SubmissionCount}} / {{.MaxSubmissions}}{{end}}</td>
