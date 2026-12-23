@@ -1,0 +1,28 @@
+{{define "merchant_recipient_groups.html"}}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"></head>
+<body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
+  <header class="admin-page-header"><div><p class="eyebrow">Records</p><h1>Recipient groups</h1><p class="admin-page-subtitle">Manage the groups offered on public recipient intake forms. Removing a group keeps its records and submissions, but clears their group assignment.</p></div><div class="admin-page-actions"><a class="admin-button admin-button-secondary" href="/merchant/records">Recipient records</a></div></header>
+  {{if .Saved}}<div class="alert success">Group saved.</div>{{end}}
+  {{if .Deleted}}<div class="alert success">Group deleted. Associated records were kept.</div>{{end}}
+  {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
+  <div class="admin-panel">
+    <h2>Create a group</h2>
+    <form method="post" action="/merchant/records/groups" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <label>Group title <input type="text" name="title" maxlength="120" required></label>
+      <button type="submit">Create group</button>
+    </form>
+  </div>
+  {{if .Groups}}
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Title</th><th>Created</th><th>Rename</th><th>Delete</th></tr></thead><tbody>
+  {{range .Groups}}<tr>
+    <td>{{.Title}}</td>
+    <td>{{date .CreatedAt}}</td>
+    <td><form method="post" action="/merchant/records/groups/{{.ID}}/rename" class="inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><label class="visually-hidden" for="group-title-{{.ID}}">Rename {{.Title}}</label><input id="group-title-{{.ID}}" type="text" name="title" value="{{.Title}}" maxlength="120" required><button type="submit">Save title</button></form></td>
+    <td><form method="post" action="/merchant/records/groups/{{.ID}}/delete" class="inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button type="submit" class="link-button">Delete group</button></form></td>
+  </tr>{{end}}</tbody></table></div>
+  {{else}}<div class="admin-panel"><p class="muted">No groups yet. Create one before sharing a recipient intake link.</p></div>{{end}}
+</main></div></body></html>
+{{end}}

@@ -72,6 +72,7 @@ func nullableUUID(id uuid.UUID) any {
 	}
 	return id
 }
+
 // link token. The raw token is never persisted or logged.
 func HashBulkIntakeToken(token string) string {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(token)))
@@ -96,6 +97,7 @@ type BulkIntakeLink struct {
 // BulkIntakeSubmissionInput is the normalized form/upload data staged for
 // review. Identity numbers and the account number are sealed before insert.
 type BulkIntakeSubmissionInput struct {
+	GroupID       uuid.UUID
 	PhoneE164     string
 	DisplayName   string
 	BVN           string
@@ -125,10 +127,12 @@ type BulkIntakeSubmissionInput struct {
 // fields are only populated by detail/review reads.
 type BulkIntakeSubmission struct {
 	ID                uuid.UUID
-	LinkID             *uuid.UUID
-	MerchantID         uuid.UUID
-	LinkLabel          string
-	CenterID           *uuid.UUID
+	LinkID            *uuid.UUID
+	MerchantID        uuid.UUID
+	GroupID           *uuid.UUID
+	GroupTitle        string
+	LinkLabel         string
+	CenterID          *uuid.UUID
 	PhoneE164         string
 	DisplayName       string
 	BVN               string
@@ -254,7 +258,8 @@ func (s *Store) RevokeBulkIntakeLink(ctx context.Context, merchantID, id, member
 	return nil
 }
 
-const intakeSubmissionColumns = `id, link_id, merchant_id, center_id, phone_e164, display_name,
+const intakeSubmissionColumns = `id, link_id, merchant_id, center_id, group_id,
+	COALESCE((SELECT g.title FROM merchant_recipient_groups g WHERE g.id=bulk_intake_submissions.group_id AND g.merchant_id=bulk_intake_submissions.merchant_id),''), phone_e164, display_name,
 	bvn_sealed, nin_sealed, vin_sealed, account_number_sealed,
 	bank_name, bank_code, account_name, state, lga, ward, polling_unit,
 	source, source_file, cleaning_status, cleaning_errors,
@@ -265,7 +270,7 @@ func (s *Store) scanIntakeSubmission(row pgx.Row, withIdentity bool) (BulkIntake
 	var sub BulkIntakeSubmission
 	var bvnSealed, ninSealed, vinSealed, accountSealed string
 	var rawErrors []byte
-	err := row.Scan(&sub.ID, &sub.LinkID, &sub.MerchantID, &sub.CenterID,
+	err := row.Scan(&sub.ID, &sub.LinkID, &sub.MerchantID, &sub.CenterID, &sub.GroupID, &sub.GroupTitle,
 		&sub.PhoneE164, &sub.DisplayName, &bvnSealed, &ninSealed, &vinSealed, &accountSealed,
 		&sub.BankName, &sub.BankCode, &sub.AccountName, &sub.State, &sub.LGA, &sub.Ward, &sub.PollingUnit,
 		&sub.Source, &sub.SourceFile, &sub.CleaningStatus, &rawErrors,
@@ -480,6 +485,7 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 	if in.CenterID != nil && *in.CenterID != uuid.Nil {
 		center = *in.CenterID
 	}
+	group := nullableRecipientGroup(in.GroupID)
 	var duplicate any
 	if duplicateOf != nil {
 		duplicate = *duplicateOf
@@ -489,15 +495,15 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 	var consentAt, createdAt, updatedAt time.Time
 	err = tx.QueryRow(ctx, `
 		INSERT INTO bulk_intake_submissions(
-			merchant_id, link_id, center_id, phone_e164, display_name,
+			merchant_id, link_id, center_id, group_id, phone_e164, display_name,
 			bvn_sealed, nin_sealed, vin_sealed, account_number_sealed,
 			bvn_index, nin_index, vin_index,
 			bank_name, bank_code, account_name, state, lga, ward, polling_unit,
 			source, source_file, cleaning_status, cleaning_errors, duplicate_of,
 			submitted_ip_hash, submitted_ua_hash, consent_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,now())
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,now())
 		RETURNING id, consent_at, created_at, updated_at`,
-		merchantID, link, center, in.PhoneE164, in.DisplayName,
+		merchantID, link, center, group, in.PhoneE164, in.DisplayName,
 		bvnSealed, ninSealed, vinSealed, accountSealed,
 		bvnIndex, ninIndex, vinIndex,
 		in.BankName, in.BankCode, in.AccountName, in.State, in.LGA, in.Ward, in.PollingUnit,
@@ -508,6 +514,7 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 	}
 	out := BulkIntakeSubmission{
 		ID: id, LinkID: normalizedLinkID, MerchantID: merchantID, CenterID: in.CenterID,
+		GroupID:   groupUUIDPointer(in.GroupID),
 		PhoneE164: in.PhoneE164, DisplayName: in.DisplayName,
 		BVN: in.BVN, NIN: in.NIN, VIN: in.VIN, AccountNumber: in.AccountNumber,
 		BankName: in.BankName, BankCode: in.BankCode, AccountName: in.AccountName,
@@ -530,13 +537,38 @@ func (s *Store) ConsumeBulkIntakeLink(ctx context.Context, tokenHash string, in 
 	defer func() { _ = tx.Rollback(ctx) }()
 	var linkID, merchantID uuid.UUID
 	err = tx.QueryRow(ctx, `
+		SELECT id, merchant_id FROM bulk_intake_links
+		WHERE token_hash=$1 AND status='active' AND expires_at > now()
+		  AND (max_submissions = 0 OR submission_count < max_submissions)
+		FOR UPDATE`, tokenHash).Scan(&linkID, &merchantID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return BulkIntakeSubmission{}, ErrIntakeLinkUnavailable
+	}
+	if err != nil {
+		return BulkIntakeSubmission{}, err
+	}
+	if in.GroupID == uuid.Nil {
+		return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
+	}
+	var validatedGroupID uuid.UUID
+	err = tx.QueryRow(ctx, `
+		SELECT id FROM merchant_recipient_groups
+		WHERE id=$1 AND merchant_id=$2 FOR KEY SHARE`, in.GroupID, merchantID).Scan(&validatedGroupID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
+	}
+	if err != nil {
+		return BulkIntakeSubmission{}, err
+	}
+	var updatedID uuid.UUID
+	err = tx.QueryRow(ctx, `
 		UPDATE bulk_intake_links
 		SET submission_count = submission_count + 1,
 		    consumed_at = CASE WHEN max_submissions > 0 AND submission_count + 1 >= max_submissions THEN now() ELSE consumed_at END,
 		    status = CASE WHEN max_submissions > 0 AND submission_count + 1 >= max_submissions THEN 'used' ELSE status END
-		WHERE token_hash=$1 AND status='active' AND expires_at > now()
+		WHERE id=$1 AND status='active' AND expires_at > now()
 		  AND (max_submissions = 0 OR submission_count < max_submissions)
-		RETURNING id, merchant_id`, tokenHash).Scan(&linkID, &merchantID)
+		RETURNING id`, linkID).Scan(&updatedID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BulkIntakeSubmission{}, ErrIntakeLinkUnavailable
 	}
@@ -551,6 +583,13 @@ func (s *Store) ConsumeBulkIntakeLink(ctx context.Context, tokenHash string, in 
 		return BulkIntakeSubmission{}, err
 	}
 	return sub, nil
+}
+
+func groupUUIDPointer(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil {
+		return nil
+	}
+	return &id
 }
 
 // CreateBulkIntakeSubmission stages one upload row (CSV/XLSX) with no link.
@@ -766,6 +805,7 @@ func (s *Store) PromoteBulkIntakeSubmission(ctx context.Context, merchantID, sub
 	}
 
 	in := BulkRecipientInput{
+		GroupID:       sub.GroupID,
 		PhoneE164:     sub.PhoneE164,
 		DisplayName:   sub.DisplayName,
 		CenterID:      sub.CenterID,

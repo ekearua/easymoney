@@ -10,6 +10,7 @@
   <div class="admin-panel">
     <p class="muted">{{.Recipient.PhoneE164}}{{if .LocationEnabled}} · {{if .Recipient.CenterName}}{{.Recipient.CenterName}}{{else}}No location{{end}}{{end}} · verification {{.Recipient.VerificationStatus}}{{if .Recipient.VerificationNote}} ({{.Recipient.VerificationNote}}){{end}}</p>
     <p class="muted">Source: {{.Recipient.Source}}{{if .Recipient.SourceFile}} · {{.Recipient.SourceFile}}{{end}}</p>
+    <p class="muted">Recipient group: {{if .Recipient.GroupTitle}}{{.Recipient.GroupTitle}}{{else}}None{{end}}</p>
   </div>
 
   <div class="admin-panel">

@@ -19,6 +19,7 @@
         <div class="sidebar-section-header">Bulk Payments</div>
         {{if or (eq $role "owner") (eq $role "payments")}}<a class="sidebar-link{{if eq .Path "/merchant/payables"}} active{{end}}" href="/merchant/payables">Dashboard</a>{{end}}
         {{if or (eq $role "owner") (eq $role "records")}}<a class="sidebar-link{{if eq .Path "/merchant/records"}} active{{end}}" href="/merchant/records">Records</a>{{end}}
+        {{if or (eq $role "owner") (eq $role "records")}}<a class="sidebar-link{{if hasPrefix .Path "/merchant/records/groups"}} active{{end}}" href="/merchant/records/groups">Recipient groups</a>{{end}}
         {{if or (eq $role "owner") (eq $role "records")}}<a class="sidebar-link{{if hasPrefix .Path "/merchant/records/intake-links"}} active{{end}}" href="/merchant/records/intake-links">Intake links</a>{{end}}
         {{if or (eq $role "owner") (eq $role "records")}}<a class="sidebar-link{{if hasPrefix .Path "/merchant/records/intake-submissions"}} active{{end}}" href="/merchant/records/intake-submissions">Intake review</a>{{end}}
         {{if or (eq $role "owner") (eq $role "payments")}}<a class="sidebar-link{{if hasPrefix .Path "/merchant/bulk"}} active{{end}}" href="/merchant/bulk/batches">Batches</a>{{end}}
@@ -45,6 +46,7 @@
       <div class="sidebar-section">
         <div class="sidebar-section-header">Payments</div>
         {{if or (eq $role "owner") (eq $role "records")}}<a class="sidebar-link{{if eq .Path "/merchant/records"}} active{{end}}" href="/merchant/records">Records</a>{{end}}
+        {{if or (eq $role "owner") (eq $role "records")}}<a class="sidebar-link{{if hasPrefix .Path "/merchant/records/groups"}} active{{end}}" href="/merchant/records/groups">Recipient groups</a>{{end}}
         {{if or (eq $role "owner") (eq $role "payments")}}<a class="sidebar-link{{if eq .Path "/merchant/payables"}} active{{end}}" href="/merchant/payables">Payables</a>{{end}}
       </div>
       {{if eq $role "owner"}}

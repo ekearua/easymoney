@@ -1,0 +1,93 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+var (
+	ErrRecipientGroupNotFound = errors.New("recipient group not found")
+	ErrRecipientGroupInvalid  = errors.New("select a valid recipient group")
+)
+
+func nullableRecipientGroup(id uuid.UUID) any {
+	if id == uuid.Nil {
+		return nil
+	}
+	return id
+}
+
+// RecipientGroup is a merchant-owned label used to organize recipients.
+type RecipientGroup struct {
+	ID         uuid.UUID
+	MerchantID uuid.UUID
+	Title      string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+func scanRecipientGroup(row pgx.Row) (RecipientGroup, error) {
+	var group RecipientGroup
+	err := row.Scan(&group.ID, &group.MerchantID, &group.Title, &group.CreatedAt, &group.UpdatedAt)
+	return group, err
+}
+
+// ListRecipientGroups returns a merchant's groups in case-insensitive title order.
+func (s *Store) ListRecipientGroups(ctx context.Context, merchantID uuid.UUID) ([]RecipientGroup, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, merchant_id, title, created_at, updated_at
+		FROM merchant_recipient_groups WHERE merchant_id=$1
+		ORDER BY lower(title), id`, merchantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var groups []RecipientGroup
+	for rows.Next() {
+		group, err := scanRecipientGroup(rows)
+		if err != nil {
+			return nil, err
+		}
+		groups = append(groups, group)
+	}
+	return groups, rows.Err()
+}
+
+// CreateRecipientGroup adds a normalized title for one merchant.
+func (s *Store) CreateRecipientGroup(ctx context.Context, merchantID uuid.UUID, title string) (RecipientGroup, error) {
+	title = strings.TrimSpace(title)
+	return scanRecipientGroup(s.pool.QueryRow(ctx, `
+		INSERT INTO merchant_recipient_groups(merchant_id, title)
+		VALUES($1,$2)
+		RETURNING id, merchant_id, title, created_at, updated_at`, merchantID, title))
+}
+
+// RenameRecipientGroup changes a group only when it belongs to the merchant.
+func (s *Store) RenameRecipientGroup(ctx context.Context, merchantID, id uuid.UUID, title string) (RecipientGroup, error) {
+	title = strings.TrimSpace(title)
+	group, err := scanRecipientGroup(s.pool.QueryRow(ctx, `
+		UPDATE merchant_recipient_groups SET title=$3, updated_at=now()
+		WHERE merchant_id=$1 AND id=$2
+		RETURNING id, merchant_id, title, created_at, updated_at`, merchantID, id, title))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return RecipientGroup{}, ErrRecipientGroupNotFound
+	}
+	return group, err
+}
+
+// DeleteRecipientGroup removes a group without deleting recipient or submission rows.
+func (s *Store) DeleteRecipientGroup(ctx context.Context, merchantID, id uuid.UUID) error {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM merchant_recipient_groups WHERE merchant_id=$1 AND id=$2`, merchantID, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrRecipientGroupNotFound
+	}
+	return nil
+}

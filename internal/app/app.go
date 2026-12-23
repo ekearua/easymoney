@@ -1155,6 +1155,10 @@ func (a *App) routes() http.Handler {
 			// Records role: the single recipient list and its identity documents.
 			records := a.requireMerchantRole(store.MerchantRoleRecords)
 			bg.With(records).Get("/merchant/records", a.merchantRecords)
+			bg.With(records).Get("/merchant/records/groups", a.merchantRecipientGroups)
+			bg.With(records).Post("/merchant/records/groups", a.merchantRecipientGroupCreate)
+			bg.With(records).Post("/merchant/records/groups/{id}/rename", a.merchantRecipientGroupRename)
+			bg.With(records).Post("/merchant/records/groups/{id}/delete", a.merchantRecipientGroupDelete)
 			bg.With(records).Post("/merchant/records/import", a.merchantRecordImport)
 			bg.With(records).Post("/merchant/records/save", a.merchantRecordSave)
 			bg.With(records).Get("/merchant/records/intake-links", a.merchantIntakeLinks)

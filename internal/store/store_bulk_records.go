@@ -42,6 +42,8 @@ type BulkRecipient struct {
 	MerchantID         uuid.UUID
 	CenterID           *uuid.UUID
 	CenterName         string
+	GroupID            *uuid.UUID
+	GroupTitle         string
 	PhoneE164          string
 	DisplayName        string
 	UserID             *uuid.UUID
@@ -72,6 +74,7 @@ type BulkRecipientInput struct {
 	PhoneE164     string
 	DisplayName   string
 	CenterID      *uuid.UUID
+	GroupID       *uuid.UUID
 	Source        string
 	SourceFile    string
 	BVN           string
@@ -206,15 +209,20 @@ func (s *Store) upsertBulkRecipientTx(ctx context.Context, q recipientQuerier, m
 	if in.CenterID != nil && *in.CenterID != uuid.Nil {
 		center = *in.CenterID
 	}
+	var group any
+	if in.GroupID != nil && *in.GroupID != uuid.Nil {
+		group = *in.GroupID
+	}
 	var id uuid.UUID
 	err = q.QueryRow(ctx, `
-		INSERT INTO center_users(merchant_id, center_id, phone_e164, display_name, source, source_file,
+		INSERT INTO center_users(merchant_id, center_id, group_id, phone_e164, display_name, source, source_file,
 			bvn_sealed, bvn_index, nin_sealed, nin_index, vin_sealed, vin_index,
 			account_number, bank_name, bank_code, account_name,
 			state, lga, ward, polling_unit, verification_status)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
 		ON CONFLICT (merchant_id, phone_e164) DO UPDATE SET
 			center_id=EXCLUDED.center_id,
+			group_id=COALESCE(EXCLUDED.group_id, center_users.group_id),
 			display_name=EXCLUDED.display_name,
 			source=EXCLUDED.source,
 			source_file=EXCLUDED.source_file,
@@ -227,7 +235,7 @@ func (s *Store) upsertBulkRecipientTx(ctx context.Context, q recipientQuerier, m
 			verification_status=EXCLUDED.verification_status, verification_note='', verified_by_member=NULL, verified_at=NULL,
 			updated_at=now()
 		RETURNING id`,
-		merchantID, center, in.PhoneE164, in.DisplayName, in.Source, in.SourceFile,
+		merchantID, center, group, in.PhoneE164, in.DisplayName, in.Source, in.SourceFile,
 		bvnSealed, s.blindIndex("bvn", in.BVN), ninSealed, s.blindIndex("nin", in.NIN),
 		vinSealed, s.blindIndex("vin", in.VIN),
 		in.AccountNumber, in.BankName, in.BankCode, in.AccountName,
@@ -257,6 +265,7 @@ func (s *Store) UpsertBulkRecipient(ctx context.Context, merchantID uuid.UUID, i
 }
 
 const recipientColumns = `cu.id, cu.merchant_id, cu.center_id, COALESCE(mc.name,''), cu.phone_e164,
+	cu.group_id, COALESCE((SELECT g.title FROM merchant_recipient_groups g WHERE g.id=cu.group_id AND g.merchant_id=cu.merchant_id),''),
 	cu.display_name, cu.user_id, cu.source, cu.source_file,
 	cu.bvn_sealed, cu.nin_sealed, cu.vin_sealed,
 	cu.account_number, cu.bank_name, cu.bank_code, cu.account_name,
@@ -267,7 +276,7 @@ const recipientColumns = `cu.id, cu.merchant_id, cu.center_id, COALESCE(mc.name,
 func (s *Store) scanRecipient(row pgx.Row, withIdentity bool) (BulkRecipient, error) {
 	var r BulkRecipient
 	var bvnSealed, ninSealed, vinSealed string
-	err := row.Scan(&r.ID, &r.MerchantID, &r.CenterID, &r.CenterName, &r.PhoneE164,
+	err := row.Scan(&r.ID, &r.MerchantID, &r.CenterID, &r.CenterName, &r.PhoneE164, &r.GroupID, &r.GroupTitle,
 		&r.DisplayName, &r.UserID, &r.Source, &r.SourceFile,
 		&bvnSealed, &ninSealed, &vinSealed,
 		&r.AccountNumber, &r.BankName, &r.BankCode, &r.AccountName,

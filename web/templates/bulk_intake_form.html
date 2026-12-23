@@ -10,10 +10,18 @@
     <div class="public-hero">
       <p class="public-subtitle">Enter the details exactly as they appear on your ID and bank records. Every field is required.</p>
     </div>
-    <form method="post" action="{{.ActionURL}}" class="public-form" autocomplete="off" novalidate>
+    {{if .HasGroups}}<form method="post" action="{{.ActionURL}}" class="public-form" autocomplete="off" novalidate>
       <input type="hidden" name="form_started" value="{{.FormStarted}}">
       <input type="hidden" name="form_sig" value="{{.FormSig}}">
       <input type="hidden" name="consent" value="1">
+      <div class="public-field">
+        <label for="intake-group">Recipient group</label>
+        <select id="intake-group" name="group_id" required>
+          <option value="">Select a group</option>
+          {{range .Groups}}<option value="{{.ID}}" {{if eq (index $.Values "group_id") .ID.String}}selected{{end}}>{{.Title}}</option>{{end}}
+        </select>
+        {{with index .Errors "group_id"}}<p class="error">{{.}}</p>{{end}}
+      </div>
       <div class="public-field">
         <label for="intake-phone">Phone number</label>
         <input id="intake-phone" type="tel" name="phone" required inputmode="tel" autocomplete="tel" value="{{index .Values "phone"}}">
@@ -87,7 +95,7 @@
         <input id="intake-website" type="text" name="website" tabindex="-1" autocomplete="off">
       </div>
       <button type="submit" class="public-btn">Submit details</button>
-    </form>
+    </form>{{else}}<div class="public-note" role="status">This intake form is not ready yet. The merchant needs to create a recipient group before submissions can be accepted.</div>{{end}}
     <script>
       const lgasByState = {{.LGAsByStateJSON}};
       const stateSel = document.getElementById('intake-state');

@@ -140,7 +140,7 @@ func (a *App) intakeServerError(w http.ResponseWriter, r *http.Request, op strin
 	http.Error(w, "Something went wrong. Please try again later. Request ID: "+reqID, http.StatusInternalServerError)
 }
 
-func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token string, values map[string]string, fieldErrors map[string]string, banks []store.Bank, states []string, lgasByState map[string][]string, status int) {
+func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token string, values map[string]string, fieldErrors map[string]string, banks []store.Bank, groups []store.RecipientGroup, states []string, lgasByState map[string][]string, status int) {
 	setIntakePublicHeaders(w)
 	if values == nil {
 		values = map[string]string{}
@@ -165,19 +165,21 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 	}
 	started := time.Now().UTC().Unix()
 	data := map[string]any{
-		"AppName":       a.cfg.AppName,
-		"Title":         "Recipient details",
-		"ActionURL":     "/r/" + token,
-		"Values":        values,
-		"Errors":        fieldErrors,
-		"Banks":         banks,
-		"States":        states,
-		"LGAsByState":   lgasByState,
+		"AppName":         a.cfg.AppName,
+		"Title":           "Recipient details",
+		"ActionURL":       "/r/" + token,
+		"Values":          values,
+		"Errors":          fieldErrors,
+		"Banks":           banks,
+		"Groups":          groups,
+		"HasGroups":       len(groups) > 0,
+		"States":          states,
+		"LGAsByState":     lgasByState,
 		"LGAsByStateJSON": template.JS(mustMarshalJSON(lgasByState)),
-		"FormStarted":   started,
-		"FormSig":       a.intakeFormSignature(started, store.HashBulkIntakeToken(token)),
-		"Consent":       strings.EqualFold(strings.TrimSpace(values["consent"]), "1") || strings.EqualFold(strings.TrimSpace(values["consent"]), "on") || strings.EqualFold(strings.TrimSpace(values["consent"]), "yes"),
-		"RetentionDays": retentionDays,
+		"FormStarted":     started,
+		"FormSig":         a.intakeFormSignature(started, store.HashBulkIntakeToken(token)),
+		"Consent":         strings.EqualFold(strings.TrimSpace(values["consent"]), "1") || strings.EqualFold(strings.TrimSpace(values["consent"]), "on") || strings.EqualFold(strings.TrimSpace(values["consent"]), "yes"),
+		"RetentionDays":   retentionDays,
 	}
 	a.renderStatus(w, "bulk_intake_form.html", data, status)
 }
@@ -282,10 +284,14 @@ func (a *App) publicBulkIntakeForm(w http.ResponseWriter, r *http.Request) {
 		a.intakeServerError(w, r, "load bank directory", err)
 		return
 	}
+	groups, err := a.store.ListRecipientGroups(ctx, link.MerchantID)
+	if err != nil {
+		a.intakeServerError(w, r, "load recipient groups", err)
+		return
+	}
 	states := service.NigeriaStates
 	lgasByState := service.NigeriaLGAsByState
-	a.renderIntakeForm(w, r, token, map[string]string{}, map[string]string{}, banks, states, lgasByState, http.StatusOK)
-	_ = link
+	a.renderIntakeForm(w, r, token, map[string]string{}, map[string]string{}, banks, groups, states, lgasByState, http.StatusOK)
 }
 
 // publicBulkIntakeSubmit consumes the link and stages the submission on success.
@@ -339,6 +345,7 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	// Reject unknown fields outright.
 	allowedFields := map[string]bool{
 		"phone": true, "name": true, "bvn": true, "nin": true, "vin": true,
+		"group_id":       true,
 		"account_number": true, "bank_name": true, "account_name": true,
 		"state": true, "lga": true, "ward": true, "polling_unit": true,
 		"consent": true, "website": true, "form_started": true, "form_sig": true,
@@ -385,6 +392,7 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	// Validation.
 	input := store.BulkIntakeSubmissionInput{
 		PhoneE164:       rawValues["phone"],
+		GroupID:         parseRecipientGroupID(rawValues["group_id"]),
 		DisplayName:     rawValues["name"],
 		BVN:             rawValues["bvn"],
 		NIN:             rawValues["nin"],
@@ -410,9 +418,13 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	if !consentOK {
 		fieldErrors["consent"] = "You must agree to the privacy notice to continue."
 	}
+	if input.GroupID == uuid.Nil {
+		fieldErrors["group_id"] = "Select a recipient group."
+	}
 
 	if len(fieldErrors) > 0 {
 		banks, _ := a.store.SearchBanks(ctx, "", 100)
+		groups, _ := a.store.ListRecipientGroups(ctx, link.MerchantID)
 		states := service.NigeriaStates
 		lgasByState := service.NigeriaLGAsByState
 		values := map[string]string{}
@@ -420,7 +432,7 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 			values[k] = v
 		}
 		values["consent"] = consentRaw
-		a.renderIntakeForm(w, r, token, values, fieldErrors, banks, states, lgasByState, http.StatusUnprocessableEntity)
+		a.renderIntakeForm(w, r, token, values, fieldErrors, banks, groups, states, lgasByState, http.StatusUnprocessableEntity)
 		return
 	}
 
@@ -442,6 +454,17 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, store.ErrIntakeLinkUnavailable) {
 		a.renderIntakeUnavailable(w, r)
+		return
+	}
+	if errors.Is(err, store.ErrRecipientGroupInvalid) {
+		banks, _ := a.store.SearchBanks(ctx, "", 100)
+		groups, _ := a.store.ListRecipientGroups(ctx, link.MerchantID)
+		values := make(map[string]string, len(rawValues))
+		for key, value := range rawValues {
+			values[key] = value
+		}
+		fieldErrors := map[string]string{"group_id": "Select a valid recipient group."}
+		a.renderIntakeForm(w, r, token, values, fieldErrors, banks, groups, service.NigeriaStates, service.NigeriaLGAsByState, http.StatusUnprocessableEntity)
 		return
 	}
 	if err != nil {
@@ -768,6 +791,15 @@ func formBool(value string) bool {
 	}
 	return false
 }
+
+func parseRecipientGroupID(value string) uuid.UUID {
+	id, err := uuid.Parse(strings.TrimSpace(value))
+	if err != nil {
+		return uuid.Nil
+	}
+	return id
+}
+
 func mustMarshalJSON(v any) []byte {
 	b, err := json.Marshal(v)
 	if err != nil {

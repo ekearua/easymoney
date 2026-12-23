@@ -79,6 +79,9 @@ func TestMerchantBulkMutationsRejectBadCSRF(t *testing.T) {
 		{"recipient upload", http.MethodPost, "/merchant/bulk/centers/{id}/recipients/upload", map[string]string{"id": uuid.NewString()}, a.merchantBulkRecipientUpload},
 		{"recipient delete", http.MethodPost, "/merchant/bulk/centers/{id}/recipients/{recipientID}/delete", map[string]string{"id": uuid.NewString(), "recipientID": uuid.NewString()}, a.merchantBulkRecipientDelete},
 		{"batch create", http.MethodPost, "/merchant/bulk/batches", nil, a.merchantBulkBatchCreate},
+		{"recipient group create", http.MethodPost, "/merchant/records/groups", nil, a.merchantRecipientGroupCreate},
+		{"recipient group rename", http.MethodPost, "/merchant/records/groups/{id}/rename", map[string]string{"id": uuid.NewString()}, a.merchantRecipientGroupRename},
+		{"recipient group delete", http.MethodPost, "/merchant/records/groups/{id}/delete", map[string]string{"id": uuid.NewString()}, a.merchantRecipientGroupDelete},
 	}
 	for _, tc := range cases {
 		tc := tc

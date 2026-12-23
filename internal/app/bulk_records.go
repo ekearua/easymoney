@@ -1,11 +1,13 @@
 package app
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -25,6 +27,96 @@ func recipientFilterFromRequest(r *http.Request) store.RecipientFilter {
 		Verification: strings.TrimSpace(q.Get("verification")),
 		Query:        strings.TrimSpace(q.Get("q")),
 	}
+}
+
+func (a *App) merchantRecipientGroups(w http.ResponseWriter, r *http.Request) {
+	groups, err := a.store.ListRecipientGroups(r.Context(), merchantIDFromContext(r.Context()))
+	if err != nil {
+		http.Error(w, "recipient groups unavailable", http.StatusInternalServerError)
+		return
+	}
+	a.renderMerchant(w, "merchant_recipient_groups.html", r, "Recipient groups", map[string]any{
+		"Groups": groups, "Error": r.URL.Query().Get("error"),
+		"Saved": r.URL.Query().Get("saved") == "1", "Deleted": r.URL.Query().Get("deleted") == "1",
+	})
+}
+
+func (a *App) merchantRecipientGroupCreate(w http.ResponseWriter, r *http.Request) {
+	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+	title := strings.TrimSpace(r.FormValue("title"))
+	if title == "" || utf8.RuneCountInString(title) > 120 {
+		http.Redirect(w, r, "/merchant/records/groups?error=Enter+a+title+of+1+to+120+characters", http.StatusSeeOther)
+		return
+	}
+	group, err := a.store.CreateRecipientGroup(r.Context(), merchantIDFromContext(r.Context()), title)
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") || strings.Contains(strings.ToLower(err.Error()), "duplicate") {
+			http.Redirect(w, r, "/merchant/records/groups?error=A+group+with+that+title+already+exists", http.StatusSeeOther)
+			return
+		}
+		http.Error(w, "could not create recipient group", http.StatusInternalServerError)
+		return
+	}
+	a.audit(r, "merchant.records.group_created", "merchant_recipient_group", group.ID.String(), map[string]any{"title": group.Title})
+	http.Redirect(w, r, "/merchant/records/groups?saved=1", http.StatusSeeOther)
+}
+
+func (a *App) merchantRecipientGroupRename(w http.ResponseWriter, r *http.Request) {
+	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+	id, err := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
+	if err != nil {
+		http.Error(w, "invalid recipient group", http.StatusBadRequest)
+		return
+	}
+	title := strings.TrimSpace(r.FormValue("title"))
+	if title == "" || utf8.RuneCountInString(title) > 120 {
+		http.Redirect(w, r, "/merchant/records/groups?error=Enter+a+title+of+1+to+120+characters", http.StatusSeeOther)
+		return
+	}
+	group, err := a.store.RenameRecipientGroup(r.Context(), merchantIDFromContext(r.Context()), id, title)
+	if errors.Is(err, store.ErrRecipientGroupNotFound) {
+		http.Error(w, "recipient group not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") || strings.Contains(strings.ToLower(err.Error()), "duplicate") {
+			http.Redirect(w, r, "/merchant/records/groups?error=A+group+with+that+title+already+exists", http.StatusSeeOther)
+			return
+		}
+		http.Error(w, "could not rename recipient group", http.StatusInternalServerError)
+		return
+	}
+	a.audit(r, "merchant.records.group_renamed", "merchant_recipient_group", group.ID.String(), map[string]any{"title": group.Title})
+	http.Redirect(w, r, "/merchant/records/groups?saved=1", http.StatusSeeOther)
+}
+
+func (a *App) merchantRecipientGroupDelete(w http.ResponseWriter, r *http.Request) {
+	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+	id, err := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
+	if err != nil {
+		http.Error(w, "invalid recipient group", http.StatusBadRequest)
+		return
+	}
+	err = a.store.DeleteRecipientGroup(r.Context(), merchantIDFromContext(r.Context()), id)
+	if errors.Is(err, store.ErrRecipientGroupNotFound) {
+		http.Error(w, "recipient group not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "could not delete recipient group", http.StatusInternalServerError)
+		return
+	}
+	a.audit(r, "merchant.records.group_deleted", "merchant_recipient_group", id.String(), nil)
+	http.Redirect(w, r, "/merchant/records/groups?deleted=1", http.StatusSeeOther)
 }
 
 // merchantRecords lists the merchant's recipient records.
