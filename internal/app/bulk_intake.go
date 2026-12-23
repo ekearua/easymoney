@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -172,7 +173,7 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 		"Banks":         banks,
 		"States":        states,
 		"LGAsByState":   lgasByState,
-		"LGAsByStateJSON": string(mustMarshalJSON(lgasByState)),
+		"LGAsByStateJSON": template.HTML(mustMarshalJSON(lgasByState)),
 		"FormStarted":   started,
 		"FormSig":       a.intakeFormSignature(started, store.HashBulkIntakeToken(token)),
 		"Consent":       strings.EqualFold(strings.TrimSpace(values["consent"]), "1") || strings.EqualFold(strings.TrimSpace(values["consent"]), "on") || strings.EqualFold(strings.TrimSpace(values["consent"]), "yes"),

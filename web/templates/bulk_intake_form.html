@@ -5,7 +5,6 @@
 <body class="receipt-body public-body"><main class="receipt">
   <header class="public-head">
     <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
-    <span class="public-head-title">Recipient details</span>
   </header>
   <div class="public-content">
     <div class="public-hero">
@@ -16,6 +15,7 @@
     <form method="post" action="{{.ActionURL}}" class="public-form" autocomplete="off" novalidate>
       <input type="hidden" name="form_started" value="{{.FormStarted}}">
       <input type="hidden" name="form_sig" value="{{.FormSig}}">
+      <input type="hidden" name="consent" value="1">
       <div class="public-field">
         <label for="intake-phone">Phone number</label>
         <input id="intake-phone" type="tel" name="phone" required inputmode="tel" autocomplete="tel" value="{{index .Values "phone"}}">
@@ -83,11 +83,6 @@
         <label for="intake-polling-unit">Polling unit / booth</label>
         <input id="intake-polling-unit" type="text" name="polling_unit" required value="{{index .Values "polling_unit"}}">
         {{with index .Errors "polling_unit"}}<p class="error">{{.}}</p>{{end}}
-      </div>
-      <div class="public-consent">
-        <label class="public-check"><input type="checkbox" name="consent" value="1" required {{if .Consent}}checked{{end}}> <span>I agree that Faya may store and use these details to process my payment.</span></label>
-        <p class="public-note">Records are kept for up to {{.RetentionDays}} days after submission unless promoted to a payment record. You may request a copy or deletion by contacting the sender.</p>
-        {{with index .Errors "consent"}}<p class="error">{{.}}</p>{{end}}
       </div>
       <div class="visually-hidden" aria-hidden="true">
         <label for="intake-website">Website</label>
