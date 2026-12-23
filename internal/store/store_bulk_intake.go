@@ -55,6 +55,9 @@ var (
 	// validation or no longer matches an active bank directory entry. Callers
 	// map it to a 400 response instead of a server error.
 	ErrIntakeSubmissionInvalid = errors.New("intake submission is invalid")
+	// ErrIntakeDuplicateSubmission means the same phone already submitted to
+	// this link; the link is not consumed and no second row is staged.
+	ErrIntakeDuplicateSubmission = errors.New("this phone number has already submitted details for this link")
 )
 
 var (
@@ -338,6 +341,21 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 
 	var duplicateOf *uuid.UUID
 	if in.PhoneE164 != "" && status != IntakeStatusRejected {
+		// A shared link may be used by many individuals, but the same phone
+		// cannot submit twice to the same link.
+		if normalizedLinkID != nil {
+			var existingLinkSubmission uuid.UUID
+			err := tx.QueryRow(ctx, `
+				SELECT id FROM bulk_intake_submissions
+				WHERE link_id=$1 AND phone_e164=$2 AND cleaning_status <> 'rejected'
+				LIMIT 1`, *normalizedLinkID, in.PhoneE164).Scan(&existingLinkSubmission)
+			if err == nil {
+				return BulkIntakeSubmission{}, ErrIntakeDuplicateSubmission
+			}
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return BulkIntakeSubmission{}, err
+			}
+		}
 		var existing uuid.UUID
 		err := tx.QueryRow(ctx, `
 			SELECT id FROM center_users
@@ -362,6 +380,61 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 				return BulkIntakeSubmission{}, err
 			}
 		default:
+			return BulkIntakeSubmission{}, err
+		}
+	}
+
+	bvnIndex := s.blindIndex("bvn", in.BVN)
+	ninIndex := s.blindIndex("nin", in.NIN)
+	vinIndex := s.blindIndex("vin", in.VIN)
+
+	// Duplicate detection by identity number, not just phone. A matching
+	// BVN/NIN/VIN against an existing recipient or prior staging row is
+	// flagged for review instead of being auto-merged.
+	if status != IntakeStatusRejected && (bvnIndex != "" || ninIndex != "" || vinIndex != "") {
+		args := []any{merchantID}
+		clauses := []string{}
+		if bvnIndex != "" {
+			args = append(args, bvnIndex)
+			clauses = append(clauses, fmt.Sprintf("bvn_index=$%d", len(args)))
+		}
+		if ninIndex != "" {
+			args = append(args, ninIndex)
+			clauses = append(clauses, fmt.Sprintf("nin_index=$%d", len(args)))
+		}
+		if vinIndex != "" {
+			args = append(args, vinIndex)
+			clauses = append(clauses, fmt.Sprintf("vin_index=$%d", len(args)))
+		}
+		var existingRecipient uuid.UUID
+		err := tx.QueryRow(ctx, `SELECT id FROM center_users WHERE merchant_id=$1 AND (`+strings.Join(clauses, " OR ")+`) LIMIT 1`, args...).Scan(&existingRecipient)
+		if err == nil {
+			duplicateOf = &existingRecipient
+			notes = append(notes, "An identity number on this submission already belongs to an existing recipient record.")
+			status = IntakeStatusNeedsReview
+		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return BulkIntakeSubmission{}, err
+		}
+		args2 := []any{merchantID}
+		clauses2 := []string{}
+		if bvnIndex != "" {
+			args2 = append(args2, bvnIndex)
+			clauses2 = append(clauses2, fmt.Sprintf("bvn_index=$%d", len(args2)))
+		}
+		if ninIndex != "" {
+			args2 = append(args2, ninIndex)
+			clauses2 = append(clauses2, fmt.Sprintf("nin_index=$%d", len(args2)))
+		}
+		if vinIndex != "" {
+			args2 = append(args2, vinIndex)
+			clauses2 = append(clauses2, fmt.Sprintf("vin_index=$%d", len(args2)))
+		}
+		var stagedDup uuid.UUID
+		err = tx.QueryRow(ctx, `SELECT id FROM bulk_intake_submissions WHERE merchant_id=$1 AND cleaning_status <> 'rejected' AND (`+strings.Join(clauses2, " OR ")+`) LIMIT 1`, args2...).Scan(&stagedDup)
+		if err == nil {
+			notes = append(notes, "An identity number on this submission already appears in another intake submission.")
+			status = IntakeStatusNeedsReview
+		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return BulkIntakeSubmission{}, err
 		}
 	}
@@ -406,13 +479,15 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 		INSERT INTO bulk_intake_submissions(
 			merchant_id, link_id, center_id, phone_e164, display_name,
 			bvn_sealed, nin_sealed, vin_sealed, account_number_sealed,
+			bvn_index, nin_index, vin_index,
 			bank_name, bank_code, account_name, state, lga, ward, polling_unit,
 			source, source_file, cleaning_status, cleaning_errors, duplicate_of,
 			submitted_ip_hash, submitted_ua_hash, consent_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,now())
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,now())
 		RETURNING id, consent_at, created_at, updated_at`,
 		merchantID, link, center, in.PhoneE164, in.DisplayName,
 		bvnSealed, ninSealed, vinSealed, accountSealed,
+		bvnIndex, ninIndex, vinIndex,
 		in.BankName, in.BankCode, in.AccountName, in.State, in.LGA, in.Ward, in.PollingUnit,
 		in.Source, in.SourceFile, status, rawErrors, duplicate,
 		in.SubmittedIPHash, in.SubmittedUAHash).Scan(&id, &consentAt, &createdAt, &updatedAt)

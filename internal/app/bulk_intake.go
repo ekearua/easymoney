@@ -417,6 +417,11 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	input.CleaningErrors = bankNotes
 
 	sub, err := a.store.ConsumeBulkIntakeLink(ctx, tokenHash, input)
+	if errors.Is(err, store.ErrIntakeDuplicateSubmission) {
+		a.logger.InfoContext(ctx, "intake duplicate skipped", "request_id", logging.RequestIDFromContext(ctx), "link_prefix", link.TokenPrefix)
+		a.renderIntakeConfirmation(w, r)
+		return
+	}
 	if errors.Is(err, store.ErrIntakeLinkUnavailable) {
 		a.renderIntakeUnavailable(w, r)
 		return

@@ -150,12 +150,22 @@ func (s *BulkPaymentsService) payBulkItemBank(ctx context.Context, batch store.B
 		_ = s.store.SetBulkItemStatus(ctx, item.ID, store.BulkItemFailed, "missing_recipient", "recipient details missing")
 		return errors.New("missing recipient")
 	}
-	recipient, err := s.store.BulkRecipientByID(ctx, batch.MerchantID, centerUserID)
-	if err != nil {
-		_ = s.store.SetBulkItemStatus(ctx, item.ID, store.BulkItemFailed, "recipient_not_found", err.Error())
-		return err
+	bankCode := strings.TrimSpace(item.BankCode)
+	accountNumber := strings.TrimSpace(item.AccountNumber)
+	accountName := strings.TrimSpace(item.AccountName)
+	if bankCode == "" || accountNumber == "" {
+		recipient, err := s.store.BulkRecipientByID(ctx, batch.MerchantID, centerUserID)
+		if err != nil {
+			_ = s.store.SetBulkItemStatus(ctx, item.ID, store.BulkItemFailed, "recipient_not_found", err.Error())
+			return err
+		}
+		bankCode = strings.TrimSpace(recipient.BankCode)
+		accountNumber = strings.TrimSpace(recipient.AccountNumber)
+		if accountName == "" {
+			accountName = strings.TrimSpace(recipient.AccountName)
+		}
 	}
-	if strings.TrimSpace(recipient.AccountNumber) == "" || strings.TrimSpace(recipient.BankCode) == "" {
+	if bankCode == "" || accountNumber == "" {
 		_ = s.store.SetBulkItemStatus(ctx, item.ID, store.BulkItemFailed, "missing_bank_details", "recipient missing bank account details")
 		return errors.New("missing bank details")
 	}
@@ -169,22 +179,22 @@ func (s *BulkPaymentsService) payBulkItemBank(ctx context.Context, batch store.B
 		_ = s.store.SetBulkItemStatus(ctx, item.ID, store.BulkItemFailed, "insufficient_funds", "business wallet cannot cover this item")
 		return fmt.Errorf("%w: business wallet has %d kobo, need %d kobo", store.ErrInsufficientWalletBalance, balance, item.AmountKobo)
 	}
-	accountName := strings.TrimSpace(recipient.AccountName)
+	accountName = strings.TrimSpace(accountName)
 	if accountName == "" && s.nameEnquirer != nil {
-		name, nerr := s.nameEnquirer.NameEnquiry(ctx, recipient.AccountNumber, recipient.BankCode)
+		name, nerr := s.nameEnquirer.NameEnquiry(ctx, accountNumber, bankCode)
 		if nerr == nil && strings.TrimSpace(name) != "" {
 			accountName = strings.TrimSpace(name)
 		}
 	}
 	if accountName == "" {
-		accountName = MaskedAccountName(recipient.AccountNumber)
+		accountName = MaskedAccountName(accountNumber)
 	}
 	transferRef := fmt.Sprintf("bulk:%s:%s", batch.BatchNo, item.ID)
 	res, err := s.payout.Payout(ctx, ports.PayoutRequest{
 		Reference:     transferRef,
 		AccountName:   accountName,
-		AccountNumber: recipient.AccountNumber,
-		BankCode:      recipient.BankCode,
+		AccountNumber: accountNumber,
+		BankCode:      bankCode,
 		AmountKobo:    item.AmountKobo,
 		Currency:      "NGN",
 	})

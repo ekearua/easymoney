@@ -108,6 +108,10 @@ type BulkBatchItem struct {
 	PhoneE164          string
 	Channel            string
 	Status             string
+	BankCode           string
+	BankName           string
+	AccountNumber      string
+	AccountName        string
 	Latitude           *float64
 	Longitude          *float64
 	AccuracyM          *float64
@@ -326,8 +330,10 @@ func (s *Store) CreateBulkBatch(ctx context.Context, in NewBulkBatch) (BulkBatch
 	}
 
 	tag, err := tx.Exec(ctx, `
-		INSERT INTO bulk_batch_items(batch_id, center_user_id, phone_e164, amount_kobo, status)
-		SELECT $1, id, phone_e164, $2, $3 FROM center_users WHERE center_id=$4 AND merchant_id=$5`,
+		INSERT INTO bulk_batch_items(batch_id, center_user_id, phone_e164, amount_kobo, status,
+			bank_code, bank_name, account_number, account_name)
+		SELECT $1, id, phone_e164, $2, $3, bank_code, bank_name, account_number, account_name
+		FROM center_users WHERE center_id=$4 AND merchant_id=$5`,
 		b.ID, in.AmountKobo, BulkItemPending, in.CenterID, in.MerchantID)
 	if err != nil {
 		return BulkBatch{}, err
@@ -658,20 +664,25 @@ func (s *Store) PostBulkPaymentItemBank(ctx context.Context, itemID uuid.UUID, t
 	defer tx.Rollback(ctx)
 
 	var (
-		batchID    uuid.UUID
-		batchNo    string
-		merchantID uuid.UUID
-		status     string
-		creditRef  string
-		phone      string
-		amount     int64
+		batchID       uuid.UUID
+		batchNo       string
+		merchantID    uuid.UUID
+		status        string
+		creditRef     string
+		phone         string
+		amount        int64
+		bankCode      string
+		accountNumber string
+		accountName   string
 	)
 	err = tx.QueryRow(ctx, `
-		SELECT i.batch_id, b.batch_no, b.merchant_id, i.status, i.credit_ref, i.phone_e164, i.amount_kobo
+		SELECT i.batch_id, b.batch_no, b.merchant_id, i.status, i.credit_ref, i.phone_e164, i.amount_kobo,
+			i.bank_code, i.account_number, i.account_name
 		FROM bulk_batch_items i
 		JOIN bulk_batches b ON b.id = i.batch_id
 		WHERE i.id=$1 FOR UPDATE OF i`, itemID).Scan(
-		&batchID, &batchNo, &merchantID, &status, &creditRef, &phone, &amount)
+		&batchID, &batchNo, &merchantID, &status, &creditRef, &phone, &amount,
+		&bankCode, &accountNumber, &accountName)
 	if err != nil {
 		return "", err
 	}

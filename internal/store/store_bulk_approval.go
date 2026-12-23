@@ -144,8 +144,10 @@ func (s *Store) CreateBulkDraft(ctx context.Context, in NewBulkDraft) (BulkBatch
 
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO bulk_batch_items(batch_id, center_user_id, phone_e164, amount_kobo, status,
-			center_id, state, lga, ward, polling_unit, payout_mode)
-		SELECT $1, id, phone_e164, $2, $3, center_id, state, lga, ward, polling_unit, $4
+			center_id, state, lga, ward, polling_unit, payout_mode,
+			bank_code, bank_name, account_number, account_name)
+		SELECT $1, id, phone_e164, $2, $3, center_id, state, lga, ward, polling_unit, $4,
+			bank_code, bank_name, account_number, account_name
 		FROM center_users WHERE id = ANY($5::uuid[])`,
 		batch.ID, in.AmountKobo, BulkItemPending, in.PayoutMode, ids)
 	if err != nil {
