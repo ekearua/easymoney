@@ -138,7 +138,7 @@ func (a *App) intakeServerError(w http.ResponseWriter, r *http.Request, op strin
 	http.Error(w, "Something went wrong. Please try again later. Request ID: "+reqID, http.StatusInternalServerError)
 }
 
-func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token string, values map[string]string, fieldErrors map[string]string, banks []store.Bank, status int) {
+func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token string, values map[string]string, fieldErrors map[string]string, banks []store.Bank, states []string, lgas []string, status int) {
 	setIntakePublicHeaders(w)
 	if values == nil {
 		values = map[string]string{}
@@ -161,6 +161,8 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 		"Values":        values,
 		"Errors":        fieldErrors,
 		"Banks":         banks,
+		"States":        states,
+		"LGAs":          lgas,
 		"FormStarted":   started,
 		"FormSig":       a.intakeFormSignature(started, store.HashBulkIntakeToken(token)),
 		"Consent":       strings.EqualFold(strings.TrimSpace(values["consent"]), "1") || strings.EqualFold(strings.TrimSpace(values["consent"]), "on") || strings.EqualFold(strings.TrimSpace(values["consent"]), "yes"),
@@ -269,7 +271,9 @@ func (a *App) publicBulkIntakeForm(w http.ResponseWriter, r *http.Request) {
 		a.intakeServerError(w, r, "load bank directory", err)
 		return
 	}
-	a.renderIntakeForm(w, r, token, map[string]string{}, map[string]string{}, banks, http.StatusOK)
+	states, _ := a.store.ListDistinctStates(ctx, link.MerchantID)
+	lgas, _ := a.store.ListDistinctLGAs(ctx, link.MerchantID, "")
+	a.renderIntakeForm(w, r, token, map[string]string{}, map[string]string{}, banks, states, lgas, http.StatusOK)
 	_ = link
 }
 
@@ -398,12 +402,14 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 
 	if len(fieldErrors) > 0 {
 		banks, _ := a.store.SearchBanks(ctx, "", 100)
+		states, _ := a.store.ListDistinctStates(ctx, link.MerchantID)
+		lgas, _ := a.store.ListDistinctLGAs(ctx, link.MerchantID, "")
 		values := map[string]string{}
 		for k, v := range rawValues {
 			values[k] = v
 		}
 		values["consent"] = consentRaw
-		a.renderIntakeForm(w, r, token, values, fieldErrors, banks, http.StatusUnprocessableEntity)
+		a.renderIntakeForm(w, r, token, values, fieldErrors, banks, states, lgas, http.StatusUnprocessableEntity)
 		return
 	}
 

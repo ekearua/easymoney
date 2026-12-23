@@ -355,7 +355,53 @@ func (s *Store) CountBulkRecipients(ctx context.Context, merchantID uuid.UUID, f
 	return n, err
 }
 
-// BulkRecipientByID returns one record scoped to the merchant.
+// ListDistinctStates returns the distinct states already present in a
+// merchant's recipient records, for pre-loading form dropdowns.
+func (s *Store) ListDistinctStates(ctx context.Context, merchantID uuid.UUID) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT DISTINCT state FROM center_users
+		WHERE merchant_id=$1 AND trim(state) <> ''
+		ORDER BY state`, merchantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// ListDistinctLGAs returns the distinct LGAs already present in a merchant's
+// recipient records, optionally filtered by state.
+func (s *Store) ListDistinctLGAs(ctx context.Context, merchantID uuid.UUID, state string) ([]string, error) {
+	args := []any{merchantID}
+	q := `SELECT DISTINCT lga FROM center_users WHERE merchant_id=$1 AND trim(lga) <> ''`
+	if st := strings.TrimSpace(state); st != "" {
+		args = append(args, st)
+		q += ` AND state=$2`
+	}
+	q += ` ORDER BY lga`
+	rows, err := s.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
 func (s *Store) BulkRecipientByID(ctx context.Context, merchantID, id uuid.UUID) (BulkRecipient, error) {
 	row := s.pool.QueryRow(ctx, `
 		SELECT `+recipientColumns+`

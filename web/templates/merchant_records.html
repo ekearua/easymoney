@@ -16,8 +16,8 @@
   <div class="admin-panel">
     <h2>Filter</h2>
     <form method="get" action="/merchant/records" class="form-grid">
-      <label>State <input type="text" name="state" value="{{.Filter.State}}"></label>
-      <label>LGA <input type="text" name="lga" value="{{.Filter.LGA}}"></label>
+      <label>State <input type="text" name="state" list="state-list" value="{{.Filter.State}}"><datalist id="state-list">{{range .States}}<option value="{{.}}"></option>{{end}}</datalist></label>
+      <label>LGA <input type="text" name="lga" list="lga-list" value="{{.Filter.LGA}}"><datalist id="lga-list">{{range .LGAs}}<option value="{{.}}"></option>{{end}}</datalist></label>
       <label>Ward <input type="text" name="ward" value="{{.Filter.Ward}}"></label>
       <label>Polling unit / booth <input type="text" name="polling_unit" value="{{.Filter.PollingUnit}}"></label>
       <label>Verification

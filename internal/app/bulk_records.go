@@ -47,6 +47,8 @@ func (a *App) merchantRecords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	centers, _ := a.store.ListMerchantCenters(r.Context(), merchantID)
+	states, _ := a.store.ListDistinctStates(r.Context(), merchantID)
+	lgas, _ := a.store.ListDistinctLGAs(r.Context(), merchantID, "")
 	settings, err := a.store.MerchantBulkSettings(r.Context(), merchantID)
 	if err != nil {
 		http.Error(w, "records unavailable", http.StatusInternalServerError)
@@ -59,6 +61,7 @@ func (a *App) merchantRecords(w http.ResponseWriter, r *http.Request) {
 		"Page":            page, "HasNext": page*pageSize < count,
 		"Saved": r.URL.Query().Get("saved"), "Error": r.URL.Query().Get("error"),
 		"Staged": r.URL.Query().Get("staged"), "Notice": r.URL.Query().Get("notice"),
+		"States": states, "LGAs": lgas,
 	})
 }
 
