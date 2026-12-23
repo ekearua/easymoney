@@ -66,7 +66,12 @@ var (
 	intakeStagedVIN    = regexp.MustCompile(`^[A-Z0-9]{13,19}$`)
 )
 
-// HashBulkIntakeToken returns the SHA-256 hex digest stored for a capability
+func nullableUUID(id uuid.UUID) any {
+	if id == uuid.Nil {
+		return nil
+	}
+	return id
+}
 // link token. The raw token is never persisted or logged.
 func HashBulkIntakeToken(token string) string {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(token)))
@@ -120,9 +125,10 @@ type BulkIntakeSubmissionInput struct {
 // fields are only populated by detail/review reads.
 type BulkIntakeSubmission struct {
 	ID                uuid.UUID
-	LinkID            *uuid.UUID
-	MerchantID        uuid.UUID
-	CenterID          *uuid.UUID
+	LinkID             *uuid.UUID
+	MerchantID         uuid.UUID
+	LinkLabel          string
+	CenterID           *uuid.UUID
 	PhoneE164         string
 	DisplayName       string
 	BVN               string
@@ -566,7 +572,7 @@ func (s *Store) CreateBulkIntakeSubmission(ctx context.Context, merchantID uuid.
 
 // ListBulkIntakeSubmissions returns the merchant's staging queue, optionally
 // filtered by cleaning status.
-func (s *Store) ListBulkIntakeSubmissions(ctx context.Context, merchantID uuid.UUID, status string, limit, offset int) ([]BulkIntakeSubmission, error) {
+func (s *Store) ListBulkIntakeSubmissions(ctx context.Context, merchantID uuid.UUID, status string, linkID uuid.UUID, limit, offset int) ([]BulkIntakeSubmission, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
@@ -577,8 +583,9 @@ func (s *Store) ListBulkIntakeSubmissions(ctx context.Context, merchantID uuid.U
 		SELECT `+intakeSubmissionColumns+`
 		FROM bulk_intake_submissions
 		WHERE merchant_id=$1 AND ($2 = '' OR cleaning_status=$2)
+		  AND ($3::uuid IS NULL OR link_id=$3)
 		ORDER BY created_at DESC
-		LIMIT $3 OFFSET $4`, merchantID, strings.TrimSpace(status), limit, offset)
+		LIMIT $4 OFFSET $5`, merchantID, strings.TrimSpace(status), nullableUUID(linkID), limit, offset)
 	if err != nil {
 		return nil, err
 	}

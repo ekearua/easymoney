@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -483,9 +484,18 @@ func (a *App) merchantIntakeLinks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "intake links unavailable", http.StatusInternalServerError)
 		return
 	}
+	createdURL := ""
+	if cookie, err := r.Cookie("intake_created_url"); err == nil && cookie.Value != "" {
+		if raw, err := base64.RawURLEncoding.DecodeString(cookie.Value); err == nil {
+			createdURL = string(raw)
+		}
+		// Clear the one-time cookie.
+		http.SetCookie(w, &http.Cookie{Name: "intake_created_url", Value: "", Path: "/merchant/records/intake-links", MaxAge: -1, HttpOnly: true, Secure: a.cfg.Environment == "production", SameSite: http.SameSiteStrictMode})
+	}
 	a.renderMerchant(w, "merchant_intake_links.html", r, "Recipient intake links", map[string]any{
 		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Links":            links,
+		"CreatedURL":       createdURL,
 		"Revoked":          r.URL.Query().Get("revoked") == "1",
 		"Error":            r.URL.Query().Get("error"),
 	})
@@ -549,13 +559,16 @@ func (a *App) merchantIntakeLinkCreate(w http.ResponseWriter, r *http.Request) {
 		"label":      label,
 		"expires_at": link.ExpiresAt.UTC().Format(time.RFC3339),
 	})
-	links, _ := a.store.ListBulkIntakeLinks(r.Context(), merchantID, 100)
-	w.Header().Set("Cache-Control", "no-store")
-	a.renderMerchant(w, "merchant_intake_links.html", r, "Recipient intake links", map[string]any{
-		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
-		"Links":            links,
-		"CreatedURL":       createdURL,
+	http.SetCookie(w, &http.Cookie{
+		Name:     "intake_created_url",
+		Value:    base64.RawURLEncoding.EncodeToString([]byte(createdURL)),
+		Path:     "/merchant/records/intake-links",
+		MaxAge:   60,
+		HttpOnly: true,
+		Secure:   a.cfg.Environment == "production",
+		SameSite: http.SameSiteStrictMode,
 	})
+	http.Redirect(w, r, "/merchant/records/intake-links?created=1", http.StatusSeeOther)
 }
 
 // merchantIntakeLinkRevoke disables an active link.
@@ -587,20 +600,38 @@ func (a *App) merchantIntakeLinkRevoke(w http.ResponseWriter, r *http.Request) {
 func (a *App) merchantIntakeSubmissions(w http.ResponseWriter, r *http.Request) {
 	merchantID := merchantIDFromContext(r.Context())
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	linkID := uuid.Nil
+	if raw := strings.TrimSpace(r.URL.Query().Get("link")); raw != "" {
+		if parsed, err := uuid.Parse(raw); err == nil {
+			linkID = parsed
+		}
+	}
 	page, _ := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("page")))
 	if page < 1 {
 		page = 1
 	}
 	const pageSize = 100
-	subs, err := a.store.ListBulkIntakeSubmissions(r.Context(), merchantID, status, pageSize, (page-1)*pageSize)
+	subs, err := a.store.ListBulkIntakeSubmissions(r.Context(), merchantID, status, linkID, pageSize, (page-1)*pageSize)
 	if err != nil {
 		http.Error(w, "intake submissions unavailable", http.StatusInternalServerError)
 		return
+	}
+	links, _ := a.store.ListBulkIntakeLinks(r.Context(), merchantID, 100)
+	linkLabels := map[uuid.UUID]string{}
+	for _, l := range links {
+		linkLabels[l.ID] = l.Label
+	}
+	for i := range subs {
+		if subs[i].LinkID != nil {
+			subs[i].LinkLabel = linkLabels[*subs[i].LinkID]
+		}
 	}
 	a.renderMerchant(w, "merchant_intake_review.html", r, "Intake submissions", map[string]any{
 		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Submissions":      subs,
 		"StatusFilter":     status,
+		"LinkFilter":       linkID.String(),
+		"Links":            links,
 		"Promoted":         r.URL.Query().Get("promoted") == "1",
 		"Rejected":         r.URL.Query().Get("rejected") == "1",
 		"Error":            r.URL.Query().Get("error"),

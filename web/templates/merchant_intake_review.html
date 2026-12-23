@@ -66,15 +66,22 @@
           <option value="rejected" {{if eq .StatusFilter "rejected"}}selected{{end}}>Rejected</option>
         </select>
       </label>
+      <label>Link
+        <select name="link">
+          <option value="">All links</option>
+          {{range .Links}}<option value="{{.ID}}" {{if eq $.LinkFilter .ID.String}}selected{{end}}>{{if .Label}}{{.Label}}{{else}}{{.TokenPrefix}}{{end}}</option>{{end}}
+        </select>
+      </label>
       <button type="submit">Apply</button>
     </form>
   </div>
   {{if .Submissions}}
-  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Created</th><th>Phone</th><th>Name</th><th>Bank</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Created</th><th>Phone</th><th>Name</th><th>Link</th><th>Bank</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
   {{range .Submissions}}<tr>
     <td>{{date .CreatedAt}}</td>
     <td>{{.PhoneE164}}</td>
     <td>{{if .DisplayName}}{{.DisplayName}}{{else}}-{{end}}</td>
+    <td>{{if .LinkLabel}}{{.LinkLabel}}{{else}}-{{end}}</td>
     <td>{{if .BankName}}{{.BankName}}{{else}}-{{end}}</td>
     <td><span class="status {{statusClass .CleaningStatus}}">{{.CleaningStatus}}</span></td>
     <td>{{if .CleaningErrors}}{{join .CleaningErrors ", "}}{{else}}-{{end}}</td>
