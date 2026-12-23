@@ -489,7 +489,7 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 			bank_name, bank_code, account_name, state, lga, ward, polling_unit,
 			source, source_file, cleaning_status, cleaning_errors, duplicate_of,
 			submitted_ip_hash, submitted_ua_hash, consent_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,now())
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,now())
 		RETURNING id, consent_at, created_at, updated_at`,
 		merchantID, link, center, in.PhoneE164, in.DisplayName,
 		bvnSealed, ninSealed, vinSealed, accountSealed,
