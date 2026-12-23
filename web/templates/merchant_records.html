@@ -63,8 +63,8 @@
         <label>Account number <input type="text" name="account_number"></label>
         <label>Bank name <input type="text" name="bank_name"></label>
         <label>Account name <input type="text" name="account_name"></label>
-        <label>State <input type="text" name="state"></label>
-        <label>LGA <input type="text" name="lga"></label>
+        <label>State <select name="state">{{range .States}}<option value="{{.}}" {{if eq . (index $.States 0)}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+        <label>LGA <select name="lga">{{range .LGAs}}<option value="{{.}}" {{if eq . (index $.LGAs 0)}}selected{{end}}>{{.}}</option>{{end}}</select></label>
         <label>Ward <input type="text" name="ward"></label>
         <label>Polling unit / booth <input type="text" name="polling_unit"></label>
       </div>

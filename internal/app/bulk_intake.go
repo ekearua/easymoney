@@ -146,6 +146,12 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 	if fieldErrors == nil {
 		fieldErrors = map[string]string{}
 	}
+	if strings.TrimSpace(values["state"]) == "" && len(states) > 0 {
+		values["state"] = states[0]
+	}
+	if strings.TrimSpace(values["lga"]) == "" && len(lgas) > 0 {
+		values["lga"] = lgas[0]
+	}
 	retentionDays := 30
 	if a.cfg.BulkIntakeRetention > 0 {
 		retentionDays = int(a.cfg.BulkIntakeRetention / (24 * time.Hour))

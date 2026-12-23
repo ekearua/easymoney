@@ -63,14 +63,16 @@
       </div>
       <div class="public-field">
         <label for="intake-state">State</label>
-        <input id="intake-state" type="text" name="state" required list="intake-state-list" value="{{index .Values "state"}}">
-        <datalist id="intake-state-list">{{range .States}}<option value="{{.}}"></option>{{end}}</datalist>
+        <select id="intake-state" name="state" required>
+          {{range .States}}<option value="{{.}}" {{if eq (index $.Values "state") .}}selected{{end}}>{{.}}</option>{{end}}
+        </select>
         {{with index .Errors "state"}}<p class="error">{{.}}</p>{{end}}
       </div>
       <div class="public-field">
         <label for="intake-lga">LGA</label>
-        <input id="intake-lga" type="text" name="lga" required list="intake-lga-list" value="{{index .Values "lga"}}">
-        <datalist id="intake-lga-list">{{range .LGAs}}<option value="{{.}}"></option>{{end}}</datalist>
+        <select id="intake-lga" name="lga" required>
+          {{range .LGAs}}<option value="{{.}}" {{if eq (index $.Values "lga") .}}selected{{end}}>{{.}}</option>{{end}}
+        </select>
         {{with index .Errors "lga"}}<p class="error">{{.}}</p>{{end}}
       </div>
       <div class="public-field">
