@@ -648,6 +648,7 @@ func (a *App) merchantIntakeSubmissions(w http.ResponseWriter, r *http.Request) 
 		"Submissions":      subs,
 		"StatusFilter":     status,
 		"LinkFilter":       linkID.String(),
+		"ExportURL":        intakeSubmissionsExportURL(status, linkID),
 		"Links":            links,
 		"Promoted":         r.URL.Query().Get("promoted") == "1",
 		"Rejected":         r.URL.Query().Get("rejected") == "1",

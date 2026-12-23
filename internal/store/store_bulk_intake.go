@@ -601,6 +601,34 @@ func (s *Store) ListBulkIntakeSubmissions(ctx context.Context, merchantID uuid.U
 	return out, rows.Err()
 }
 
+// BulkIntakeSubmissionsForExport returns matching staged submissions with
+// identity fields decrypted for the records-role Excel download.
+func (s *Store) BulkIntakeSubmissionsForExport(ctx context.Context, merchantID uuid.UUID, status string, linkID uuid.UUID, limit int) ([]BulkIntakeSubmission, error) {
+	if limit <= 0 || limit > 50000 {
+		limit = 50000
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT `+intakeSubmissionColumns+`
+		FROM bulk_intake_submissions
+		WHERE merchant_id=$1 AND ($2 = '' OR cleaning_status=$2)
+		  AND ($3::uuid IS NULL OR link_id=$3)
+		ORDER BY created_at DESC
+		LIMIT $4`, merchantID, strings.TrimSpace(status), nullableUUID(linkID), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []BulkIntakeSubmission
+	for rows.Next() {
+		sub, err := s.scanIntakeSubmission(rows, true)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sub)
+	}
+	return out, rows.Err()
+}
+
 // BulkIntakeSubmissionByID returns one staged submission with identity fields
 // decrypted for the records reviewer.
 func (s *Store) BulkIntakeSubmissionByID(ctx context.Context, merchantID, id uuid.UUID) (BulkIntakeSubmission, error) {
