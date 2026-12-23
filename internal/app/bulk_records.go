@@ -159,18 +159,15 @@ func (a *App) merchantRecordVerify(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/merchant/records/"+id.String()+"?saved=1", http.StatusSeeOther)
 }
 
-// merchantRecordDelete removes a record for non-owner roles; owner keeps records.
+// merchantRecordDelete removes a recipient record. The route is gated to the
+// records role, and the owner (who always passes role checks) can remove
+// records too.
 func (a *App) merchantRecordDelete(w http.ResponseWriter, r *http.Request) {
 	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
 		http.Error(w, "invalid CSRF token", http.StatusForbidden)
 		return
 	}
 	merchantID := merchantIDFromContext(r.Context())
-	role := merchantRoleFromContext(r.Context())
-	if role == "owner" {
-		http.Redirect(w, r, "/merchant/records", http.StatusSeeOther)
-		return
-	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		http.Error(w, "invalid record", http.StatusBadRequest)
