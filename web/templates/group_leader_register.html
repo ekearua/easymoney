@@ -1,0 +1,46 @@
+{{define "group_leader_register.html"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Register as a group leader · {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="login-body public-body">
+  <main class="login-card public-auth">
+    <img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32" class="public-auth-mark">
+    <p class="public-eyebrow">Group leader portal</p>
+    <h1>Register your group</h1>
+    <p class="public-subtitle">Create your group and view recipient payment status. Requires an invite link from your merchant.</p>
+    {{if .Error}}<div class="public-alert" role="alert"><span class="public-alert-icon" aria-hidden="true">!</span><span>{{.Error}}</span></div>{{end}}
+    <form method="post" action="/group-leader/register" class="public-form">
+      <input type="hidden" name="invite" value="{{.Invite}}">
+      <div class="public-field">
+        <label for="leader-name">Your name</label>
+        <input id="leader-name" type="text" name="name" maxlength="120" autocomplete="name" value="{{index .Values "name"}}" required>
+      </div>
+      <div class="public-field">
+        <label for="leader-group">Group name</label>
+        <input id="leader-group" type="text" name="group_name" maxlength="120" value="{{index .Values "group_name"}}" required>
+      </div>
+      <div class="public-field">
+        <label for="leader-email">Email</label>
+        <input id="leader-email" type="email" name="email" maxlength="254" autocomplete="email" value="{{index .Values "email"}}" required>
+      </div>
+      <div class="public-field">
+        <label for="leader-password">Password</label>
+        <input id="leader-password" type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+      </div>
+      <div class="public-field">
+        <label for="leader-confirm">Confirm password</label>
+        <input id="leader-confirm" type="password" name="confirm_password" minlength="8" maxlength="72" autocomplete="new-password" required>
+      </div>
+      <button type="submit">Create group leader account</button>
+    </form>
+    <p class="public-subtitle">Already registered? <a href="/group-leader/login">Sign in</a></p>
+  </main>
+</body>
+</html>
+{{end}}

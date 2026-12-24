@@ -3,26 +3,47 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"></head>
 <body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
-  <header class="admin-page-header"><div><p class="eyebrow">Records</p><h1>Recipient groups</h1><p class="admin-page-subtitle">Manage the groups offered on public recipient intake forms. Removing a group keeps its records and submissions, but clears their group assignment.</p></div><div class="admin-page-actions"><a class="admin-button admin-button-secondary" href="/merchant/records">Recipient records</a></div></header>
-  {{if .Saved}}<div class="alert success">Group saved.</div>{{end}}
-  {{if .Deleted}}<div class="alert success">Group deleted. Associated records were kept.</div>{{end}}
+  <header class="admin-page-header"><div><p class="eyebrow">Records</p><h1>Group leaders</h1><p class="admin-page-subtitle">Invite group leaders to register their own group. Groups are shown read-only here and remain selectable on public recipient intake forms.</p></div><div class="admin-page-actions"><a class="admin-button admin-button-secondary" href="/merchant/records">Recipient records</a></div></header>
+  {{if .Created}}<div class="alert success">Invite created. Copy the link now; the raw token is shown only once.</div>{{end}}
+  {{if .CreatedURL}}<div class="alert success">Group leader invite link: <input id="created-leader-link" type="text" readonly value="{{.CreatedURL}}" style="display:block;width:100%;margin-top:8px;"><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('created-leader-link').value).then(()=>{this.textContent='Copied';setTimeout(()=>this.textContent='Copy',1500)})">Copy</button></div>{{end}}
+  {{if .Revoked}}<div class="alert success">Invite revoked.</div>{{end}}
   {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
   <div class="admin-panel">
-    <h2>Create a group</h2>
-    <form method="post" action="/merchant/records/groups" class="form-grid">
+    <h2>Invite a group leader</h2>
+    <p class="muted">The leader registers with their name, group name, email or username, and password. Their group is created for this merchant automatically.</p>
+    <form method="post" action="/merchant/records/groups/invites" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
-      <label>Group title <input type="text" name="title" maxlength="120" required></label>
-      <button type="submit">Create group</button>
+      <label>Label <input type="text" name="label" maxlength="120" placeholder="Ward 4 leader"></label>
+      <label>Expires in
+        <select name="ttl_hours">
+          <option value="24">24 hours</option>
+          <option value="72">3 days</option>
+          <option value="168" selected>7 days (default)</option>
+          <option value="672">4 weeks</option>
+        </select>
+      </label>
+      <button type="submit">Create invite link</button>
     </form>
   </div>
+  <h2>Invite links</h2>
+  {{if .Invites}}
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Label</th><th>Status</th><th>Expires</th><th>Created</th><th></th></tr></thead><tbody>
+  {{range .Invites}}<tr>
+    <td>{{if .Label}}{{.Label}}{{else}}-{{end}}</td>
+    <td><span class="status {{statusClass .Status}}">{{.Status}}</span></td>
+    <td>{{date .ExpiresAt}}</td>
+    <td>{{date .CreatedAt}}</td>
+    <td>{{if eq .Status "active"}}<form method="post" action="/merchant/records/groups/invites/{{.ID}}/revoke" class="inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button class="link-button">Revoke</button></form>{{else}}-{{end}}</td>
+  </tr>{{end}}</tbody></table></div>
+  {{else}}<div class="admin-panel"><p class="muted">No invite links yet.</p></div>{{end}}
+  <h2>Existing groups</h2>
   {{if .Groups}}
-  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Title</th><th>Created</th><th>Rename</th><th>Delete</th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Title</th><th>Group leader</th><th>Created</th></tr></thead><tbody>
   {{range .Groups}}<tr>
     <td>{{.Title}}</td>
+    <td>{{if .LeaderName}}{{.LeaderName}}{{else}}-{{end}}</td>
     <td>{{date .CreatedAt}}</td>
-    <td><form method="post" action="/merchant/records/groups/{{.ID}}/rename" class="inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><label class="visually-hidden" for="group-title-{{.ID}}">Rename {{.Title}}</label><input id="group-title-{{.ID}}" type="text" name="title" value="{{.Title}}" maxlength="120" required><button type="submit">Save title</button></form></td>
-    <td><form method="post" action="/merchant/records/groups/{{.ID}}/delete" class="inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button type="submit" class="link-button">Delete group</button></form></td>
   </tr>{{end}}</tbody></table></div>
-  {{else}}<div class="admin-panel"><p class="muted">No groups yet. Create one before sharing a recipient intake link.</p></div>{{end}}
-</main></div></body></html>
+  {{else}}<div class="admin-panel"><p class="muted">No groups yet. Invite a group leader to register one.</p></div>{{end}}
+</main></body></html>
 {{end}}

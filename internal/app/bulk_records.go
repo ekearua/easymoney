@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"net/url"
@@ -29,94 +30,100 @@ func recipientFilterFromRequest(r *http.Request) store.RecipientFilter {
 	}
 }
 
+// merchantRecipientGroups is read-only: groups are created when an invited
+// group leader registers. Merchants issue registration invites here instead.
 func (a *App) merchantRecipientGroups(w http.ResponseWriter, r *http.Request) {
-	groups, err := a.store.ListRecipientGroups(r.Context(), merchantIDFromContext(r.Context()))
+	merchantID := merchantIDFromContext(r.Context())
+	groups, err := a.store.ListRecipientGroups(r.Context(), merchantID)
 	if err != nil {
 		http.Error(w, "recipient groups unavailable", http.StatusInternalServerError)
 		return
 	}
-	a.renderMerchant(w, "merchant_recipient_groups.html", r, "Recipient groups", map[string]any{
-		"Groups": groups, "Error": r.URL.Query().Get("error"),
-		"Saved": r.URL.Query().Get("saved") == "1", "Deleted": r.URL.Query().Get("deleted") == "1",
+	invites, err := a.store.ListGroupLeaderInvites(r.Context(), merchantID)
+	if err != nil {
+		http.Error(w, "group leader invites unavailable", http.StatusInternalServerError)
+		return
+	}
+	var createdURL string
+	if cookie, err := r.Cookie("group_leader_invite_url"); err == nil {
+		if raw, err := base64.RawURLEncoding.DecodeString(cookie.Value); err == nil {
+			createdURL = string(raw)
+		}
+		http.SetCookie(w, &http.Cookie{
+			Name: "group_leader_invite_url", Path: "/merchant/records/groups", MaxAge: -1,
+			HttpOnly: true, Secure: a.cfg.Environment == "production", SameSite: http.SameSiteStrictMode,
+		})
+	}
+	a.renderMerchant(w, "merchant_recipient_groups.html", r, "Group leaders", map[string]any{
+		"Groups": groups, "Invites": invites, "CreatedURL": createdURL,
+		"Error": r.URL.Query().Get("error"),
+		"Created": r.URL.Query().Get("created") == "1",
+		"Revoked": r.URL.Query().Get("revoked") == "1",
 	})
 }
 
-func (a *App) merchantRecipientGroupCreate(w http.ResponseWriter, r *http.Request) {
+// merchantGroupLeaderInviteCreate issues a single-use registration link tied to
+// this merchant. The raw token is shown once so only the invite holder can
+// register a group under the merchant.
+func (a *App) merchantGroupLeaderInviteCreate(w http.ResponseWriter, r *http.Request) {
 	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
 		http.Error(w, "invalid CSRF token", http.StatusForbidden)
 		return
 	}
-	title := strings.TrimSpace(r.FormValue("title"))
-	if title == "" || utf8.RuneCountInString(title) > 120 {
-		http.Redirect(w, r, "/merchant/records/groups?error=Enter+a+title+of+1+to+120+characters", http.StatusSeeOther)
+	label := strings.TrimSpace(r.FormValue("label"))
+	if utf8.RuneCountInString(label) > 120 {
+		http.Redirect(w, r, "/merchant/records/groups?error=Label+must+be+120+characters+or+fewer", http.StatusSeeOther)
 		return
 	}
-	group, err := a.store.CreateRecipientGroup(r.Context(), merchantIDFromContext(r.Context()), title)
-	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "unique") || strings.Contains(strings.ToLower(err.Error()), "duplicate") {
-			http.Redirect(w, r, "/merchant/records/groups?error=A+group+with+that+title+already+exists", http.StatusSeeOther)
-			return
+	ttlHours := 168
+	if raw := strings.TrimSpace(r.FormValue("ttl_hours")); raw != "" {
+		if hours, err := strconv.Atoi(raw); err == nil && hours > 0 {
+			ttlHours = hours
 		}
-		http.Error(w, "could not create recipient group", http.StatusInternalServerError)
+	}
+	var createdBy *uuid.UUID
+	if memberID := merchantMemberIDFromContext(r.Context()); memberID != uuid.Nil {
+		createdBy = &memberID
+	}
+	invite, token, err := a.store.CreateGroupLeaderInvite(r.Context(), merchantIDFromContext(r.Context()), createdBy, label, time.Duration(ttlHours)*time.Hour)
+	if err != nil {
+		http.Error(w, "could not create group leader invite", http.StatusInternalServerError)
 		return
 	}
-	a.audit(r, "merchant.records.group_created", "merchant_recipient_group", group.ID.String(), map[string]any{"title": group.Title})
-	http.Redirect(w, r, "/merchant/records/groups?saved=1", http.StatusSeeOther)
+	createdURL := a.intakePublicBaseURL(r) + "/group-leader/register?invite=" + url.QueryEscape(token)
+	http.SetCookie(w, &http.Cookie{
+		Name: "group_leader_invite_url", Value: base64.RawURLEncoding.EncodeToString([]byte(createdURL)),
+		Path: "/merchant/records/groups", MaxAge: 60,
+		HttpOnly: true, Secure: a.cfg.Environment == "production", SameSite: http.SameSiteStrictMode,
+	})
+	a.audit(r, "merchant.records.group_leader_invite_created", "group_leader_invite", invite.ID.String(), map[string]any{
+		"label":      label,
+		"expires_at": invite.ExpiresAt.UTC().Format(time.RFC3339),
+	})
+	http.Redirect(w, r, "/merchant/records/groups?created=1", http.StatusSeeOther)
 }
 
-func (a *App) merchantRecipientGroupRename(w http.ResponseWriter, r *http.Request) {
+// merchantGroupLeaderInviteRevoke disables an unused registration invite.
+func (a *App) merchantGroupLeaderInviteRevoke(w http.ResponseWriter, r *http.Request) {
 	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
 		http.Error(w, "invalid CSRF token", http.StatusForbidden)
 		return
 	}
 	id, err := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
 	if err != nil {
-		http.Error(w, "invalid recipient group", http.StatusBadRequest)
+		http.Error(w, "invalid invite", http.StatusBadRequest)
 		return
 	}
-	title := strings.TrimSpace(r.FormValue("title"))
-	if title == "" || utf8.RuneCountInString(title) > 120 {
-		http.Redirect(w, r, "/merchant/records/groups?error=Enter+a+title+of+1+to+120+characters", http.StatusSeeOther)
-		return
-	}
-	group, err := a.store.RenameRecipientGroup(r.Context(), merchantIDFromContext(r.Context()), id, title)
-	if errors.Is(err, store.ErrRecipientGroupNotFound) {
-		http.Error(w, "recipient group not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "unique") || strings.Contains(strings.ToLower(err.Error()), "duplicate") {
-			http.Redirect(w, r, "/merchant/records/groups?error=A+group+with+that+title+already+exists", http.StatusSeeOther)
+	if err := a.store.RevokeGroupLeaderInvite(r.Context(), merchantIDFromContext(r.Context()), id); err != nil {
+		if errors.Is(err, store.ErrGroupLeaderInviteInvalid) {
+			http.Redirect(w, r, "/merchant/records/groups?error=Invite+is+no+longer+active", http.StatusSeeOther)
 			return
 		}
-		http.Error(w, "could not rename recipient group", http.StatusInternalServerError)
+		http.Error(w, "could not revoke invite", http.StatusInternalServerError)
 		return
 	}
-	a.audit(r, "merchant.records.group_renamed", "merchant_recipient_group", group.ID.String(), map[string]any{"title": group.Title})
-	http.Redirect(w, r, "/merchant/records/groups?saved=1", http.StatusSeeOther)
-}
-
-func (a *App) merchantRecipientGroupDelete(w http.ResponseWriter, r *http.Request) {
-	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
-		return
-	}
-	id, err := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
-	if err != nil {
-		http.Error(w, "invalid recipient group", http.StatusBadRequest)
-		return
-	}
-	err = a.store.DeleteRecipientGroup(r.Context(), merchantIDFromContext(r.Context()), id)
-	if errors.Is(err, store.ErrRecipientGroupNotFound) {
-		http.Error(w, "recipient group not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		http.Error(w, "could not delete recipient group", http.StatusInternalServerError)
-		return
-	}
-	a.audit(r, "merchant.records.group_deleted", "merchant_recipient_group", id.String(), nil)
-	http.Redirect(w, r, "/merchant/records/groups?deleted=1", http.StatusSeeOther)
+	a.audit(r, "merchant.records.group_leader_invite_revoked", "group_leader_invite", id.String(), nil)
+	http.Redirect(w, r, "/merchant/records/groups?revoked=1", http.StatusSeeOther)
 }
 
 // merchantRecords lists the merchant's recipient records.

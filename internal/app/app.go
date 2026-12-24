@@ -63,6 +63,7 @@ import (
 const adminCookieName = "wpd_admin"
 const merchantCookieName = "wpd_merchant"
 const agentCookieName = "wpd_agent"
+const groupLeaderCookieName = "wpd_group_leader"
 
 // App is the fully assembled payment demo.
 type App struct {
@@ -1156,9 +1157,8 @@ func (a *App) routes() http.Handler {
 			records := a.requireMerchantRole(store.MerchantRoleRecords)
 			bg.With(records).Get("/merchant/records", a.merchantRecords)
 			bg.With(records).Get("/merchant/records/groups", a.merchantRecipientGroups)
-			bg.With(records).Post("/merchant/records/groups", a.merchantRecipientGroupCreate)
-			bg.With(records).Post("/merchant/records/groups/{id}/rename", a.merchantRecipientGroupRename)
-			bg.With(records).Post("/merchant/records/groups/{id}/delete", a.merchantRecipientGroupDelete)
+			bg.With(records).Post("/merchant/records/groups/invites", a.merchantGroupLeaderInviteCreate)
+			bg.With(records).Post("/merchant/records/groups/invites/{id}/revoke", a.merchantGroupLeaderInviteRevoke)
 			bg.With(records).Post("/merchant/records/import", a.merchantRecordImport)
 			bg.With(records).Post("/merchant/records/save", a.merchantRecordSave)
 			bg.With(records).Get("/merchant/records/intake-links", a.merchantIntakeLinks)
@@ -1246,6 +1246,19 @@ func (a *App) routes() http.Handler {
 		agent.Post("/agent/security/factors/{id}/rename", a.securityRenameFactor(store.MFAScopeAgent))
 		agent.Post("/agent/security/factors/revoke-all", a.securityRevokeAll(store.MFAScopeAgent))
 	})
+
+	// Group-leader portal: invited leaders register their own group and view
+	// only that group's recipients and payment status.
+	router.Get("/group-leader/register", a.groupLeaderRegisterPage)
+	router.With(a.limitLogin).Post("/group-leader/register", a.groupLeaderRegisterPost)
+	router.Get("/group-leader/login", a.groupLeaderLoginPage)
+	router.With(a.limitLogin).Post("/group-leader/login", a.groupLeaderLoginPost)
+	router.Group(func(gl chi.Router) {
+		gl.Use(a.requireGroupLeader)
+		gl.Use(a.rateLimit("group-leader", 120))
+		gl.Get("/group-leader", a.groupLeaderPortalPage)
+		gl.Post("/group-leader/logout", a.groupLeaderLogout)
+	})
 	return router
 }
 
@@ -1282,6 +1295,8 @@ const merchantBulkContextKey contextKey = "merchant_bulk_enabled"
 const agentUserIDContextKey contextKey = "agent_user_id"
 const agentMerchantIDContextKey contextKey = "agent_merchant_id"
 const agentCSRFContextKey contextKey = "agent_csrf"
+const groupLeaderIDContextKey contextKey = "group_leader_id"
+const groupLeaderCSRFContextKey contextKey = "group_leader_csrf"
 
 func (a *App) requireAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1442,6 +1457,42 @@ func (a *App) renderAgentStatus(w http.ResponseWriter, name string, r *http.Requ
 	data["CSRF"] = agentCSRFFromContext(r.Context())
 	data["AgentMerchantID"] = agentMerchantIDFromContext(r.Context())
 	a.renderStatus(w, name, data, status)
+}
+
+// requireGroupLeader gates the group-leader portal: a valid session binds the
+// request to one leader, whose single group scopes every read.
+func (a *App) requireGroupLeader(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie(groupLeaderCookieName)
+		if err != nil {
+			http.Redirect(w, r, "/group-leader/login", http.StatusSeeOther)
+			return
+		}
+		leaderID, csrf, err := a.store.ValidateGroupLeaderSession(r.Context(), cookie.Value)
+		if err != nil {
+			http.Redirect(w, r, "/group-leader/login", http.StatusSeeOther)
+			return
+		}
+		leader, err := a.store.GroupLeaderByID(r.Context(), leaderID)
+		if err != nil || leader.Status != store.GroupLeaderStatusActive {
+			_ = a.store.DeleteGroupLeaderSession(r.Context(), cookie.Value)
+			http.SetCookie(w, &http.Cookie{Name: groupLeaderCookieName, Path: "/group-leader", MaxAge: -1, HttpOnly: true, Secure: a.cfg.Environment == "production", SameSite: http.SameSiteStrictMode})
+			http.Redirect(w, r, "/group-leader/login", http.StatusSeeOther)
+			return
+		}
+		ctx := context.WithValue(r.Context(), groupLeaderIDContextKey, leaderID)
+		ctx = context.WithValue(ctx, groupLeaderCSRFContextKey, csrf)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// renderGroupLeader renders a group-leader portal page with the session CSRF.
+func (a *App) renderGroupLeader(w http.ResponseWriter, name string, r *http.Request, title string, data map[string]any) {
+	data["AppName"] = a.cfg.AppName
+	data["Title"] = title
+	data["CSRF"] = groupLeaderCSRFFromContext(r.Context())
+	data["Path"] = r.URL.Path
+	a.render(w, name, data)
 }
 
 func (a *App) requireMerchant(next http.Handler) http.Handler {

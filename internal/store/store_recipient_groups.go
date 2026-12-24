@@ -27,22 +27,25 @@ type RecipientGroup struct {
 	ID         uuid.UUID
 	MerchantID uuid.UUID
 	Title      string
+	LeaderName string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
 
 func scanRecipientGroup(row pgx.Row) (RecipientGroup, error) {
 	var group RecipientGroup
-	err := row.Scan(&group.ID, &group.MerchantID, &group.Title, &group.CreatedAt, &group.UpdatedAt)
+	err := row.Scan(&group.ID, &group.MerchantID, &group.Title, &group.LeaderName, &group.CreatedAt, &group.UpdatedAt)
 	return group, err
 }
 
 // ListRecipientGroups returns a merchant's groups in case-insensitive title order.
 func (s *Store) ListRecipientGroups(ctx context.Context, merchantID uuid.UUID) ([]RecipientGroup, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, merchant_id, title, created_at, updated_at
-		FROM merchant_recipient_groups WHERE merchant_id=$1
-		ORDER BY lower(title), id`, merchantID)
+		SELECT g.id, g.merchant_id, g.title, COALESCE(l.name,''), g.created_at, g.updated_at
+		FROM merchant_recipient_groups g
+		LEFT JOIN group_leaders l ON l.id = g.leader_id
+		WHERE g.merchant_id=$1
+		ORDER BY lower(g.title), g.id`, merchantID)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +67,7 @@ func (s *Store) CreateRecipientGroup(ctx context.Context, merchantID uuid.UUID, 
 	return scanRecipientGroup(s.pool.QueryRow(ctx, `
 		INSERT INTO merchant_recipient_groups(merchant_id, title)
 		VALUES($1,$2)
-		RETURNING id, merchant_id, title, created_at, updated_at`, merchantID, title))
+		RETURNING id, merchant_id, title, '', created_at, updated_at`, merchantID, title))
 }
 
 // RenameRecipientGroup changes a group only when it belongs to the merchant.
@@ -73,7 +76,7 @@ func (s *Store) RenameRecipientGroup(ctx context.Context, merchantID, id uuid.UU
 	group, err := scanRecipientGroup(s.pool.QueryRow(ctx, `
 		UPDATE merchant_recipient_groups SET title=$3, updated_at=now()
 		WHERE merchant_id=$1 AND id=$2
-		RETURNING id, merchant_id, title, created_at, updated_at`, merchantID, id, title))
+		RETURNING id, merchant_id, title, '', created_at, updated_at`, merchantID, id, title))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return RecipientGroup{}, ErrRecipientGroupNotFound
 	}

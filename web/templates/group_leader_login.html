@@ -1,0 +1,32 @@
+{{define "group_leader_login.html"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Group leader sign in · {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="login-body public-body">
+  <main class="login-card public-auth">
+    <img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32" class="public-auth-mark">
+    <p class="public-eyebrow">Group leader portal</p>
+    <h1>Sign in</h1>
+    <p class="public-subtitle">View your group's recipients and payment status.</p>
+    {{if .Error}}<div class="public-alert" role="alert"><span class="public-alert-icon" aria-hidden="true">!</span><span>{{.Error}}</span></div>{{end}}
+    <form method="post" action="/group-leader/login" class="public-form">
+      <div class="public-field">
+        <label for="leader-email">Email</label>
+        <input id="leader-email" type="email" name="email" autocomplete="email" required>
+      </div>
+      <div class="public-field">
+        <label for="leader-password">Password</label>
+        <input id="leader-password" type="password" name="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>
+{{end}}

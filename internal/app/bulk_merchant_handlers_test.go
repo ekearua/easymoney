@@ -79,9 +79,8 @@ func TestMerchantBulkMutationsRejectBadCSRF(t *testing.T) {
 		{"recipient upload", http.MethodPost, "/merchant/bulk/centers/{id}/recipients/upload", map[string]string{"id": uuid.NewString()}, a.merchantBulkRecipientUpload},
 		{"recipient delete", http.MethodPost, "/merchant/bulk/centers/{id}/recipients/{recipientID}/delete", map[string]string{"id": uuid.NewString(), "recipientID": uuid.NewString()}, a.merchantBulkRecipientDelete},
 		{"batch create", http.MethodPost, "/merchant/bulk/batches", nil, a.merchantBulkBatchCreate},
-		{"recipient group create", http.MethodPost, "/merchant/records/groups", nil, a.merchantRecipientGroupCreate},
-		{"recipient group rename", http.MethodPost, "/merchant/records/groups/{id}/rename", map[string]string{"id": uuid.NewString()}, a.merchantRecipientGroupRename},
-		{"recipient group delete", http.MethodPost, "/merchant/records/groups/{id}/delete", map[string]string{"id": uuid.NewString()}, a.merchantRecipientGroupDelete},
+		{"group leader invite create", http.MethodPost, "/merchant/records/groups/invites", nil, a.merchantGroupLeaderInviteCreate},
+		{"group leader invite revoke", http.MethodPost, "/merchant/records/groups/invites/{id}/revoke", map[string]string{"id": uuid.NewString()}, a.merchantGroupLeaderInviteRevoke},
 	}
 	for _, tc := range cases {
 		tc := tc

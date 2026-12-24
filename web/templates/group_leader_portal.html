@@ -1,0 +1,51 @@
+{{define "group_leader_portal.html"}}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"></head>
+<body><div class="admin-layout">
+  <aside class="admin-sidebar">
+    <div class="admin-sidebar-header"><a class="admin-sidebar-brand" href="/group-leader"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a></div>
+    <nav class="admin-sidebar-nav"><div class="sidebar-section"><div class="sidebar-section-header">Group leader portal</div>
+      <a class="sidebar-link active" href="/group-leader">My group</a>
+    </div></nav>
+    <div class="sidebar-footer"><form method="post" action="/group-leader/logout"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button class="link-button">Sign out</button></form></div>
+  </aside>
+  <main class="admin-main admin-page"><span hidden data-admin-page-class="admin-main admin-page"></span>
+    <header class="admin-page-header"><div><p class="eyebrow">{{if .MerchantName}}{{.MerchantName}} · {{end}}Group leader portal</p>
+      <h1>{{if .Group}}{{.Group.Title}}{{else}}My group{{end}}</h1>
+      <p class="admin-page-subtitle">Signed in as {{.Leader.Name}} ({{.Leader.Login}}). Only recipients assigned to your group are shown.</p>
+    </div></header>
+    <section class="admin-kpi-band" aria-label="Payment status summary">
+      <article class="admin-kpi-card"><p class="admin-kpi-label">Recipients</p><p class="admin-kpi-value">{{.Summary.Total}}</p></article>
+      <article class="admin-kpi-card"><p class="admin-kpi-label">Verified</p><p class="admin-kpi-value">{{.Summary.Verified}}</p></article>
+      <article class="admin-kpi-card"><p class="admin-kpi-label">Paid</p><p class="admin-kpi-value">{{.Summary.Paid}}</p></article>
+      <article class="admin-kpi-card"><p class="admin-kpi-label">Pending</p><p class="admin-kpi-value">{{.Summary.Pending}}</p></article>
+      <article class="admin-kpi-card"><p class="admin-kpi-label">Failed</p><p class="admin-kpi-value">{{.Summary.Failed}}</p></article>
+      <article class="admin-kpi-card"><p class="admin-kpi-label">Not paid</p><p class="admin-kpi-value">{{.Summary.NotPaid}}</p></article>
+      <article class="admin-kpi-card"><p class="admin-kpi-label">Total paid</p><p class="admin-kpi-value">{{money .Summary.TotalPaidKobo}}</p></article>
+    </section>
+    {{if .Group}}
+      {{if .Rows}}
+      <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr>
+        <th>Recipient</th><th>Phone</th><th>Bank / account</th><th>Verification</th><th>Payment status</th><th>Total paid</th><th>Last paid</th>
+      </tr></thead><tbody>
+      {{range .Rows}}<tr>
+        <td>{{.DisplayName}}</td>
+        <td class="mono">{{.PhoneE164}}</td>
+        <td>{{if .BankName}}{{.BankName}} · {{end}}{{.AccountNumber}}{{if .AccountName}} ({{.AccountName}}){{end}}</td>
+        <td><span class="status {{statusClass .VerificationStatus}}">{{.VerificationStatus}}</span></td>
+        <td><span class="status {{statusClass .PaymentStatus}}">{{.PaymentStatus}}</span></td>
+        <td>{{money .PaidKobo}}</td>
+        <td>{{if .LastPaidAt}}{{date .LastPaidAt}}{{else}}-{{end}}</td>
+      </tr>{{end}}</tbody></table></div>
+      {{if or (gt .Page 1) .HasNext}}
+      <div class="admin-page-actions">
+        {{if gt .Page 1}}<a class="admin-button admin-button-secondary" href="/group-leader?page={{sub .Page 1}}">Previous</a>{{end}}
+        {{if .HasNext}}<a class="admin-button admin-button-secondary" href="/group-leader?page={{add .Page 1}}">Next</a>{{end}}
+      </div>
+      {{end}}
+      {{else}}<div class="admin-panel"><p class="muted">No recipients are assigned to your group yet.</p></div>{{end}}
+    {{else}}<div class="admin-panel"><p class="muted">Your group is no longer available. Contact your merchant for a new invite link.</p></div>{{end}}
+  </main>
+</div></body></html>
+{{end}}

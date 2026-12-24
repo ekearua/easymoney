@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -48,21 +49,27 @@ func TestPublicIntakeTemplateRequiresConfiguredGroup(t *testing.T) {
 	}
 }
 
-func TestMerchantRecipientGroupsTemplateRendersActions(t *testing.T) {
-	group := store.RecipientGroup{ID: uuid.New(), Title: "Ward 4"}
+func TestMerchantRecipientGroupsTemplateRendersInvitesOnly(t *testing.T) {
+	group := store.RecipientGroup{ID: uuid.New(), Title: "Ward 4", LeaderName: "Ada"}
+	invite := store.GroupLeaderInvite{ID: uuid.New(), Label: "Ward 4 leader", ExpiresAt: time.Now().Add(time.Hour)}
 	data := map[string]any{
-		"Title": "Recipient groups", "AppName": "Test", "CSRF": "csrf-token",
+		"Title": "Group leaders", "AppName": "Test", "CSRF": "csrf-token",
 		"Role": "owner", "BulkEnabled": true, "Path": "/merchant/records/groups",
-		"Groups": []store.RecipientGroup{group},
+		"Groups": []store.RecipientGroup{group}, "Invites": []store.GroupLeaderInvite{invite},
 	}
 	var output bytes.Buffer
 	if err := bulkMerchantTemplates(t).ExecuteTemplate(&output, "merchant_recipient_groups.html", data); err != nil {
-		t.Fatalf("render recipient groups page: %v", err)
+		t.Fatalf("render group leaders page: %v", err)
 	}
 	body := output.String()
-	for _, want := range []string{group.Title, "/merchant/records/groups/" + group.ID.String() + "/rename", "/merchant/records/groups/" + group.ID.String() + "/delete"} {
+	for _, want := range []string{group.Title, group.LeaderName, invite.Label, "/merchant/records/groups/invites"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("recipient groups page missing %q", want)
+			t.Errorf("group leaders page missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"/rename", "/delete", `action="/merchant/records/groups"`} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("group leaders page must not offer group mutation %q", unwanted)
 		}
 	}
 }
