@@ -12,7 +12,8 @@
     <h2>Submission details</h2>
     <dl>
       <div><dt>Phone</dt><dd>{{.Submission.PhoneE164}}</dd></div>
-      <div><dt>Recipient group</dt><dd>{{if .Submission.GroupTitle}}{{.Submission.GroupTitle}}{{else}}-{{end}}</dd></div>
+      <div><dt>Association/Cooperative/Group</dt><dd>{{if .Submission.GroupTitle}}{{.Submission.GroupTitle}}{{else}}-{{end}}</dd></div>
+      {{if .Submission.ReportedGroupName}}<div><dt>Reported Association/Cooperative/Group</dt><dd>{{.Submission.ReportedGroupName}} <span class="muted">(not in merchant list; review before promotion)</span></dd></div>{{end}}
       <div><dt>Name</dt><dd>{{if .Submission.DisplayName}}{{.Submission.DisplayName}}{{else}}-{{end}}</dd></div>
       <div><dt>BVN</dt><dd>{{if .Submission.BVN}}{{.Submission.BVN}}{{else}}-{{end}}</dd></div>
       <div><dt>NIN</dt><dd>{{if .Submission.NIN}}{{.Submission.NIN}}{{else}}-{{end}}</dd></div>
@@ -77,12 +78,13 @@
     </form>
   </div>
   {{if .Submissions}}
-  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Created</th><th>Phone</th><th>Name</th><th>Group</th><th>Link</th><th>Bank</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Created</th><th>Phone</th><th>Name</th><th>Association/Cooperative/Group</th><th>Reported Association/Cooperative/Group</th><th>Link</th><th>Bank</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
   {{range .Submissions}}<tr>
     <td>{{date .CreatedAt}}</td>
     <td>{{.PhoneE164}}</td>
     <td>{{if .DisplayName}}{{.DisplayName}}{{else}}-{{end}}</td>
     <td>{{if .GroupTitle}}{{.GroupTitle}}{{else}}-{{end}}</td>
+    <td>{{if .ReportedGroupName}}{{.ReportedGroupName}}{{else}}-{{end}}</td>
     <td>{{if .LinkLabel}}{{.LinkLabel}}{{else}}-{{end}}</td>
     <td>{{if .BankName}}{{.BankName}}{{else}}-{{end}}</td>
     <td><span class="status {{statusClass .CleaningStatus}}">{{.CleaningStatus}}</span></td>

@@ -8,19 +8,27 @@
   </header>
   <div class="public-content">
     <div class="public-hero">
-      <p class="public-subtitle">Enter the details exactly as they appear on your ID and bank records. Every field is required.</p>
+      <p class="public-subtitle">Enter the details exactly as they appear on your ID and bank records. Complete every required field.</p>
     </div>
-    {{if .HasGroups}}<form method="post" action="{{.ActionURL}}" class="public-form" autocomplete="off" novalidate>
+    <form method="post" action="{{.ActionURL}}" class="public-form" autocomplete="off" novalidate>
       <input type="hidden" name="form_started" value="{{.FormStarted}}">
       <input type="hidden" name="form_sig" value="{{.FormSig}}">
       <input type="hidden" name="consent" value="1">
       <div class="public-field">
-        <label for="intake-group">Recipient group</label>
+        <label for="intake-group">Association/Cooperative/Group</label>
         <select id="intake-group" name="group_id" required>
-          <option value="">Select a group</option>
+          <option value="">Select an Association/Cooperative/Group</option>
           {{range .Groups}}<option value="{{.ID}}" {{if eq (index $.Values "group_id") .ID.String}}selected{{end}}>{{.Title}}</option>{{end}}
+          <option value="other" {{if eq (index .Values "group_id") "other"}}selected{{end}}>My Association/Cooperative/Group isn't listed</option>
         </select>
         {{with index .Errors "group_id"}}<p class="error">{{.}}</p>{{end}}
+      </div>
+      <div id="intake-group-name-field" class="public-field">
+        <label for="intake-group-name">Your Association/Cooperative/Group name</label>
+        <textarea id="intake-group-name" name="group_name" maxlength="120" rows="3" autocomplete="organization"
+          aria-describedby="intake-group-name-help{{if index .Errors "group_name"}} intake-group-name-error{{end}}" {{if eq (index .Values "group_id") "other"}}required{{end}}>{{index .Values "group_name"}}</textarea>
+        <p id="intake-group-name-help" class="public-note">This name is sent to the merchant for review; it does not create a new group.</p>
+        {{with index .Errors "group_name"}}<p id="intake-group-name-error" class="error" role="alert">{{.}}</p>{{end}}
       </div>
       <div class="public-field">
         <label for="intake-phone">Phone number</label>
@@ -95,8 +103,23 @@
         <input id="intake-website" type="text" name="website" tabindex="-1" autocomplete="off">
       </div>
       <button type="submit" class="public-btn">Submit details</button>
-    </form>{{else}}<div class="public-note" role="status">This intake form is not ready yet. The merchant needs to create a recipient group before submissions can be accepted.</div>{{end}}
+    </form>
     <script>
+      const groupSel = document.getElementById('intake-group');
+      const groupNameField = document.getElementById('intake-group-name-field');
+      const groupNameInput = document.getElementById('intake-group-name');
+      function refreshGroupNameField() {
+        if (!groupSel || !groupNameField || !groupNameInput) return;
+        const needsReportedName = groupSel.value === 'other';
+        groupNameField.hidden = !needsReportedName && groupNameInput.value.trim() === '';
+        groupNameInput.required = needsReportedName;
+        groupNameInput.setAttribute('aria-required', String(needsReportedName));
+      }
+      if (groupSel) {
+        groupSel.addEventListener('change', refreshGroupNameField);
+        groupNameInput.addEventListener('input', refreshGroupNameField);
+        refreshGroupNameField();
+      }
       const lgasByState = {{.LGAsByStateJSON}};
       const stateSel = document.getElementById('intake-state');
       const lgaSel = document.getElementById('intake-lga');

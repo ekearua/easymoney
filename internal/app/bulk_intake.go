@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -166,13 +167,12 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 	started := time.Now().UTC().Unix()
 	data := map[string]any{
 		"AppName":         a.cfg.AppName,
-		"Title":           "Recipient details",
+		"Title":           "Association/Cooperative/Group details",
 		"ActionURL":       "/r/" + token,
 		"Values":          values,
 		"Errors":          fieldErrors,
 		"Banks":           banks,
 		"Groups":          groups,
-		"HasGroups":       len(groups) > 0,
 		"States":          states,
 		"LGAsByState":     lgasByState,
 		"LGAsByStateJSON": template.JS(mustMarshalJSON(lgasByState)),
@@ -286,7 +286,7 @@ func (a *App) publicBulkIntakeForm(w http.ResponseWriter, r *http.Request) {
 	}
 	groups, err := a.store.ListRecipientGroups(ctx, link.MerchantID)
 	if err != nil {
-		a.intakeServerError(w, r, "load recipient groups", err)
+		a.intakeServerError(w, r, "load Association/Cooperative/Group names", err)
 		return
 	}
 	states := service.NigeriaStates
@@ -345,7 +345,7 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	// Reject unknown fields outright.
 	allowedFields := map[string]bool{
 		"phone": true, "name": true, "bvn": true, "nin": true, "vin": true,
-		"group_id":       true,
+		"group_id": true, "group_name": true,
 		"account_number": true, "bank_name": true, "account_name": true,
 		"state": true, "lga": true, "ward": true, "polling_unit": true,
 		"consent": true, "website": true, "form_started": true, "form_sig": true,
@@ -390,23 +390,25 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validation.
+	groupChoice := parseIntakeGroupChoice(rawValues["group_id"], rawValues["group_name"])
 	input := store.BulkIntakeSubmissionInput{
-		PhoneE164:       rawValues["phone"],
-		GroupID:         parseRecipientGroupID(rawValues["group_id"]),
-		DisplayName:     rawValues["name"],
-		BVN:             rawValues["bvn"],
-		NIN:             rawValues["nin"],
-		VIN:             rawValues["vin"],
-		AccountNumber:   rawValues["account_number"],
-		BankName:        rawValues["bank_name"],
-		AccountName:     rawValues["account_name"],
-		State:           rawValues["state"],
-		LGA:             rawValues["lga"],
-		Ward:            rawValues["ward"],
-		PollingUnit:     rawValues["polling_unit"],
-		Source:          "public_form",
-		SubmittedIPHash: a.intakeClientHash("ip", clientIP(r)),
-		SubmittedUAHash: a.intakeClientHash("ua", r.UserAgent()),
+		PhoneE164:         rawValues["phone"],
+		GroupID:           groupChoice.GroupID,
+		ReportedGroupName: groupChoice.ReportedName,
+		DisplayName:       rawValues["name"],
+		BVN:               rawValues["bvn"],
+		NIN:               rawValues["nin"],
+		VIN:               rawValues["vin"],
+		AccountNumber:     rawValues["account_number"],
+		BankName:          rawValues["bank_name"],
+		AccountName:       rawValues["account_name"],
+		State:             rawValues["state"],
+		LGA:               rawValues["lga"],
+		Ward:              rawValues["ward"],
+		PollingUnit:       rawValues["polling_unit"],
+		Source:            "public_form",
+		SubmittedIPHash:   a.intakeClientHash("ip", clientIP(r)),
+		SubmittedUAHash:   a.intakeClientHash("ua", r.UserAgent()),
 	}
 	validation := service.ValidateIntakeSubmission(input)
 	fieldErrors := validation.FieldErrors
@@ -418,8 +420,8 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	if !consentOK {
 		fieldErrors["consent"] = "You must agree to the privacy notice to continue."
 	}
-	if input.GroupID == uuid.Nil {
-		fieldErrors["group_id"] = "Select a recipient group."
+	if groupChoice.ErrorField != "" {
+		fieldErrors[groupChoice.ErrorField] = groupChoice.ErrorMessage
 	}
 
 	if len(fieldErrors) > 0 {
@@ -463,7 +465,10 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 		for key, value := range rawValues {
 			values[key] = value
 		}
-		fieldErrors := map[string]string{"group_id": "Select a valid recipient group."}
+		fieldErrors := map[string]string{"group_id": "Select a valid Association/Cooperative/Group."}
+		if groupChoice.ReportedName != "" {
+			fieldErrors = map[string]string{"group_name": "Enter a valid Association/Cooperative/Group name."}
+		}
 		a.renderIntakeForm(w, r, token, values, fieldErrors, banks, groups, service.NigeriaStates, service.NigeriaLGAsByState, http.StatusUnprocessableEntity)
 		return
 	}
@@ -825,12 +830,45 @@ func formBool(value string) bool {
 	return false
 }
 
-func parseRecipientGroupID(value string) uuid.UUID {
-	id, err := uuid.Parse(strings.TrimSpace(value))
-	if err != nil {
-		return uuid.Nil
+// intakeGroupChoice is the validated either-listed-or-reported group choice.
+type intakeGroupChoice struct {
+	GroupID      uuid.UUID
+	ReportedName string
+	ErrorField   string
+	ErrorMessage string
+}
+
+// parseIntakeGroupChoice validates one submitted dropdown choice and write-in.
+func parseIntakeGroupChoice(selection, reportedName string) intakeGroupChoice {
+	selection = strings.TrimSpace(selection)
+	reportedName = strings.TrimSpace(reportedName)
+	switch selection {
+	case "other":
+		if reportedName == "" {
+			return intakeGroupChoice{ErrorField: "group_name", ErrorMessage: "Enter your Association/Cooperative/Group name."}
+		}
+		if utf8.RuneCountInString(reportedName) > store.IntakeMaxReportedGroupNameLen {
+			return intakeGroupChoice{ErrorField: "group_name", ErrorMessage: "Association/Cooperative/Group name must be 120 characters or fewer."}
+		}
+		return intakeGroupChoice{ReportedName: reportedName}
+	case "":
+		if reportedName != "" {
+			return intakeGroupChoice{ErrorField: "group_id", ErrorMessage: "Choose the not-listed option to enter an Association/Cooperative/Group name."}
+		}
+		return intakeGroupChoice{ErrorField: "group_id", ErrorMessage: "Select an Association/Cooperative/Group."}
+	default:
+		groupID, err := uuid.Parse(selection)
+		if err != nil {
+			return intakeGroupChoice{ErrorField: "group_id", ErrorMessage: "Select a valid Association/Cooperative/Group."}
+		}
+		if reportedName != "" {
+			return intakeGroupChoice{
+				GroupID: groupID, ReportedName: reportedName,
+				ErrorField: "group_id", ErrorMessage: "Choose either a listed name or the not-listed option.",
+			}
+		}
+		return intakeGroupChoice{GroupID: groupID}
 	}
-	return id
 }
 
 func mustMarshalJSON(v any) []byte {

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -33,6 +34,9 @@ const (
 	IntakeStatusRejected    = "rejected"
 	IntakeStatusPromoted    = "promoted"
 )
+
+// IntakeMaxReportedGroupNameLen caps user-entered association names in public intake.
+const IntakeMaxReportedGroupNameLen = 120
 
 var (
 	// ErrIntakeLinkUnavailable is returned for any invalid, expired, revoked,
@@ -97,23 +101,25 @@ type BulkIntakeLink struct {
 // BulkIntakeSubmissionInput is the normalized form/upload data staged for
 // review. Identity numbers and the account number are sealed before insert.
 type BulkIntakeSubmissionInput struct {
-	GroupID       uuid.UUID
-	PhoneE164     string
-	DisplayName   string
-	BVN           string
-	NIN           string
-	VIN           string
-	AccountNumber string
-	BankName      string
-	BankCode      string
-	AccountName   string
-	State         string
-	LGA           string
-	Ward          string
-	PollingUnit   string
-	Source        string
-	SourceFile    string
-	CenterID      *uuid.UUID
+	GroupID uuid.UUID
+	// ReportedGroupName is a write-in when no merchant group is selected.
+	ReportedGroupName string
+	PhoneE164         string
+	DisplayName       string
+	BVN               string
+	NIN               string
+	VIN               string
+	AccountNumber     string
+	BankName          string
+	BankCode          string
+	AccountName       string
+	State             string
+	LGA               string
+	Ward              string
+	PollingUnit       string
+	Source            string
+	SourceFile        string
+	CenterID          *uuid.UUID
 	// CleaningErrors carries validation/bank notes computed before staging.
 	CleaningErrors []string
 	// CleaningStatus optionally forces an initial status; otherwise it is
@@ -126,11 +132,13 @@ type BulkIntakeSubmissionInput struct {
 // BulkIntakeSubmission is one row in the staging/cleaning table. Identity
 // fields are only populated by detail/review reads.
 type BulkIntakeSubmission struct {
-	ID                uuid.UUID
-	LinkID            *uuid.UUID
-	MerchantID        uuid.UUID
-	GroupID           *uuid.UUID
-	GroupTitle        string
+	ID         uuid.UUID
+	LinkID     *uuid.UUID
+	MerchantID uuid.UUID
+	GroupID    *uuid.UUID
+	GroupTitle string
+	// ReportedGroupName is the unassigned group name a submitter wrote in.
+	ReportedGroupName string
 	LinkLabel         string
 	CenterID          *uuid.UUID
 	PhoneE164         string
@@ -259,7 +267,8 @@ func (s *Store) RevokeBulkIntakeLink(ctx context.Context, merchantID, id, member
 }
 
 const intakeSubmissionColumns = `id, link_id, merchant_id, center_id, group_id,
-	COALESCE((SELECT g.title FROM merchant_recipient_groups g WHERE g.id=bulk_intake_submissions.group_id AND g.merchant_id=bulk_intake_submissions.merchant_id),''), phone_e164, display_name,
+	COALESCE((SELECT g.title FROM merchant_recipient_groups g WHERE g.id=bulk_intake_submissions.group_id AND g.merchant_id=bulk_intake_submissions.merchant_id),''),
+	reported_group_name, phone_e164, display_name,
 	bvn_sealed, nin_sealed, vin_sealed, account_number_sealed,
 	bank_name, bank_code, account_name, state, lga, ward, polling_unit,
 	source, source_file, cleaning_status, cleaning_errors,
@@ -270,7 +279,7 @@ func (s *Store) scanIntakeSubmission(row pgx.Row, withIdentity bool) (BulkIntake
 	var sub BulkIntakeSubmission
 	var bvnSealed, ninSealed, vinSealed, accountSealed string
 	var rawErrors []byte
-	err := row.Scan(&sub.ID, &sub.LinkID, &sub.MerchantID, &sub.CenterID, &sub.GroupID, &sub.GroupTitle,
+	err := row.Scan(&sub.ID, &sub.LinkID, &sub.MerchantID, &sub.CenterID, &sub.GroupID, &sub.GroupTitle, &sub.ReportedGroupName,
 		&sub.PhoneE164, &sub.DisplayName, &bvnSealed, &ninSealed, &vinSealed, &accountSealed,
 		&sub.BankName, &sub.BankCode, &sub.AccountName, &sub.State, &sub.LGA, &sub.Ward, &sub.PollingUnit,
 		&sub.Source, &sub.SourceFile, &sub.CleaningStatus, &rawErrors,
@@ -321,6 +330,13 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 	in.LGA = strings.TrimSpace(in.LGA)
 	in.Ward = strings.TrimSpace(in.Ward)
 	in.PollingUnit = strings.TrimSpace(in.PollingUnit)
+	in.ReportedGroupName = strings.TrimSpace(in.ReportedGroupName)
+	if utf8.RuneCountInString(in.ReportedGroupName) > IntakeMaxReportedGroupNameLen {
+		return BulkIntakeSubmission{}, fmt.Errorf("%w: reported Association/Cooperative/Group name is too long", ErrIntakeSubmissionInvalid)
+	}
+	if in.GroupID != uuid.Nil && in.ReportedGroupName != "" {
+		return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
+	}
 	in.Source = strings.TrimSpace(in.Source)
 	in.SourceFile = strings.TrimSpace(in.SourceFile)
 	// Link submissions are always system-sourced; callers cannot spoof the
@@ -340,6 +356,9 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 	}
 	if in.BankCode == "" && in.BankName != "" && !intakeHasBankNote(notes) {
 		notes = append(notes, "Bank could not be matched to the bank directory; select the bank during review.")
+	}
+	if in.ReportedGroupName != "" {
+		notes = append(notes, "Submitter reported an Association/Cooperative/Group not in the merchant list; review the reported name.")
 	}
 
 	status := strings.TrimSpace(in.CleaningStatus)
@@ -495,15 +514,15 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 	var consentAt, createdAt, updatedAt time.Time
 	err = tx.QueryRow(ctx, `
 		INSERT INTO bulk_intake_submissions(
-			merchant_id, link_id, center_id, group_id, phone_e164, display_name,
+			merchant_id, link_id, center_id, group_id, reported_group_name, phone_e164, display_name,
 			bvn_sealed, nin_sealed, vin_sealed, account_number_sealed,
 			bvn_index, nin_index, vin_index,
 			bank_name, bank_code, account_name, state, lga, ward, polling_unit,
 			source, source_file, cleaning_status, cleaning_errors, duplicate_of,
 			submitted_ip_hash, submitted_ua_hash, consent_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,now())
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,now())
 		RETURNING id, consent_at, created_at, updated_at`,
-		merchantID, link, center, group, in.PhoneE164, in.DisplayName,
+		merchantID, link, center, group, in.ReportedGroupName, in.PhoneE164, in.DisplayName,
 		bvnSealed, ninSealed, vinSealed, accountSealed,
 		bvnIndex, ninIndex, vinIndex,
 		in.BankName, in.BankCode, in.AccountName, in.State, in.LGA, in.Ward, in.PollingUnit,
@@ -514,7 +533,7 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 	}
 	out := BulkIntakeSubmission{
 		ID: id, LinkID: normalizedLinkID, MerchantID: merchantID, CenterID: in.CenterID,
-		GroupID:   groupUUIDPointer(in.GroupID),
+		GroupID: groupUUIDPointer(in.GroupID), ReportedGroupName: in.ReportedGroupName,
 		PhoneE164: in.PhoneE164, DisplayName: in.DisplayName,
 		BVN: in.BVN, NIN: in.NIN, VIN: in.VIN, AccountNumber: in.AccountNumber,
 		BankName: in.BankName, BankCode: in.BankCode, AccountName: in.AccountName,
@@ -547,18 +566,25 @@ func (s *Store) ConsumeBulkIntakeLink(ctx context.Context, tokenHash string, in 
 	if err != nil {
 		return BulkIntakeSubmission{}, err
 	}
+	in.ReportedGroupName = strings.TrimSpace(in.ReportedGroupName)
 	if in.GroupID == uuid.Nil {
-		return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
-	}
-	var validatedGroupID uuid.UUID
-	err = tx.QueryRow(ctx, `
-		SELECT id FROM merchant_recipient_groups
-		WHERE id=$1 AND merchant_id=$2 FOR KEY SHARE`, in.GroupID, merchantID).Scan(&validatedGroupID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
-	}
-	if err != nil {
-		return BulkIntakeSubmission{}, err
+		if in.ReportedGroupName == "" || utf8.RuneCountInString(in.ReportedGroupName) > IntakeMaxReportedGroupNameLen {
+			return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
+		}
+	} else {
+		if in.ReportedGroupName != "" {
+			return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
+		}
+		var validatedGroupID uuid.UUID
+		err = tx.QueryRow(ctx, `
+			SELECT id FROM merchant_recipient_groups
+			WHERE id=$1 AND merchant_id=$2 FOR KEY SHARE`, in.GroupID, merchantID).Scan(&validatedGroupID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
+		}
+		if err != nil {
+			return BulkIntakeSubmission{}, err
+		}
 	}
 	var updatedID uuid.UUID
 	err = tx.QueryRow(ctx, `

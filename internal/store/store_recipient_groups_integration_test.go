@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -71,6 +72,43 @@ func TestRecipientGroupsScopePreservationAndIntakeValidation(t *testing.T) {
 	staged, err := repository.BulkIntakeSubmissionByID(ctx, merchantA.ID, submission.ID)
 	if err != nil || staged.GroupID == nil || *staged.GroupID != groupA.ID || staged.GroupTitle != groupA.Title {
 		t.Fatalf("staged group not preserved: row=%+v err=%v", staged, err)
+	}
+
+	reportedToken := "reported-group-link-" + uuid.NewString()
+	reportedHash := HashBulkIntakeToken(reportedToken)
+	if _, err := repository.CreateBulkIntakeLink(ctx, merchantA.ID, uuid.Nil, "reported group link", reportedHash, "reported", time.Hour, 1); err != nil {
+		t.Fatal(err)
+	}
+	invalidChoices := []BulkIntakeSubmissionInput{
+		{PhoneE164: "+2348012345680"},
+		{GroupID: groupA.ID, ReportedGroupName: "Community Union", PhoneE164: "+2348012345680"},
+		{ReportedGroupName: strings.Repeat("界", IntakeMaxReportedGroupNameLen+1), PhoneE164: "+2348012345680"},
+	}
+	for _, input := range invalidChoices {
+		if _, err := repository.ConsumeBulkIntakeLink(ctx, reportedHash, input); !errors.Is(err, ErrRecipientGroupInvalid) {
+			t.Fatalf("invalid group choice error = %v, want invalid group", err)
+		}
+	}
+	stillActive, ok, err = repository.BulkIntakeLinkByTokenHash(ctx, reportedHash)
+	if err != nil || !ok || stillActive.SubmissionCount != 0 {
+		t.Fatalf("invalid group choices consumed link: link=%+v active=%v err=%v", stillActive, ok, err)
+	}
+	reported, err := repository.ConsumeBulkIntakeLink(ctx, reportedHash, BulkIntakeSubmissionInput{
+		ReportedGroupName: "  Community Union  ", PhoneE164: "+2348012345680",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reportedStaged, err := repository.BulkIntakeSubmissionByID(ctx, merchantA.ID, reported.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reportedStaged.GroupID != nil || reportedStaged.GroupTitle != "" || reportedStaged.ReportedGroupName != "Community Union" || reportedStaged.CleaningStatus != IntakeStatusNeedsReview {
+		t.Fatalf("reported group not preserved for review: row=%+v", reportedStaged)
+	}
+	groupsAfterReportedName, err := repository.ListRecipientGroups(ctx, merchantA.ID)
+	if err != nil || len(groupsAfterReportedName) != 1 || groupsAfterReportedName[0].ID != groupA.ID {
+		t.Fatalf("reported group name created a merchant group: groups=%+v err=%v", groupsAfterReportedName, err)
 	}
 
 	recipient, err := repository.UpsertBulkRecipient(ctx, merchantA.ID, BulkRecipientInput{
