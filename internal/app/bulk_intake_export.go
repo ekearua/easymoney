@@ -39,8 +39,7 @@ func (a *App) merchantIntakeSubmissionsExport(w http.ResponseWriter, r *http.Req
 
 	header := []string{
 		"Submission ID", "Created", "Phone", "Name", "BVN", "NIN", "VIN",
-		"Account number", "Bank", "Bank code", "Account name", "Association/Cooperative/Group",
-		"Reported Association/Cooperative/Group", "State", "LGA",
+		"Account number", "Bank", "Bank code", "Account name", "Association/Cooperative/Group", "State", "LGA",
 		"Ward", "Polling unit", "Link", "Status", "Duplicate of",
 		"Promoted recipient", "Review note", "Notes",
 	}
@@ -71,7 +70,6 @@ func (a *App) merchantIntakeSubmissionsExport(w http.ResponseWriter, r *http.Req
 			sub.BankCode,
 			sub.AccountName,
 			sub.GroupTitle,
-			sub.ReportedGroupName,
 			sub.State,
 			sub.LGA,
 			sub.Ward,

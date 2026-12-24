@@ -103,12 +103,38 @@ func TestRecipientGroupsScopePreservationAndIntakeValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reportedStaged.GroupID != nil || reportedStaged.GroupTitle != "" || reportedStaged.ReportedGroupName != "Community Union" || reportedStaged.CleaningStatus != IntakeStatusNeedsReview {
-		t.Fatalf("reported group not preserved for review: row=%+v", reportedStaged)
+	if reportedStaged.GroupID == nil || reportedStaged.GroupTitle != "Community Union" ||
+		reportedStaged.ReportedGroupName != "Community Union" || reportedStaged.CleaningStatus != IntakeStatusClean {
+		t.Fatalf("write-in group was not created and assigned: row=%+v", reportedStaged)
 	}
 	groupsAfterReportedName, err := repository.ListRecipientGroups(ctx, merchantA.ID)
-	if err != nil || len(groupsAfterReportedName) != 1 || groupsAfterReportedName[0].ID != groupA.ID {
-		t.Fatalf("reported group name created a merchant group: groups=%+v err=%v", groupsAfterReportedName, err)
+	if err != nil || len(groupsAfterReportedName) != 2 {
+		t.Fatalf("write-in group was not added to merchant groups: groups=%+v err=%v", groupsAfterReportedName, err)
+	}
+	var reportedGroupID uuid.UUID
+	for _, group := range groupsAfterReportedName {
+		if group.Title == "Community Union" {
+			reportedGroupID = group.ID
+		}
+	}
+	if reportedGroupID == uuid.Nil || reportedStaged.GroupID == nil || *reportedStaged.GroupID != reportedGroupID {
+		t.Fatalf("staged recipient group ID=%v, created group ID=%s", reportedStaged.GroupID, reportedGroupID)
+	}
+
+	reuseToken := "reported-group-reuse-" + uuid.NewString()
+	reuseHash := HashBulkIntakeToken(reuseToken)
+	if _, err := repository.CreateBulkIntakeLink(ctx, merchantA.ID, uuid.Nil, "reported group reuse", reuseHash, "reuse", time.Hour, 1); err != nil {
+		t.Fatal(err)
+	}
+	reused, err := repository.ConsumeBulkIntakeLink(ctx, reuseHash, BulkIntakeSubmissionInput{
+		ReportedGroupName: "community union", PhoneE164: "+2348012345681",
+	})
+	if err != nil || reused.GroupID == nil || *reused.GroupID != reportedGroupID || reused.ReportedGroupName != "community union" {
+		t.Fatalf("case-insensitive write-in did not reuse the existing group: row=%+v err=%v", reused, err)
+	}
+	groupsAfterReuse, err := repository.ListRecipientGroups(ctx, merchantA.ID)
+	if err != nil || len(groupsAfterReuse) != 2 {
+		t.Fatalf("repeated write-in created a duplicate group: groups=%+v err=%v", groupsAfterReuse, err)
 	}
 
 	recipient, err := repository.UpsertBulkRecipient(ctx, merchantA.ID, BulkRecipientInput{

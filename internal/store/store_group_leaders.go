@@ -201,8 +201,8 @@ func (s *Store) RevokeGroupLeaderInvite(ctx context.Context, merchantID, id uuid
 	return nil
 }
 
-// RegisterGroupLeader atomically validates the invite, creates the leader and
-// their group under the inviting merchant, and consumes the invite.
+// RegisterGroupLeader atomically validates the invite, creates the leader,
+// claims a matching unowned group or creates one, and consumes the invite.
 func (s *Store) RegisterGroupLeader(ctx context.Context, token, name, groupTitle, login, passwordHash string) (GroupLeader, RecipientGroup, error) {
 	token, name, groupTitle, login = strings.TrimSpace(token), strings.TrimSpace(name), strings.TrimSpace(groupTitle), strings.TrimSpace(login)
 	if token == "" || name == "" || groupTitle == "" || passwordHash == "" ||
@@ -237,10 +237,17 @@ func (s *Store) RegisterGroupLeader(ctx context.Context, token, name, groupTitle
 		return GroupLeader{}, RecipientGroup{}, groupLeaderUniqueError(err)
 	}
 	group, err := scanRecipientGroup(tx.QueryRow(ctx, `
-		INSERT INTO merchant_recipient_groups(merchant_id, title, leader_id)
-		VALUES($1,$2,$3)
+		UPDATE merchant_recipient_groups SET leader_id=$3, updated_at=now()
+		WHERE merchant_id=$1 AND lower(btrim(title))=lower(btrim($2)) AND leader_id IS NULL
 		RETURNING id, merchant_id, title, $4, created_at, updated_at`,
 		merchantID, groupTitle, leader.ID, leader.Name))
+	if errors.Is(err, pgx.ErrNoRows) {
+		group, err = scanRecipientGroup(tx.QueryRow(ctx, `
+			INSERT INTO merchant_recipient_groups(merchant_id, title, leader_id)
+			VALUES($1,$2,$3)
+			RETURNING id, merchant_id, title, $4, created_at, updated_at`,
+			merchantID, groupTitle, leader.ID, leader.Name))
+	}
 	if err != nil {
 		return GroupLeader{}, RecipientGroup{}, groupLeaderUniqueError(err)
 	}

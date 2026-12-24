@@ -102,7 +102,7 @@ type BulkIntakeLink struct {
 // review. Identity numbers and the account number are sealed before insert.
 type BulkIntakeSubmissionInput struct {
 	GroupID uuid.UUID
-	// ReportedGroupName is a write-in when no merchant group is selected.
+	// ReportedGroupName is resolved to a merchant group while consuming a public link.
 	ReportedGroupName string
 	PhoneE164         string
 	DisplayName       string
@@ -137,7 +137,7 @@ type BulkIntakeSubmission struct {
 	MerchantID uuid.UUID
 	GroupID    *uuid.UUID
 	GroupTitle string
-	// ReportedGroupName is the unassigned group name a submitter wrote in.
+	// ReportedGroupName preserves the original write-in when the group was matched or created.
 	ReportedGroupName string
 	LinkLabel         string
 	CenterID          *uuid.UUID
@@ -334,8 +334,21 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 	if utf8.RuneCountInString(in.ReportedGroupName) > IntakeMaxReportedGroupNameLen {
 		return BulkIntakeSubmission{}, fmt.Errorf("%w: reported Association/Cooperative/Group name is too long", ErrIntakeSubmissionInvalid)
 	}
-	if in.GroupID != uuid.Nil && in.ReportedGroupName != "" {
+	if in.ReportedGroupName != "" && (normalizedLinkID == nil || in.GroupID == uuid.Nil) {
 		return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
+	}
+	if in.ReportedGroupName != "" {
+		var matchingGroupID uuid.UUID
+		err := tx.QueryRow(ctx, `
+			SELECT id FROM merchant_recipient_groups
+			WHERE id=$1 AND merchant_id=$2 AND lower(btrim(title))=lower(btrim($3))`,
+			in.GroupID, merchantID, in.ReportedGroupName).Scan(&matchingGroupID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
+		}
+		if err != nil {
+			return BulkIntakeSubmission{}, err
+		}
 	}
 	in.Source = strings.TrimSpace(in.Source)
 	in.SourceFile = strings.TrimSpace(in.SourceFile)
@@ -357,10 +370,6 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 	if in.BankCode == "" && in.BankName != "" && !intakeHasBankNote(notes) {
 		notes = append(notes, "Bank could not be matched to the bank directory; select the bank during review.")
 	}
-	if in.ReportedGroupName != "" {
-		notes = append(notes, "Submitter reported an Association/Cooperative/Group not in the merchant list; review the reported name.")
-	}
-
 	status := strings.TrimSpace(in.CleaningStatus)
 	if status != IntakeStatusRejected {
 		if len(notes) > 0 {
@@ -571,20 +580,29 @@ func (s *Store) ConsumeBulkIntakeLink(ctx context.Context, tokenHash string, in 
 		if in.ReportedGroupName == "" || utf8.RuneCountInString(in.ReportedGroupName) > IntakeMaxReportedGroupNameLen {
 			return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
 		}
-	} else {
-		if in.ReportedGroupName != "" {
-			return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
-		}
-		var validatedGroupID uuid.UUID
-		err = tx.QueryRow(ctx, `
-			SELECT id FROM merchant_recipient_groups
-			WHERE id=$1 AND merchant_id=$2 FOR KEY SHARE`, in.GroupID, merchantID).Scan(&validatedGroupID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
-		}
+		var groupID uuid.UUID
+		err := tx.QueryRow(ctx, `
+			INSERT INTO merchant_recipient_groups AS existing(merchant_id, title)
+			VALUES($1,$2)
+			ON CONFLICT (merchant_id, lower(btrim(title)))
+			DO UPDATE SET title=existing.title
+			RETURNING id`, merchantID, in.ReportedGroupName).Scan(&groupID)
 		if err != nil {
 			return BulkIntakeSubmission{}, err
 		}
+		in.GroupID = groupID
+	} else if in.ReportedGroupName != "" {
+		return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
+	}
+	var validatedGroupID uuid.UUID
+	err = tx.QueryRow(ctx, `
+		SELECT id FROM merchant_recipient_groups
+		WHERE id=$1 AND merchant_id=$2 FOR KEY SHARE`, in.GroupID, merchantID).Scan(&validatedGroupID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return BulkIntakeSubmission{}, ErrRecipientGroupInvalid
+	}
+	if err != nil {
+		return BulkIntakeSubmission{}, err
 	}
 	var updatedID uuid.UUID
 	err = tx.QueryRow(ctx, `

@@ -20,7 +20,7 @@ import (
 	"whatsapp-payment-demo/internal/store"
 )
 
-func TestPublicIntakeReportedGroupNameIsStagedForReview(t *testing.T) {
+func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 	baseURL := os.Getenv("TEST_DATABASE_URL")
 	if baseURL == "" {
 		t.Skip("set TEST_DATABASE_URL to run PostgreSQL integration tests")
@@ -69,8 +69,11 @@ func TestPublicIntakeReportedGroupNameIsStagedForReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	formPageBody := readResponseBody(t, formPage)
-	if formPage.StatusCode != http.StatusOK || !strings.Contains(formPageBody, `value="other"`) {
-		t.Fatalf("write-in choice missing without configured groups: status=%d body=%s", formPage.StatusCode, formPageBody)
+	if formPage.StatusCode != http.StatusOK ||
+		!strings.Contains(formPageBody, `name="group_name"`) ||
+		!strings.Contains(formPageBody, "Enter an Association/Cooperative/Group name if it's not listed") ||
+		strings.Contains(formPageBody, `value="other"`) {
+		t.Fatalf("write-in field missing or obsolete dropdown option present: status=%d body=%s", formPage.StatusCode, formPageBody)
 	}
 
 	banks, err := repository.SearchBanks(ctx, "", 1)
@@ -83,16 +86,16 @@ func TestPublicIntakeReportedGroupNameIsStagedForReview(t *testing.T) {
 		t.Fatalf("no seeded LGA for state %q", state)
 	}
 	form := url.Values{
-		"group_id": {"other"}, "name": {"Jane Example"},
+		"group_id": {""}, "name": {"Jane Example"},
 		"phone": {"+2348012345680"}, "bvn": {"12345678901"}, "nin": {"12345678902"},
 		"vin": {"ABCDEFGH123456789"}, "account_number": {"1234567890"},
 		"bank_name": {banks[0].Name}, "account_name": {"Jane Example"},
 		"state": {state}, "lga": {lgas[0]}, "ward": {"Ward 4"},
 		"polling_unit": {"Polling Unit 1"}, "consent": {"1"},
 	}
-	post := func(values url.Values) (*http.Response, string) {
+	post := func(formToken string, values url.Values) (*http.Response, string) {
 		t.Helper()
-		resp, err := client.PostForm(server.URL+"/r/"+token, values)
+		resp, err := client.PostForm(server.URL+"/r/"+formToken, values)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,17 +103,21 @@ func TestPublicIntakeReportedGroupNameIsStagedForReview(t *testing.T) {
 	}
 
 	missingNameForm := cloneValues(form)
-	missingName, missingNameBody := post(missingNameForm)
-	if missingName.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(missingNameBody, "Enter your Association/Cooperative/Group name.") {
+	missingName, missingNameBody := post(token, missingNameForm)
+	if missingName.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(missingNameBody, "Select an existing Association/Cooperative/Group or enter a name.") {
 		t.Fatalf("missing write-in name: status=%d body=%s", missingName.StatusCode, missingNameBody)
 	}
 	stillActive, active, err := repository.BulkIntakeLinkByTokenHash(ctx, tokenHash)
 	if err != nil || !active || stillActive.SubmissionCount != 0 {
 		t.Fatalf("invalid write-in consumed link: link=%+v active=%v err=%v", stillActive, active, err)
 	}
+	groupsAfterInvalidName, err := repository.ListRecipientGroups(ctx, merchant.ID)
+	if err != nil || len(groupsAfterInvalidName) != 0 {
+		t.Fatalf("invalid write-in created a group: groups=%+v err=%v", groupsAfterInvalidName, err)
+	}
 
 	form.Set("group_name", " Community Union ")
-	accepted, acceptedBody := post(form)
+	accepted, acceptedBody := post(token, form)
 	if accepted.StatusCode != http.StatusOK || !strings.Contains(acceptedBody, "Details received") {
 		t.Fatalf("valid write-in submission: status=%d body=%s", accepted.StatusCode, acceptedBody)
 	}
@@ -120,12 +127,61 @@ func TestPublicIntakeReportedGroupNameIsStagedForReview(t *testing.T) {
 		t.Fatalf("staged write-in submissions=%d err=%v", len(submissions), err)
 	}
 	submission := submissions[0]
-	if submission.GroupID != nil || submission.GroupTitle != "" || submission.ReportedGroupName != "Community Union" || submission.CleaningStatus != store.IntakeStatusNeedsReview {
-		t.Fatalf("write-in was not preserved as unassigned review data: %+v", submission)
+	if submission.GroupID == nil || submission.GroupTitle != "Community Union" || submission.ReportedGroupName != "Community Union" ||
+		submission.CleaningStatus != store.IntakeStatusPromoted || submission.PromotedRecipient == nil {
+		t.Fatalf("clean write-in was not accepted into its new group: %+v", submission)
+	}
+	recipient, err := repository.BulkRecipientByID(ctx, merchant.ID, *submission.PromotedRecipient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recipient.GroupID == nil || *recipient.GroupID != *submission.GroupID || recipient.VerificationStatus != store.RecipientUnverified {
+		t.Fatalf("promoted recipient is not assigned to the group and awaiting verification: %+v", recipient)
 	}
 	groups, err := repository.ListRecipientGroups(ctx, merchant.ID)
-	if err != nil || len(groups) != 0 {
-		t.Fatalf("public write-in unexpectedly created groups: groups=%+v err=%v", groups, err)
+	if err != nil || len(groups) != 1 || groups[0].ID != *submission.GroupID || groups[0].Title != "Community Union" {
+		t.Fatalf("public write-in group was not added to the dropdown source: groups=%+v err=%v", groups, err)
+	}
+
+	nextToken, err := randomToken(32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextLink, err := repository.CreateBulkIntakeLink(ctx, merchant.ID, uuid.Nil, "next intake", store.HashBulkIntakeToken(nextToken), "next", time.Hour, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextForm, err := client.Get(server.URL + "/r/" + nextToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextFormBody := readResponseBody(t, nextForm)
+	if nextForm.StatusCode != http.StatusOK || !strings.Contains(nextFormBody, "Community Union") {
+		t.Fatalf("new group missing from next intake dropdown: status=%d body=%s", nextForm.StatusCode, nextFormBody)
+	}
+
+	issueForm := cloneValues(form)
+	issueForm.Set("group_name", "Community Union Two")
+	issueForm.Set("phone", "+2348012345682")
+	issueForm.Set("nin", "12345678903")
+	issueForm.Set("vin", "ZZZZZZZZ123456789")
+	issueForm.Set("account_number", "1234567891")
+	issue, issueBody := post(nextToken, issueForm)
+	if issue.StatusCode != http.StatusOK || !strings.Contains(issueBody, "Details received") {
+		t.Fatalf("issue-bearing intake submission: status=%d body=%s", issue.StatusCode, issueBody)
+	}
+	issueSubmissions, err := repository.ListBulkIntakeSubmissions(ctx, merchant.ID, "", nextLink.ID, 10, 0)
+	if err != nil || len(issueSubmissions) != 1 {
+		t.Fatalf("issue-bearing submissions=%d err=%v", len(issueSubmissions), err)
+	}
+	issueSubmission := issueSubmissions[0]
+	if issueSubmission.CleaningStatus != store.IntakeStatusNeedsReview || issueSubmission.DuplicateOf == nil ||
+		issueSubmission.PromotedRecipient != nil || issueSubmission.GroupID == nil || issueSubmission.GroupTitle != "Community Union Two" {
+		t.Fatalf("issue-bearing submission should stay unpromoted for records review: %+v", issueSubmission)
+	}
+	groups, err = repository.ListRecipientGroups(ctx, merchant.ID)
+	if err != nil || len(groups) != 2 {
+		t.Fatalf("second write-in did not add its group: groups=%+v err=%v", groups, err)
 	}
 }
 

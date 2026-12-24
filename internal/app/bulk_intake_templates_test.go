@@ -20,7 +20,7 @@ func TestPublicIntakeTemplateAllowsReportedGroupWithoutConfiguredGroups(t *testi
 		want   string
 	}{
 		{name: "with groups", groups: []store.RecipientGroup{group}, want: group.ID.String()},
-		{name: "without groups", want: `value="other"`},
+		{name: "without groups", want: `name="group_name"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			data := map[string]any{
@@ -38,10 +38,13 @@ func TestPublicIntakeTemplateAllowsReportedGroupWithoutConfiguredGroups(t *testi
 			if !strings.Contains(body, tc.want) {
 				t.Fatalf("rendered form missing %q", tc.want)
 			}
-			for _, required := range []string{`name="group_id"`, `name="group_name"`, "My Association/Cooperative/Group isn't listed", "intake-group-name-field"} {
+			for _, required := range []string{`name="group_id"`, `name="group_name"`, "Enter an Association/Cooperative/Group name if it's not listed", "intake-group-name-field"} {
 				if !strings.Contains(body, required) {
 					t.Fatalf("rendered form missing %q", required)
 				}
+			}
+			if strings.Contains(body, "isn't listed") || strings.Contains(body, `value="other"`) {
+				t.Fatal("public intake form still has a separate not-listed dropdown option")
 			}
 			if strings.Contains(strings.ToLower(body), "recipient") {
 				t.Fatal("public intake form still uses the word recipient")
@@ -63,14 +66,13 @@ func TestParseIntakeGroupChoiceValidatesListedAndReportedNames(t *testing.T) {
 		wantReportedName string
 		wantErrorField   string
 	}{
-		{name: "requires a selection", wantErrorField: "group_id"},
-		{name: "requires a name for not listed", selection: "other", wantErrorField: "group_name"},
-		{name: "trims reported name", selection: "other", reportedName: "  Community Union  ", wantReportedName: "Community Union"},
-		{name: "rejects long reported name", selection: "other", reportedName: strings.Repeat("界", store.IntakeMaxReportedGroupNameLen+1), wantErrorField: "group_name"},
+		{name: "requires a group source", wantErrorField: "group_id"},
+		{name: "accepts write-in with empty selection", reportedName: "  Community Union  ", wantReportedName: "Community Union"},
+		{name: "accepts legacy not-listed value", selection: "other", reportedName: "Community Union", wantReportedName: "Community Union"},
+		{name: "rejects long reported name", reportedName: strings.Repeat("界", store.IntakeMaxReportedGroupNameLen+1), wantErrorField: "group_name"},
 		{name: "accepts listed group", selection: listedID.String(), wantGroupID: listedID},
 		{name: "rejects malformed group id", selection: "not-a-uuid", wantErrorField: "group_id"},
 		{name: "rejects both choices", selection: listedID.String(), reportedName: "Community Union", wantGroupID: listedID, wantReportedName: "Community Union", wantErrorField: "group_id"},
-		{name: "requires not-listed choice for name", reportedName: "Community Union", wantErrorField: "group_id"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := parseIntakeGroupChoice(tc.selection, tc.reportedName)
@@ -87,9 +89,9 @@ func TestParseIntakeGroupChoiceValidatesListedAndReportedNames(t *testing.T) {
 	}
 }
 
-func TestMerchantIntakeReviewDisplaysReportedGroupName(t *testing.T) {
+func TestMerchantIntakeReviewDisplaysCreatedGroupName(t *testing.T) {
 	submission := store.BulkIntakeSubmission{
-		ID: uuid.New(), ReportedGroupName: "Community Union",
+		ID: uuid.New(), GroupTitle: "Community Union",
 		CleaningStatus: store.IntakeStatusNeedsReview, CreatedAt: time.Now(),
 	}
 	data := map[string]any{
@@ -102,10 +104,23 @@ func TestMerchantIntakeReviewDisplaysReportedGroupName(t *testing.T) {
 		t.Fatalf("render intake review: %v", err)
 	}
 	body := output.String()
-	for _, want := range []string{"Reported Association/Cooperative/Group", "Community Union", "not in merchant list; review before promotion"} {
+	for _, want := range []string{"Association/Cooperative/Group", "Community Union", store.IntakeStatusNeedsReview} {
 		if !strings.Contains(body, want) {
 			t.Errorf("intake review missing %q", want)
 		}
+	}
+	submission.CleaningStatus = store.IntakeStatusPromoted
+	data["Submission"] = submission
+	output.Reset()
+	if err := bulkMerchantTemplates(t).ExecuteTemplate(&output, "merchant_intake_review.html", data); err != nil {
+		t.Fatalf("render promoted intake review: %v", err)
+	}
+	body = output.String()
+	if !strings.Contains(body, "remains unverified until the records team verifies it") {
+		t.Fatal("promoted intake did not explain that verification is still required")
+	}
+	if strings.Contains(body, "/promote") || strings.Contains(body, "/reject") {
+		t.Fatal("closed intake submission still exposes review actions")
 	}
 }
 

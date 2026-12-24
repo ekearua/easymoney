@@ -7,13 +7,14 @@
   {{if .Promoted}}<div class="alert success">Submission promoted. The recipient is unverified until the records team verifies it.</div>{{end}}
   {{if .Rejected}}<div class="alert success">Submission rejected.</div>{{end}}
   {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
+  {{if and .Submission (eq .Submission.CleaningStatus "promoted")}}<div class="alert success">Accepted into recipient records. The record remains unverified until the records team verifies it.</div>{{end}}
+  {{if and .Submission (eq .Submission.CleaningStatus "rejected")}}<div class="alert">This submission has been rejected and is closed.</div>{{end}}
   {{if .Submission}}
   <div class="admin-panel">
     <h2>Submission details</h2>
     <dl>
       <div><dt>Phone</dt><dd>{{.Submission.PhoneE164}}</dd></div>
       <div><dt>Association/Cooperative/Group</dt><dd>{{if .Submission.GroupTitle}}{{.Submission.GroupTitle}}{{else}}-{{end}}</dd></div>
-      {{if .Submission.ReportedGroupName}}<div><dt>Reported Association/Cooperative/Group</dt><dd>{{.Submission.ReportedGroupName}} <span class="muted">(not in merchant list; review before promotion)</span></dd></div>{{end}}
       <div><dt>Name</dt><dd>{{if .Submission.DisplayName}}{{.Submission.DisplayName}}{{else}}-{{end}}</dd></div>
       <div><dt>BVN</dt><dd>{{if .Submission.BVN}}{{.Submission.BVN}}{{else}}-{{end}}</dd></div>
       <div><dt>NIN</dt><dd>{{if .Submission.NIN}}{{.Submission.NIN}}{{else}}-{{end}}</dd></div>
@@ -32,7 +33,7 @@
       {{if .Submission.CleaningErrors}}<div><dt>Notes</dt><dd>{{join .Submission.CleaningErrors ", "}}</dd></div>{{end}}
     </dl>
   </div>
-  <div class="admin-panel">
+  {{if and (ne .Submission.CleaningStatus "promoted") (ne .Submission.CleaningStatus "rejected")}}<div class="admin-panel">
     <h2>Promote to recipient record</h2>
     <form method="post" action="/merchant/records/intake-submissions/{{.Submission.ID}}/promote">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
@@ -55,6 +56,7 @@
       <button type="submit">Reject</button>
     </form>
   </div>
+  {{end}}
   {{else}}
   <div class="admin-panel">
     <form method="get" action="/merchant/records/intake-submissions" class="form-grid">
@@ -78,13 +80,12 @@
     </form>
   </div>
   {{if .Submissions}}
-  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Created</th><th>Phone</th><th>Name</th><th>Association/Cooperative/Group</th><th>Reported Association/Cooperative/Group</th><th>Link</th><th>Bank</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Created</th><th>Phone</th><th>Name</th><th>Association/Cooperative/Group</th><th>Link</th><th>Bank</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
   {{range .Submissions}}<tr>
     <td>{{date .CreatedAt}}</td>
     <td>{{.PhoneE164}}</td>
     <td>{{if .DisplayName}}{{.DisplayName}}{{else}}-{{end}}</td>
     <td>{{if .GroupTitle}}{{.GroupTitle}}{{else}}-{{end}}</td>
-    <td>{{if .ReportedGroupName}}{{.ReportedGroupName}}{{else}}-{{end}}</td>
     <td>{{if .LinkLabel}}{{.LinkLabel}}{{else}}-{{end}}</td>
     <td>{{if .BankName}}{{.BankName}}{{else}}-{{end}}</td>
     <td><span class="status {{statusClass .CleaningStatus}}">{{.CleaningStatus}}</span></td>

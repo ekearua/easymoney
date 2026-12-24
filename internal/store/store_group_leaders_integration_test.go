@@ -83,13 +83,8 @@ func TestGroupLeaderInvitesRegistrationAndSessions(t *testing.T) {
 		t.Fatalf("failed registration consumed invite: %v", err)
 	}
 
-	// A duplicate group title under the same merchant fails without consuming.
-	dupTitle := "Duplicate " + uniq[:8]
-	_, err = repository.CreateRecipientGroup(ctx, merchantA.ID, dupTitle)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _, err = repository.RegisterGroupLeader(ctx, token, "Second", dupTitle, "other-"+uniq+"@example.test", "hash")
+	// A group already owned by a leader cannot be claimed by another account.
+	_, _, err = repository.RegisterGroupLeader(ctx, token, "Second", groupTitle, "other-"+uniq+"@example.test", "hash")
 	if !errors.Is(err, ErrGroupLeaderGroupExists) {
 		t.Fatalf("duplicate group err = %v, want group exists", err)
 	}
@@ -97,15 +92,21 @@ func TestGroupLeaderInvitesRegistrationAndSessions(t *testing.T) {
 		t.Fatalf("failed group creation consumed invite: %v", err)
 	}
 
-	// A successful registration consumes the invite and creates one group.
-	leader, group, err := repository.RegisterGroupLeader(ctx, token, "Ada Leader", "Different "+uniq[:8], "alt-"+uniq+"@example.test", "hashed-password")
+	// An existing unowned group from public intake can be claimed by the invited
+	// leader instead of being duplicated or blocking registration.
+	claimTitle := "Different " + uniq[:8]
+	unownedGroup, err := repository.CreateRecipientGroup(ctx, merchantA.ID, claimTitle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leader, group, err := repository.RegisterGroupLeader(ctx, token, "Ada Leader", claimTitle, "alt-"+uniq+"@example.test", "hashed-password")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if leader.MerchantID != merchantA.ID || leader.InviteID == nil || *leader.InviteID != invite.ID || leader.Status != GroupLeaderStatusActive {
 		t.Fatalf("unexpected leader: %+v", leader)
 	}
-	if group.MerchantID != merchantA.ID || group.LeaderName != "Ada Leader" {
+	if group.ID != unownedGroup.ID || group.MerchantID != merchantA.ID || group.LeaderName != "Ada Leader" {
 		t.Fatalf("unexpected group: %+v", group)
 	}
 	owned, err := repository.GroupLeaderGroup(ctx, leader.ID)

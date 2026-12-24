@@ -476,6 +476,20 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 		a.intakeServerError(w, r, "consume intake link", err)
 		return
 	}
+	if sub.CleaningStatus == store.IntakeStatusClean {
+		recipient, promoteErr := a.store.PromoteBulkIntakeSubmission(
+			r.Context(), link.MerchantID, sub.ID, uuid.Nil, "", sub.BankCode, false,
+		)
+		if promoteErr != nil {
+			// The staged row remains available to the records team if automatic
+			// promotion encounters an unexpected persistence failure.
+			a.logger.ErrorContext(ctx, "clean public intake promotion failed", "submission_id", sub.ID, "error", promoteErr)
+		} else {
+			recipientID := recipient.ID
+			sub.CleaningStatus = store.IntakeStatusPromoted
+			sub.PromotedRecipient = &recipientID
+		}
+	}
 	a.auditIntakeSubmission(r, link, sub)
 	a.renderIntakeConfirmation(w, r)
 }
@@ -844,6 +858,8 @@ func parseIntakeGroupChoice(selection, reportedName string) intakeGroupChoice {
 	reportedName = strings.TrimSpace(reportedName)
 	switch selection {
 	case "other":
+		// Accept the old option value from a form that was already open when
+		// this version deployed.
 		if reportedName == "" {
 			return intakeGroupChoice{ErrorField: "group_name", ErrorMessage: "Enter your Association/Cooperative/Group name."}
 		}
@@ -852,19 +868,22 @@ func parseIntakeGroupChoice(selection, reportedName string) intakeGroupChoice {
 		}
 		return intakeGroupChoice{ReportedName: reportedName}
 	case "":
-		if reportedName != "" {
-			return intakeGroupChoice{ErrorField: "group_id", ErrorMessage: "Choose the not-listed option to enter an Association/Cooperative/Group name."}
+		if reportedName == "" {
+			return intakeGroupChoice{ErrorField: "group_id", ErrorMessage: "Select an existing Association/Cooperative/Group or enter a name."}
 		}
-		return intakeGroupChoice{ErrorField: "group_id", ErrorMessage: "Select an Association/Cooperative/Group."}
+		if utf8.RuneCountInString(reportedName) > store.IntakeMaxReportedGroupNameLen {
+			return intakeGroupChoice{ErrorField: "group_name", ErrorMessage: "Association/Cooperative/Group name must be 120 characters or fewer."}
+		}
+		return intakeGroupChoice{ReportedName: reportedName}
 	default:
 		groupID, err := uuid.Parse(selection)
 		if err != nil {
-			return intakeGroupChoice{ErrorField: "group_id", ErrorMessage: "Select a valid Association/Cooperative/Group."}
+			return intakeGroupChoice{ErrorField: "group_id", ErrorMessage: "Select a valid existing Association/Cooperative/Group."}
 		}
 		if reportedName != "" {
 			return intakeGroupChoice{
 				GroupID: groupID, ReportedName: reportedName,
-				ErrorField: "group_id", ErrorMessage: "Choose either a listed name or the not-listed option.",
+				ErrorField: "group_id", ErrorMessage: "Select an existing Association/Cooperative/Group or leave it blank to enter a name.",
 			}
 		}
 		return intakeGroupChoice{GroupID: groupID}
