@@ -31,6 +31,10 @@
           <option value="168">7 days</option>
         </select>
       </label>
+      <label>Custom expiry (UTC)
+        <input type="datetime-local" name="expires_at" min="{{.ExpiryMin}}" max="{{.ExpiryMax}}" data-dp-min-year="{{.ExpiryMinYear}}" data-dp-max-year="{{.ExpiryMaxYear}}">
+        <small class="muted">Optional. Pick an exact UTC date and time; overrides the TTL preset above, up to 7 days ahead.</small>
+      </label>
       <button type="submit">Create link</button>
     </form>
   </div>
@@ -46,5 +50,7 @@
     <td>{{if eq .Status "active"}}<form method="post" action="/merchant/records/intake-links/{{.ID}}/revoke" class="inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button class="link-button">Revoke</button></form>{{else}}-{{end}}</td>
   </tr>{{end}}</tbody></table></div>
   {{else}}<div class="admin-panel"><p class="muted">No intake links yet.</p></div>{{end}}
-</main></div></body></html>
+</main></div>
+<script src="/static/date-picker.js" defer></script>
+</body></html>
 {{end}}

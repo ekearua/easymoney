@@ -475,20 +475,42 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	a.renderIntakeConfirmation(w, r)
 }
 
+const maxIntakeLinkTTL = 7 * 24 * time.Hour
+
+// intakeLinkCustomTTL parses an optional custom UTC expiry date/time from the
+// form. When blank, ok is false and the caller uses the preset TTL instead.
+func intakeLinkCustomTTL(expiresAt string, now time.Time) (time.Duration, bool, error) {
+	expiresAt = strings.TrimSpace(expiresAt)
+	if expiresAt == "" {
+		return 0, false, nil
+	}
+	expiry, err := time.Parse("2006-01-02T15:04", expiresAt)
+	if err != nil {
+		return 0, false, errors.New("Enter a valid custom expiry date and time (UTC).")
+	}
+	if !expiry.After(now) {
+		return 0, false, errors.New("Custom expiry must be in the future (UTC).")
+	}
+	if expiry.After(now.Add(maxIntakeLinkTTL)) {
+		return 0, false, errors.New("Custom expiry cannot be more than 7 days ahead.")
+	}
+	return expiry.Sub(now), true, nil
+}
+
 // intakeLinkTTL parses a per-link TTL from form input, defaulting and clamping.
 func (a *App) intakeLinkTTL(ttl, ttlHours string) time.Duration {
 	dur := a.cfg.BulkIntakeLinkTTL
 	if dur <= 0 {
 		dur = 24 * time.Hour
 	}
-	if dur > 7*24*time.Hour {
-		dur = 7 * 24 * time.Hour
+	if dur > maxIntakeLinkTTL {
+		dur = maxIntakeLinkTTL
 	}
 	if h := strings.TrimSpace(ttlHours); h != "" {
 		if hours, err := strconv.Atoi(h); err == nil && hours > 0 {
 			dur = time.Duration(hours) * time.Hour
-			if dur > 7*24*time.Hour {
-				dur = 7 * 24 * time.Hour
+			if dur > maxIntakeLinkTTL {
+				dur = maxIntakeLinkTTL
 			}
 			if dur <= 0 {
 				dur = 24 * time.Hour
@@ -501,15 +523,15 @@ func (a *App) intakeLinkTTL(ttl, ttlHours string) time.Duration {
 		return dur
 	}
 	if d, err := time.ParseDuration(ttl); err == nil && d > 0 {
-		if d > 7*24*time.Hour {
-			d = 7 * 24 * time.Hour
+		if d > maxIntakeLinkTTL {
+			d = maxIntakeLinkTTL
 		}
 		return d
 	}
 	if hours, err := strconv.Atoi(ttl); err == nil && hours > 0 {
 		d := time.Duration(hours) * time.Hour
-		if d > 7*24*time.Hour {
-			d = 7 * 24 * time.Hour
+		if d > maxIntakeLinkTTL {
+			d = maxIntakeLinkTTL
 		}
 		return d
 	}
@@ -532,8 +554,13 @@ func (a *App) merchantIntakeLinks(w http.ResponseWriter, r *http.Request) {
 		// Clear the one-time cookie.
 		http.SetCookie(w, &http.Cookie{Name: "intake_created_url", Value: "", Path: "/merchant/records/intake-links", MaxAge: -1, HttpOnly: true, Secure: a.cfg.Environment == "production", SameSite: http.SameSiteStrictMode})
 	}
+	now := time.Now().UTC()
 	a.renderMerchant(w, "merchant_intake_links.html", r, "Recipient intake links", map[string]any{
-		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+		"GeneratedAtLabel": now.Format("2 Jan 2006 15:04 UTC"),
+		"ExpiryMin":        now.Add(time.Minute).Format("2006-01-02T15:04"),
+		"ExpiryMax":        now.Add(maxIntakeLinkTTL).Format("2006-01-02T15:04"),
+		"ExpiryMinYear":    now.Year(),
+		"ExpiryMaxYear":    now.Add(maxIntakeLinkTTL).Year(),
 		"Links":            links,
 		"CreatedURL":       createdURL,
 		"Revoked":          r.URL.Query().Get("revoked") == "1",
@@ -551,6 +578,12 @@ func (a *App) merchantIntakeLinkCreate(w http.ResponseWriter, r *http.Request) {
 	memberID := merchantMemberIDFromContext(r.Context())
 	label := strings.TrimSpace(r.FormValue("label"))
 	ttl := a.intakeLinkTTL(r.FormValue("ttl"), r.FormValue("ttl_hours"))
+	if customTTL, ok, err := intakeLinkCustomTTL(r.FormValue("expires_at"), time.Now().UTC()); err != nil {
+		http.Redirect(w, r, "/merchant/records/intake-links?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	} else if ok {
+		ttl = customTTL
+	}
 	maxSubmissions := 1
 	if raw := strings.TrimSpace(r.FormValue("max_submissions")); raw != "" {
 		if strings.EqualFold(raw, "unlimited") {
