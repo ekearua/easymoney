@@ -858,7 +858,7 @@ func Load() (Config, error) {
 	if cfg.BulkIntakeLinkTTL <= 0 {
 		cfg.BulkIntakeLinkTTL = 24 * time.Hour
 	}
-	if maxIntakeTTL := 7 * 24 * time.Hour; cfg.BulkIntakeLinkTTL > maxIntakeTTL {
+	if maxIntakeTTL := 28 * 24 * time.Hour; cfg.BulkIntakeLinkTTL > maxIntakeTTL {
 		cfg.BulkIntakeLinkTTL = maxIntakeTTL
 	}
 	if cfg.BulkIntakeRetention <= 0 {

@@ -18,11 +18,11 @@ func TestIntakeLinkCustomTTL(t *testing.T) {
 	}{
 		{name: "blank uses preset", input: "", wantOK: false},
 		{name: "valid custom expiry", input: "2026-12-25T16:30", want: 30*time.Hour + 30*time.Minute, wantOK: true},
-		{name: "maximum seven days", input: "2026-12-31T10:00", want: 7 * 24 * time.Hour, wantOK: true},
+		{name: "maximum four weeks", input: "2027-01-21T10:00", want: 28 * 24 * time.Hour, wantOK: true},
 		{name: "malformed value", input: "tomorrow", wantErr: true},
 		{name: "past expiry", input: "2026-12-24T09:59", wantErr: true},
 		{name: "current minute", input: "2026-12-24T10:00", wantErr: true},
-		{name: "beyond seven days", input: "2026-12-31T10:01", wantErr: true},
+		{name: "beyond four weeks", input: "2027-01-21T10:01", wantErr: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -45,8 +45,8 @@ func TestMerchantIntakeLinksTemplateRendersCustomExpiryPicker(t *testing.T) {
 		"Title": "Recipient intake links", "AppName": "Test", "CSRF": "csrf-token",
 		"Role": "owner", "BulkEnabled": true, "Path": "/merchant/records/intake-links",
 		"GeneratedAtLabel": "24 Dec 2026 10:00 UTC",
-		"ExpiryMin":        "2026-12-24T10:01", "ExpiryMax": "2026-12-31T10:00",
-		"ExpiryMinYear": 2026, "ExpiryMaxYear": 2026,
+		"ExpiryMin":        "2026-12-24T10:01", "ExpiryMax": "2027-01-21T10:00",
+		"ExpiryMinYear": 2026, "ExpiryMaxYear": 2027,
 		"Links": []any{}, "CreatedURL": "", "Revoked": false, "Error": "",
 	}
 	var output bytes.Buffer
@@ -56,7 +56,7 @@ func TestMerchantIntakeLinksTemplateRendersCustomExpiryPicker(t *testing.T) {
 	body := output.String()
 	for _, want := range []string{
 		`type="datetime-local"`, `name="expires_at"`,
-		`data-dp-min-year="2026"`, `data-dp-max-year="2026"`,
+		`data-dp-min-year="2026"`, `data-dp-max-year="2027"`,
 		`/static/date-picker.js`,
 	} {
 		if !strings.Contains(body, want) {

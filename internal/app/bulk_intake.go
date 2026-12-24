@@ -475,7 +475,7 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	a.renderIntakeConfirmation(w, r)
 }
 
-const maxIntakeLinkTTL = 7 * 24 * time.Hour
+const maxIntakeLinkTTL = 28 * 24 * time.Hour
 
 // intakeLinkCustomTTL parses an optional custom UTC expiry date/time from the
 // form. When blank, ok is false and the caller uses the preset TTL instead.
@@ -492,7 +492,7 @@ func intakeLinkCustomTTL(expiresAt string, now time.Time) (time.Duration, bool, 
 		return 0, false, errors.New("Custom expiry must be in the future (UTC).")
 	}
 	if expiry.After(now.Add(maxIntakeLinkTTL)) {
-		return 0, false, errors.New("Custom expiry cannot be more than 7 days ahead.")
+		return 0, false, errors.New("Custom expiry cannot be more than 4 weeks ahead.")
 	}
 	return expiry.Sub(now), true, nil
 }

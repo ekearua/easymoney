@@ -29,11 +29,12 @@
           <option value="48">48 hours</option>
           <option value="72">72 hours</option>
           <option value="168">7 days</option>
+          <option value="672">4 weeks</option>
         </select>
       </label>
       <label>Custom expiry (UTC)
         <input type="datetime-local" name="expires_at" min="{{.ExpiryMin}}" max="{{.ExpiryMax}}" data-dp-min-year="{{.ExpiryMinYear}}" data-dp-max-year="{{.ExpiryMaxYear}}">
-        <small class="muted">Optional. Pick an exact UTC date and time; overrides the TTL preset above, up to 7 days ahead.</small>
+        <small class="muted">Optional. Pick an exact UTC date and time; overrides the TTL preset above, up to 4 weeks ahead.</small>
       </label>
       <button type="submit">Create link</button>
     </form>
