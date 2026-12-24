@@ -1,4 +1,4 @@
-﻿{{define "nav"}}
+{{define "nav"}}
 <div class="admin-layout" data-admin-layout>
   <header class="admin-mobile-header">
     <button class="admin-hamburger" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="admin-sidebar" data-admin-menu-open>
@@ -21,11 +21,11 @@
           {{if .AdminRole}}<span class="admin-sidebar-role">{{.AdminRole}}</span>{{end}}
         </div>
       </a>
-      <button class="admin-sidebar-close" type="button" aria-label="Close navigation" data-admin-menu-close>Ã—</button>
+      <button class="admin-sidebar-close" type="button" aria-label="Close navigation" data-admin-menu-close>&times;</button>
     </div>
     <nav class="admin-sidebar-nav" aria-label="Admin sections" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML">
       <details class="sidebar-section" data-sidebar-section="overview" open>
-        <summary class="sidebar-section-header">Overview <span class="sidebar-chevron" aria-hidden="true">âŒ„</span></summary>
+        <summary class="sidebar-section-header">Overview <span class="sidebar-chevron" aria-hidden="true">&#9662;</span></summary>
         <a class="sidebar-link{{if or (eq .Path "/admin/metrics") (eq .Path "/admin")}} active{{end}}"{{if or (eq .Path "/admin/metrics") (eq .Path "/admin")}} aria-current="page"{{end}} href="/admin/metrics">Metrics</a>
         <a class="sidebar-link{{if or (eq .Path "/admin/bulk-metrics") (eq .Path "/admin/bulk-tracking")}} active{{end}}" data-nav-alias="/admin/bulk-tracking" href="/admin/bulk-metrics">Bulk Metrics</a>
         <a class="sidebar-link{{if eq .Path "/admin/analytics"}} active{{end}}" href="/admin/analytics">Analytics</a>
@@ -33,7 +33,7 @@
         <a class="sidebar-link{{if eq .Path "/admin/media-report"}} active{{end}}" href="/admin/media-report">Media report</a>
       </details>
       <details class="sidebar-section" data-sidebar-section="users" open>
-        <summary class="sidebar-section-header">Users &amp; Merchants <span class="sidebar-chevron" aria-hidden="true">âŒ„</span></summary>
+        <summary class="sidebar-section-header">Users &amp; Merchants <span class="sidebar-chevron" aria-hidden="true">&#9662;</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/users"}} active{{end}}" href="/admin/users">Users</a>
         <a class="sidebar-link{{if eq .Path "/admin/merchants"}} active{{end}}" href="/admin/merchants">Merchants</a>
         <a class="sidebar-link{{if eq .Path "/admin/merchants/new"}} active{{end}}" href="/admin/merchants/new">Create merchant</a>
@@ -44,7 +44,7 @@
         {{end}}
       </details>
       <details class="sidebar-section" data-sidebar-section="finance" open>
-        <summary class="sidebar-section-header">Payments &amp; Finance <span class="sidebar-chevron" aria-hidden="true">âŒ„</span></summary>
+        <summary class="sidebar-section-header">Payments &amp; Finance <span class="sidebar-chevron" aria-hidden="true">&#9662;</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/payments"}} active{{end}}" href="/admin/payments">Payments</a>
         <a class="sidebar-link{{if eq .Path "/admin/data-orders"}} active{{end}}" href="/admin/data-orders">Data orders</a>
         <a class="sidebar-link{{if eq .Path "/admin/thrift"}} active{{end}}" href="/admin/thrift">Thrift</a>
@@ -56,7 +56,7 @@
       </details>
       {{if or (eq .AdminRole "admin") (eq .AdminRole "compliance")}}
       <details class="sidebar-section" data-sidebar-section="compliance" open>
-        <summary class="sidebar-section-header">Compliance &amp; KYC <span class="sidebar-chevron" aria-hidden="true">âŒ„</span></summary>
+        <summary class="sidebar-section-header">Compliance &amp; KYC <span class="sidebar-chevron" aria-hidden="true">&#9662;</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/kyc"}} active{{end}}" href="/admin/kyc">KYC</a>
         <a class="sidebar-link{{if eq .Path "/admin/kyb"}} active{{end}}" href="/admin/kyb">KYB &amp; limits</a>
         <a class="sidebar-link{{if eq .Path "/admin/reports"}} active{{end}}" href="/admin/reports">Reports</a>
@@ -65,7 +65,7 @@
         <a class="sidebar-link{{if eq .Path "/admin/onboarding-reminders"}} active{{end}}" href="/admin/onboarding-reminders">Onboarding reminders</a>
       </details>
       <details class="sidebar-section" data-sidebar-section="risk" open>
-        <summary class="sidebar-section-header">Risk &amp; Fraud <span class="sidebar-chevron" aria-hidden="true">âŒ„</span></summary>
+        <summary class="sidebar-section-header">Risk &amp; Fraud <span class="sidebar-chevron" aria-hidden="true">&#9662;</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/fraud"}} active{{end}}" href="/admin/fraud">Fraud</a>
         <a class="sidebar-link{{if eq .Path "/admin/network"}} active{{end}}" href="/admin/network">Trust network</a>
         <a class="sidebar-link{{if eq .Path "/admin/internal-watchlist"}} active{{end}}" href="/admin/internal-watchlist">Internal watchlist</a>
@@ -74,7 +74,7 @@
         <a class="sidebar-link{{if eq .Path "/admin/chat-guard"}} active{{end}}" href="/admin/chat-guard">Chat guard</a>
       </details>
       <details class="sidebar-section" data-sidebar-section="operations" open>
-        <summary class="sidebar-section-header">Operations &amp; Monitoring <span class="sidebar-chevron" aria-hidden="true">âŒ„</span></summary>
+        <summary class="sidebar-section-header">Operations &amp; Monitoring <span class="sidebar-chevron" aria-hidden="true">&#9662;</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/audit"}} active{{end}}" href="/admin/audit">Audit</a>
         <a class="sidebar-link{{if eq .Path "/admin/siem"}} active{{end}}" href="/admin/siem">SIEM</a>
         <a class="sidebar-link{{if eq .Path "/admin/data-subjects"}} active{{end}}" href="/admin/data-subjects">Data subjects</a>
@@ -84,14 +84,14 @@
       {{end}}
       {{if or (eq .AdminRole "admin") (eq .AdminRole "compliance")}}
       <details class="sidebar-section" data-sidebar-section="marketplace" open>
-        <summary class="sidebar-section-header">Marketplace <span class="sidebar-chevron" aria-hidden="true">�O,</span></summary>
+        <summary class="sidebar-section-header">Marketplace <span class="sidebar-chevron" aria-hidden="true">&#9662;</span></summary>
         <a class="sidebar-link{{if and .Path (hasPrefix .Path "/admin/marketplace/products")}} active{{end}}" href="/admin/marketplace/products">Product approvals</a>
         <a class="sidebar-link{{if and .Path (hasPrefix .Path "/admin/marketplace/merchants")}} active{{end}}" href="/admin/marketplace/merchants">Marketplace placement</a>
       </details>
       {{end}}
       {{if eq .AdminRole "admin"}}
       <details class="sidebar-section" data-sidebar-section="system" open>
-        <summary class="sidebar-section-header">System <span class="sidebar-chevron" aria-hidden="true">âŒ„</span></summary>
+        <summary class="sidebar-section-header">System <span class="sidebar-chevron" aria-hidden="true">&#9662;</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/scanning"}} active{{end}}" href="/admin/scanning">Scanning</a>
         <a class="sidebar-link{{if eq .Path "/admin/webhooks"}} active{{end}}" href="/admin/webhooks">Webhooks</a>
         <a class="sidebar-link{{if eq .Path "/admin/dead-letter"}} active{{end}}" href="/admin/dead-letter">Dead-letter</a>
@@ -99,7 +99,7 @@
       </details>
       {{end}}
       <details class="sidebar-section" data-sidebar-section="account" open>
-        <summary class="sidebar-section-header">Account <span class="sidebar-chevron" aria-hidden="true">âŒ„</span></summary>
+        <summary class="sidebar-section-header">Account <span class="sidebar-chevron" aria-hidden="true">&#9662;</span></summary>
         <a class="sidebar-link{{if eq .Path "/admin/security"}} active{{end}}" href="/admin/security">Security</a>
       </details>
     </nav>
