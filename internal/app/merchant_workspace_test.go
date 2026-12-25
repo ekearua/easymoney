@@ -199,6 +199,10 @@ func TestMerchantWorkspaceSelectionIsolatesIntakeLinks(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(body, beta.Name) || strings.Contains(body, alpha.Name) {
 		t.Fatalf("beta slugged public link rendered the wrong merchant title: status=%d", status)
 	}
+	status, body = get(betaClient, "/r/"+beta.Slug+"/"+linkBeta.PublicSlug)
+	if status != http.StatusOK || !strings.Contains(body, beta.Name) || strings.Contains(body, alpha.Name) {
+		t.Fatalf("beta open campaign link rendered the wrong merchant title: status=%d", status)
+	}
 	status, body = get(betaClient, "/merchant/records/intake-links")
 	if status != http.StatusOK {
 		t.Fatalf("beta intake-link management page: status=%d", status)
@@ -216,7 +220,7 @@ func TestMerchantWorkspaceSelectionIsolatesIntakeLinks(t *testing.T) {
 	csrf := body[csrfStart : csrfStart+csrfEnd]
 	createLinkResponse, createLinkBody := post(betaClient, "/merchant/records/intake-links", url.Values{
 		"csrf_token": {csrf}, "label": {"Spring Campaign"},
-		"max_submissions": {"1"}, "ttl_hours": {"24"},
+		"ttl_hours": {"24"},
 	})
 	if createLinkResponse.StatusCode != http.StatusSeeOther {
 		t.Fatalf("create intake link = %d (%s), want redirect", createLinkResponse.StatusCode, createLinkBody)
@@ -235,10 +239,33 @@ func TestMerchantWorkspaceSelectionIsolatesIntakeLinks(t *testing.T) {
 	if createdLink.ID == uuid.Nil {
 		t.Fatal("merchant link creation did not persist its labeled link")
 	}
+	if createdLink.MaxSubmissions != 0 {
+		t.Fatalf("open campaign default uses = %d, want unlimited (0)", createdLink.MaxSubmissions)
+	}
 	status, body = get(betaClient, "/merchant/records/intake-links")
-	wantPublicURL := "https://example.test" + intakePublicLinkPath(beta.Slug, createdLink.Label, createdLink.ID)
-	if status != http.StatusOK || !strings.Contains(body, wantPublicURL) || strings.Contains(body, createdLink.TokenPrefix) {
+	wantPublicURL := "https://example.test" + intakePublicLinkPath(beta.Slug, createdLink.PublicSlug)
+	if status != http.StatusOK || !strings.Contains(body, wantPublicURL) || createdLink.TokenPrefix != "" {
 		t.Fatalf("created link URL = %q, page status=%d; want slugged ID URL and no token prefix", wantPublicURL, status)
+	}
+	status, body = get(betaClient, intakePublicLinkPath(beta.Slug, createdLink.PublicSlug))
+	if status != http.StatusOK || !strings.Contains(body, beta.Name) {
+		t.Fatalf("newly-created open campaign URL did not load: status=%d", status)
+	}
+	collisionToken, err := randomToken(32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	collisionLink, err := repository.CreateBulkIntakeLink(ctx, beta.ID, uuid.Nil,
+		"Spring-Campaign", store.HashBulkIntakeToken(collisionToken), collisionToken[:8], time.Hour, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if collisionLink.PublicSlug == createdLink.PublicSlug {
+		t.Fatalf("colliding campaign titles received the same public slug %q", createdLink.PublicSlug)
+	}
+	status, body = get(betaClient, intakePublicLinkPath(beta.Slug, collisionLink.PublicSlug))
+	if status != http.StatusOK || !strings.Contains(body, beta.Name) {
+		t.Fatalf("collision-resolved open campaign link failed: status=%d", status)
 	}
 
 	// The overlapping email explicitly chooses its owner workspace.
@@ -254,6 +281,10 @@ func TestMerchantWorkspaceSelectionIsolatesIntakeLinks(t *testing.T) {
 	status, body = get(alphaClient, "/r/"+alpha.Slug+"/"+linkAlpha.Label+"/"+linkAlpha.ID.String())
 	if status != http.StatusOK || !strings.Contains(body, alpha.Name) || strings.Contains(body, beta.Name) {
 		t.Fatalf("alpha slugged public link rendered the wrong merchant title: status=%d", status)
+	}
+	status, body = get(alphaClient, "/r/"+alpha.Slug+"/"+linkAlpha.PublicSlug)
+	if status != http.StatusOK || !strings.Contains(body, alpha.Name) || strings.Contains(body, beta.Name) {
+		t.Fatalf("alpha open campaign link rendered the wrong merchant title: status=%d", status)
 	}
 	status, body = get(alphaClient, "/merchant/payables")
 	if status != http.StatusOK || !strings.Contains(body, "Workspace:") || !strings.Contains(body, alpha.Name) {

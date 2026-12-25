@@ -76,10 +76,9 @@ func TestMerchantIntakeLinksTemplateRendersCustomExpiryPicker(t *testing.T) {
 	}
 }
 
-func TestIntakePublicLinkPathUsesMerchantAndTitleSlugsAndLinkID(t *testing.T) {
-	linkID := uuid.MustParse("4c60893f-928e-45c8-81fd-2f554ab423e7")
-	got := intakePublicLinkPath("lagos-lunchbox", "Ward 3 campaign", linkID)
-	want := "/r/lagos-lunchbox/ward-3-campaign/4c60893f-928e-45c8-81fd-2f554ab423e7"
+func TestIntakePublicLinkPathUsesMerchantAndTitleSlugs(t *testing.T) {
+	got := intakePublicLinkPath("lagos-lunchbox", "ward-3-campaign")
+	want := "/r/lagos-lunchbox/ward-3-campaign"
 	if got != want {
 		t.Fatalf("intake URL path = %q, want %q", got, want)
 	}

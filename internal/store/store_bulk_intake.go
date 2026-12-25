@@ -83,11 +83,12 @@ func HashBulkIntakeToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// BulkIntakeLink is one merchant-generated recipient intake capability link.
+// BulkIntakeLink is one merchant-owned public intake campaign.
 type BulkIntakeLink struct {
 	ID              uuid.UUID
 	MerchantID      uuid.UUID
 	Label           string
+	PublicSlug      string
 	TokenPrefix     string
 	Status          string
 	MaxSubmissions  int
@@ -167,19 +168,18 @@ type BulkIntakeSubmission struct {
 	UpdatedAt         time.Time
 }
 
-const intakeLinkColumns = `id, merchant_id, label, token_prefix, status, max_submissions,
+const intakeLinkColumns = `id, merchant_id, label, COALESCE(public_slug,''), token_prefix, status, max_submissions,
 	submission_count, expires_at, consumed_at, revoked_at, created_at`
 
 func scanIntakeLink(row pgx.Row) (BulkIntakeLink, error) {
 	var l BulkIntakeLink
-	err := row.Scan(&l.ID, &l.MerchantID, &l.Label, &l.TokenPrefix, &l.Status,
+	err := row.Scan(&l.ID, &l.MerchantID, &l.Label, &l.PublicSlug, &l.TokenPrefix, &l.Status,
 		&l.MaxSubmissions, &l.SubmissionCount, &l.ExpiresAt, &l.ConsumedAt,
 		&l.RevokedAt, &l.CreatedAt)
 	return l, err
 }
 
-// CreateBulkIntakeLink stores a link and retains its token hash for legacy URLs.
-// Current public URLs use the link UUID with merchant and title slugs.
+// CreateBulkIntakeLink stores a merchant-unique campaign slug and optional legacy token hash.
 func (s *Store) CreateBulkIntakeLink(ctx context.Context, merchantID, memberID uuid.UUID, label, tokenHash, tokenPrefix string, ttl time.Duration, maxSubmissions int) (BulkIntakeLink, error) {
 	if ttl <= 0 {
 		return BulkIntakeLink{}, errors.New("link TTL must be positive")
@@ -194,13 +194,35 @@ func (s *Store) CreateBulkIntakeLink(ctx context.Context, merchantID, memberID u
 	if memberID != uuid.Nil {
 		member = memberID
 	}
-	row := s.pool.QueryRow(ctx, `
-		INSERT INTO bulk_intake_links(merchant_id, created_by, created_by_member, token_hash,
-			token_prefix, label, status, max_submissions, expires_at)
-		VALUES($1,$2,$3,$4,$5,$6,'active',$7, now() + ($8 * interval '1 millisecond'))
-		RETURNING `+intakeLinkColumns,
-		merchantID, member, member, tokenHash, tokenPrefix, truncateBulkText(label), maxSubmissions, ttl.Milliseconds())
-	return scanIntakeLink(row)
+	var tokenHashValue any
+	if strings.TrimSpace(tokenHash) != "" {
+		tokenHashValue = tokenHash
+	}
+	label = truncateBulkText(label)
+	baseSlug := slugify(label)
+	if baseSlug == "" {
+		baseSlug = "intake"
+	}
+	for suffix := 1; suffix <= 100000; suffix++ {
+		publicSlug := baseSlug
+		if suffix > 1 {
+			publicSlug = fmt.Sprintf("%s-%d", baseSlug, suffix)
+		}
+		row := s.pool.QueryRow(ctx, `
+			INSERT INTO bulk_intake_links(merchant_id, created_by, created_by_member, public_slug,
+				token_hash, token_prefix, label, status, max_submissions, expires_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,'active',$8, now() + ($9 * interval '1 millisecond'))
+			ON CONFLICT (merchant_id, public_slug) DO NOTHING
+			RETURNING `+intakeLinkColumns,
+			merchantID, member, member, publicSlug, tokenHashValue, tokenPrefix, label,
+			maxSubmissions, ttl.Milliseconds())
+		link, err := scanIntakeLink(row)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		return link, err
+	}
+	return BulkIntakeLink{}, errors.New("could not allocate unique intake campaign slug")
 }
 
 // BulkIntakeLinkByTokenHash returns an active, unexpired link for a token
@@ -228,6 +250,27 @@ func (s *Store) BulkIntakeLinkByID(ctx context.Context, id uuid.UUID) (BulkIntak
 		FROM bulk_intake_links
 		WHERE id=$1 AND status='active' AND expires_at > now()
 		  AND (max_submissions = 0 OR submission_count < max_submissions)`, id)
+	link, err := scanIntakeLink(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return BulkIntakeLink{}, false, nil
+	}
+	if err != nil {
+		return BulkIntakeLink{}, false, err
+	}
+	return link, true, nil
+}
+
+// BulkIntakeLinkByPublicSlug resolves an active campaign URL within a merchant.
+func (s *Store) BulkIntakeLinkByPublicSlug(ctx context.Context, merchantSlug, publicSlug string) (BulkIntakeLink, bool, error) {
+	row := s.pool.QueryRow(ctx, `
+		SELECT l.id, l.merchant_id, l.label, l.public_slug, l.token_prefix, l.status,
+		       l.max_submissions, l.submission_count, l.expires_at, l.consumed_at,
+		       l.revoked_at, l.created_at
+		FROM bulk_intake_links l
+		JOIN merchants m ON m.id=l.merchant_id
+		WHERE m.slug=$1 AND l.public_slug=$2 AND l.status='active' AND l.expires_at > now()
+		  AND (l.max_submissions = 0 OR l.submission_count < l.max_submissions)`,
+		strings.TrimSpace(merchantSlug), strings.TrimSpace(publicSlug))
 	link, err := scanIntakeLink(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BulkIntakeLink{}, false, nil

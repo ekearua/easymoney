@@ -42,12 +42,7 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	token, err := randomToken(32)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tokenHash := store.HashBulkIntakeToken(token)
-	link, err := repository.CreateBulkIntakeLink(ctx, merchant.ID, uuid.Nil, "reported group", tokenHash, "reported", time.Hour, 1)
+	link, err := repository.CreateBulkIntakeLink(ctx, merchant.ID, uuid.Nil, "reported group", "", "", time.Hour, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +59,7 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := server.Client()
 
-	formPath := "/r/" + merchant.Slug + "/reported-group/" + link.ID.String()
+	formPath := "/r/" + merchant.Slug + "/" + link.PublicSlug
 	formPage, err := client.Get(server.URL + formPath)
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +103,7 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 	if missingName.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(missingNameBody, "Select an existing Association/Cooperative/Group or enter a name.") {
 		t.Fatalf("missing write-in name: status=%d body=%s", missingName.StatusCode, missingNameBody)
 	}
-	stillActive, active, err := repository.BulkIntakeLinkByTokenHash(ctx, tokenHash)
+	stillActive, active, err := repository.BulkIntakeLinkByID(ctx, link.ID)
 	if err != nil || !active || stillActive.SubmissionCount != 0 {
 		t.Fatalf("invalid write-in consumed link: link=%+v active=%v err=%v", stillActive, active, err)
 	}

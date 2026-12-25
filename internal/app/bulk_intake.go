@@ -206,9 +206,11 @@ func (a *App) renderIntakeUnavailable(w http.ResponseWriter, r *http.Request) {
 }
 
 type intakeLinkReference struct {
-	ID        uuid.UUID
-	KeyHash   string
-	ActionURL string
+	ID           uuid.UUID
+	MerchantSlug string
+	PublicSlug   string
+	KeyHash      string
+	ActionURL    string
 }
 
 func intakeLinkReferenceFromRequest(r *http.Request) (intakeLinkReference, bool) {
@@ -221,14 +223,29 @@ func intakeLinkReferenceFromRequest(r *http.Request) (intakeLinkReference, bool)
 			ActionURL: "/r/" + token,
 		}, true
 	}
-	id, err := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
-	if err != nil {
+	if rawID := strings.TrimSpace(chi.URLParam(r, "id")); rawID != "" {
+		id, err := uuid.Parse(rawID)
+		if err != nil {
+			return intakeLinkReference{}, false
+		}
+		return intakeLinkReference{
+			ID:           id,
+			MerchantSlug: strings.TrimSpace(chi.URLParam(r, "merchantSlug")),
+			PublicSlug:   strings.TrimSpace(chi.URLParam(r, "intakeSlug")),
+			KeyHash:      store.HashBulkIntakeToken(id.String()),
+			ActionURL:    r.URL.EscapedPath(),
+		}, true
+	}
+	merchantSlug := strings.TrimSpace(chi.URLParam(r, "merchantSlug"))
+	publicSlug := strings.TrimSpace(chi.URLParam(r, "publicSlug"))
+	if merchantSlug == "" || publicSlug == "" {
 		return intakeLinkReference{}, false
 	}
 	return intakeLinkReference{
-		ID:        id,
-		KeyHash:   store.HashBulkIntakeToken(id.String()),
-		ActionURL: r.URL.EscapedPath(),
+		MerchantSlug: merchantSlug,
+		PublicSlug:   publicSlug,
+		KeyHash:      store.HashBulkIntakeToken(merchantSlug + "/" + publicSlug),
+		ActionURL:    r.URL.EscapedPath(),
 	}, true
 }
 
@@ -257,18 +274,20 @@ func intakeTitleSlug(label string) string {
 	return slug
 }
 
-func intakePublicLinkPath(merchantSlug, label string, id uuid.UUID) string {
-	return "/r/" + url.PathEscape(merchantSlug) + "/" +
-		url.PathEscape(intakeTitleSlug(label)) + "/" + id.String()
+func intakePublicLinkPath(merchantSlug, publicSlug string) string {
+	return "/r/" + url.PathEscape(merchantSlug) + "/" + url.PathEscape(publicSlug)
 }
 
 func (a *App) resolveIntakeLink(ctx context.Context, r *http.Request, reference intakeLinkReference) (store.BulkIntakeLink, store.Merchant, bool, error) {
 	var link store.BulkIntakeLink
 	var ok bool
 	var err error
-	if reference.ID != uuid.Nil {
+	switch {
+	case reference.ID != uuid.Nil:
 		link, ok, err = a.store.BulkIntakeLinkByID(ctx, reference.ID)
-	} else {
+	case reference.PublicSlug != "":
+		link, ok, err = a.store.BulkIntakeLinkByPublicSlug(ctx, reference.MerchantSlug, reference.PublicSlug)
+	default:
 		link, ok, err = a.store.BulkIntakeLinkByTokenHash(ctx, reference.KeyHash)
 	}
 	if err != nil || !ok {
@@ -278,7 +297,7 @@ func (a *App) resolveIntakeLink(ctx context.Context, r *http.Request, reference 
 	if err != nil {
 		return store.BulkIntakeLink{}, store.Merchant{}, false, err
 	}
-	if reference.ID != uuid.Nil && (chi.URLParam(r, "merchantSlug") != merchant.Slug ||
+	if reference.ID != uuid.Nil && (reference.MerchantSlug != merchant.Slug ||
 		chi.URLParam(r, "intakeSlug") != intakeTitleSlug(link.Label)) {
 		return store.BulkIntakeLink{}, store.Merchant{}, false, nil
 	}
@@ -532,8 +551,8 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	input.CleaningErrors = bankNotes
 
 	var sub store.BulkIntakeSubmission
-	if reference.ID != uuid.Nil {
-		sub, err = a.store.ConsumeBulkIntakeLinkByID(ctx, reference.ID, input)
+	if reference.ID != uuid.Nil || reference.PublicSlug != "" {
+		sub, err = a.store.ConsumeBulkIntakeLinkByID(ctx, link.ID, input)
 	} else {
 		sub, err = a.store.ConsumeBulkIntakeLink(ctx, reference.KeyHash, input)
 	}
@@ -676,7 +695,7 @@ func (a *App) merchantIntakeLinks(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// merchantIntakeLinkCreate mints a new single-use capability link.
+// merchantIntakeLinkCreate mints a public campaign link with a merchant-unique slug.
 func (a *App) merchantIntakeLinkCreate(w http.ResponseWriter, r *http.Request) {
 	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
 		http.Error(w, "invalid CSRF token", http.StatusForbidden)
@@ -698,7 +717,7 @@ func (a *App) merchantIntakeLinkCreate(w http.ResponseWriter, r *http.Request) {
 	} else if ok {
 		ttl = customTTL
 	}
-	maxSubmissions := 1
+	maxSubmissions := 0
 	if raw := strings.TrimSpace(r.FormValue("max_submissions")); raw != "" {
 		if strings.EqualFold(raw, "unlimited") {
 			maxSubmissions = 0
@@ -721,17 +740,7 @@ func (a *App) merchantIntakeLinkCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	token, err := randomToken(32)
-	if err != nil {
-		http.Error(w, "could not create link", http.StatusInternalServerError)
-		return
-	}
-	tokenHash := store.HashBulkIntakeToken(token)
-	prefix := token
-	if len(prefix) > 8 {
-		prefix = prefix[:8]
-	}
-	link, err := a.store.CreateBulkIntakeLink(r.Context(), merchantID, memberID, label, tokenHash, prefix, ttl, maxSubmissions)
+	link, err := a.store.CreateBulkIntakeLink(r.Context(), merchantID, memberID, label, "", "", ttl, maxSubmissions)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			http.Redirect(w, r, "/merchant/records/intake-links?error=An+intake+link+with+that+title+already+exists", http.StatusSeeOther)
@@ -741,7 +750,7 @@ func (a *App) merchantIntakeLinkCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	base := a.intakePublicBaseURL(r)
-	createdURL := base + intakePublicLinkPath(merchant.Slug, link.Label, link.ID)
+	createdURL := base + intakePublicLinkPath(merchant.Slug, link.PublicSlug)
 	a.audit(r, "merchant.records.intake_link_created", "bulk_intake_link", link.ID.String(), map[string]any{
 		"label":      label,
 		"expires_at": link.ExpiresAt.UTC().Format(time.RFC3339),
