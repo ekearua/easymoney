@@ -141,7 +141,7 @@ func (a *App) intakeServerError(w http.ResponseWriter, r *http.Request, op strin
 	http.Error(w, "Something went wrong. Please try again later. Request ID: "+reqID, http.StatusInternalServerError)
 }
 
-func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token string, values map[string]string, fieldErrors map[string]string, banks []store.Bank, groups []store.RecipientGroup, states []string, lgasByState map[string][]string, status int) {
+func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token string, merchantName string, values map[string]string, fieldErrors map[string]string, banks []store.Bank, groups []store.RecipientGroup, states []string, lgasByState map[string][]string, status int) {
 	setIntakePublicHeaders(w)
 	if values == nil {
 		values = map[string]string{}
@@ -167,7 +167,8 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 	started := time.Now().UTC().Unix()
 	data := map[string]any{
 		"AppName":         a.cfg.AppName,
-		"Title":           "Association/Cooperative/Group details",
+		"Title":           merchantName + " - Association/Cooperative/Group details",
+		"MerchantName":    merchantName,
 		"ActionURL":       "/r/" + token,
 		"Values":          values,
 		"Errors":          fieldErrors,
@@ -291,7 +292,8 @@ func (a *App) publicBulkIntakeForm(w http.ResponseWriter, r *http.Request) {
 	}
 	states := service.NigeriaStates
 	lgasByState := service.NigeriaLGAsByState
-	a.renderIntakeForm(w, r, token, map[string]string{}, map[string]string{}, banks, groups, states, lgasByState, http.StatusOK)
+	merchant, _ := a.store.MerchantByID(ctx, link.MerchantID)
+	a.renderIntakeForm(w, r, token, merchant.Name, map[string]string{}, map[string]string{}, banks, groups, states, lgasByState, http.StatusOK)
 }
 
 // publicBulkIntakeSubmit consumes the link and stages the submission on success.
@@ -434,7 +436,8 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 			values[k] = v
 		}
 		values["consent"] = consentRaw
-		a.renderIntakeForm(w, r, token, values, fieldErrors, banks, groups, states, lgasByState, http.StatusUnprocessableEntity)
+		merchant, _ := a.store.MerchantByID(ctx, link.MerchantID)
+		a.renderIntakeForm(w, r, token, merchant.Name, values, fieldErrors, banks, groups, states, lgasByState, http.StatusUnprocessableEntity)
 		return
 	}
 
@@ -469,7 +472,8 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 		if groupChoice.ReportedName != "" {
 			fieldErrors = map[string]string{"group_name": "Enter a valid Association/Cooperative/Group name."}
 		}
-		a.renderIntakeForm(w, r, token, values, fieldErrors, banks, groups, service.NigeriaStates, service.NigeriaLGAsByState, http.StatusUnprocessableEntity)
+		merchant, _ := a.store.MerchantByID(ctx, link.MerchantID)
+		a.renderIntakeForm(w, r, token, merchant.Name, values, fieldErrors, banks, groups, service.NigeriaStates, service.NigeriaLGAsByState, http.StatusUnprocessableEntity)
 		return
 	}
 	if err != nil {

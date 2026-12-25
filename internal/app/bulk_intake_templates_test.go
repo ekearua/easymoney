@@ -25,7 +25,8 @@ func TestPublicIntakeTemplateAllowsReportedGroupWithoutConfiguredGroups(t *testi
 		t.Run(tc.name, func(t *testing.T) {
 			data := map[string]any{
 				"Title": "Association/Cooperative/Group details", "AppName": "Test", "ActionURL": "/r/token",
-				"Values": map[string]string{}, "Errors": map[string]string{},
+				"MerchantName": "Test Merchant",
+				"Values":       map[string]string{}, "Errors": map[string]string{},
 				"Banks": []store.Bank{}, "Groups": tc.groups,
 				"States": []string{}, "LGAsByState": map[string][]string{},
 				"LGAsByStateJSON": template.JS("{}"), "FormStarted": int64(1), "FormSig": "signature",

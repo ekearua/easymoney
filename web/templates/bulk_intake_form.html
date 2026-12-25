@@ -5,11 +5,11 @@
 <body class="receipt-body public-body"><main class="receipt">
   <header class="public-head">
     <img class="public-mark" src="/static/brand/faya-mark.svg" alt="Faya" width="28" height="28">
+    <h1 class="public-title">{{.MerchantName}} - Intake</h1>
+    <p class="public-subtitle">Enter the details exactly as they appear on your ID and bank records. Complete every required field.</p>
   </header>
   <div class="public-content">
     <div class="public-hero">
-      <p class="public-subtitle">Enter the details exactly as they appear on your ID and bank records. Complete every required field.</p>
-    </div>
     <form method="post" action="{{.ActionURL}}" class="public-form" autocomplete="off" novalidate>
       <input type="hidden" name="form_started" value="{{.FormStarted}}">
       <input type="hidden" name="form_sig" value="{{.FormSig}}">
