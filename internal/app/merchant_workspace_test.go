@@ -195,6 +195,51 @@ func TestMerchantWorkspaceSelectionIsolatesIntakeLinks(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(body, beta.Name) || strings.Contains(body, alpha.Name) {
 		t.Fatalf("beta public link rendered the wrong merchant title: status=%d", status)
 	}
+	status, body = get(betaClient, "/r/"+beta.Slug+"/"+linkBeta.Label+"/"+linkBeta.ID.String())
+	if status != http.StatusOK || !strings.Contains(body, beta.Name) || strings.Contains(body, alpha.Name) {
+		t.Fatalf("beta slugged public link rendered the wrong merchant title: status=%d", status)
+	}
+	status, body = get(betaClient, "/merchant/records/intake-links")
+	if status != http.StatusOK {
+		t.Fatalf("beta intake-link management page: status=%d", status)
+	}
+	csrfMarker := `name="csrf_token" value="`
+	csrfStart := strings.Index(body, csrfMarker)
+	if csrfStart < 0 {
+		t.Fatal("intake-link management page is missing its CSRF token")
+	}
+	csrfStart += len(csrfMarker)
+	csrfEnd := strings.Index(body[csrfStart:], `"`)
+	if csrfEnd < 0 {
+		t.Fatal("intake-link management page has a malformed CSRF token field")
+	}
+	csrf := body[csrfStart : csrfStart+csrfEnd]
+	createLinkResponse, createLinkBody := post(betaClient, "/merchant/records/intake-links", url.Values{
+		"csrf_token": {csrf}, "label": {"Spring Campaign"},
+		"max_submissions": {"1"}, "ttl_hours": {"24"},
+	})
+	if createLinkResponse.StatusCode != http.StatusSeeOther {
+		t.Fatalf("create intake link = %d (%s), want redirect", createLinkResponse.StatusCode, createLinkBody)
+	}
+	createdLinks, err := repository.ListBulkIntakeLinks(ctx, beta.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var createdLink store.BulkIntakeLink
+	for _, candidate := range createdLinks {
+		if candidate.Label == "Spring Campaign" {
+			createdLink = candidate
+			break
+		}
+	}
+	if createdLink.ID == uuid.Nil {
+		t.Fatal("merchant link creation did not persist its labeled link")
+	}
+	status, body = get(betaClient, "/merchant/records/intake-links")
+	wantPublicURL := "https://example.test" + intakePublicLinkPath(beta.Slug, createdLink.Label, createdLink.ID)
+	if status != http.StatusOK || !strings.Contains(body, wantPublicURL) || strings.Contains(body, createdLink.TokenPrefix) {
+		t.Fatalf("created link URL = %q, page status=%d; want slugged ID URL and no token prefix", wantPublicURL, status)
+	}
 
 	// The overlapping email explicitly chooses its owner workspace.
 	alphaClient := loginInto("alpha@example.test", alpha.ID.String())
@@ -205,6 +250,10 @@ func TestMerchantWorkspaceSelectionIsolatesIntakeLinks(t *testing.T) {
 	status, body = get(alphaClient, "/r/"+tokenAlpha)
 	if status != http.StatusOK || !strings.Contains(body, alpha.Name) || strings.Contains(body, beta.Name) {
 		t.Fatalf("alpha public link rendered the wrong merchant title: status=%d", status)
+	}
+	status, body = get(alphaClient, "/r/"+alpha.Slug+"/"+linkAlpha.Label+"/"+linkAlpha.ID.String())
+	if status != http.StatusOK || !strings.Contains(body, alpha.Name) || strings.Contains(body, beta.Name) {
+		t.Fatalf("alpha slugged public link rendered the wrong merchant title: status=%d", status)
 	}
 	status, body = get(alphaClient, "/merchant/payables")
 	if status != http.StatusOK || !strings.Contains(body, "Workspace:") || !strings.Contains(body, alpha.Name) {

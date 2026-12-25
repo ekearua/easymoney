@@ -32,7 +32,7 @@ func (a *App) merchantIntakeSubmissionsExport(w http.ResponseWriter, r *http.Req
 	for _, l := range links {
 		label := strings.TrimSpace(l.Label)
 		if label == "" {
-			label = l.TokenPrefix
+			label = l.ID.String()
 		}
 		linkLabels[l.ID] = label
 	}
@@ -96,7 +96,7 @@ func (a *App) merchantIntakeSubmissionsExport(w http.ResponseWriter, r *http.Req
 }
 
 // merchantIntakeLinksExport downloads the merchant's intake links as an Excel
-// workbook. Raw link URLs are not stored and therefore cannot be included.
+// workbook with their stable IDs instead of token prefixes or public URLs.
 func (a *App) merchantIntakeLinksExport(w http.ResponseWriter, r *http.Request) {
 	merchantID := merchantIDFromContext(r.Context())
 	links, err := a.store.ListBulkIntakeLinks(r.Context(), merchantID, 500)
@@ -105,7 +105,7 @@ func (a *App) merchantIntakeLinksExport(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	header := []string{
-		"Label", "Prefix", "Status", "Submissions", "Max submissions",
+		"Label", "Link ID", "Status", "Submissions", "Max submissions",
 		"Unlimited", "Expires", "Created",
 	}
 	rows := make([][]any, 0, len(links))
@@ -116,7 +116,7 @@ func (a *App) merchantIntakeLinksExport(w http.ResponseWriter, r *http.Request) 
 		}
 		rows = append(rows, []any{
 			l.Label,
-			l.TokenPrefix,
+			l.ID.String(),
 			l.Status,
 			l.SubmissionCount,
 			l.MaxSubmissions,

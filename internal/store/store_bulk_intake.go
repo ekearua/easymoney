@@ -178,8 +178,8 @@ func scanIntakeLink(row pgx.Row) (BulkIntakeLink, error) {
 	return l, err
 }
 
-// CreateBulkIntakeLink stores a new single-use link. Only the token hash is
-// persisted; the caller returns the raw token URL to the merchant once.
+// CreateBulkIntakeLink stores a link and retains its token hash for legacy URLs.
+// Current public URLs use the link UUID with merchant and title slugs.
 func (s *Store) CreateBulkIntakeLink(ctx context.Context, merchantID, memberID uuid.UUID, label, tokenHash, tokenPrefix string, ttl time.Duration, maxSubmissions int) (BulkIntakeLink, error) {
 	if ttl <= 0 {
 		return BulkIntakeLink{}, errors.New("link TTL must be positive")
@@ -211,6 +211,23 @@ func (s *Store) BulkIntakeLinkByTokenHash(ctx context.Context, tokenHash string)
 		FROM bulk_intake_links
 		WHERE token_hash=$1 AND status='active' AND expires_at > now()
 		  AND (max_submissions = 0 OR submission_count < max_submissions)`, tokenHash)
+	link, err := scanIntakeLink(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return BulkIntakeLink{}, false, nil
+	}
+	if err != nil {
+		return BulkIntakeLink{}, false, err
+	}
+	return link, true, nil
+}
+
+// BulkIntakeLinkByID returns an active, unexpired link addressed by its UUID.
+func (s *Store) BulkIntakeLinkByID(ctx context.Context, id uuid.UUID) (BulkIntakeLink, bool, error) {
+	row := s.pool.QueryRow(ctx, `
+		SELECT `+intakeLinkColumns+`
+		FROM bulk_intake_links
+		WHERE id=$1 AND status='active' AND expires_at > now()
+		  AND (max_submissions = 0 OR submission_count < max_submissions)`, id)
 	link, err := scanIntakeLink(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BulkIntakeLink{}, false, nil
@@ -558,17 +575,34 @@ func (s *Store) insertIntakeSubmissionTx(ctx context.Context, tx pgx.Tx, merchan
 // inserts the staged submission in the same transaction. If two submissions
 // race, exactly one UPDATE matches; the other receives ErrIntakeLinkUnavailable.
 func (s *Store) ConsumeBulkIntakeLink(ctx context.Context, tokenHash string, in BulkIntakeSubmissionInput) (BulkIntakeSubmission, error) {
+	return s.consumeBulkIntakeLink(ctx, tokenHash, uuid.Nil, in)
+}
+
+// ConsumeBulkIntakeLinkByID atomically consumes an active link addressed by UUID.
+func (s *Store) ConsumeBulkIntakeLinkByID(ctx context.Context, id uuid.UUID, in BulkIntakeSubmissionInput) (BulkIntakeSubmission, error) {
+	return s.consumeBulkIntakeLink(ctx, "", id, in)
+}
+
+func (s *Store) consumeBulkIntakeLink(ctx context.Context, tokenHash string, id uuid.UUID, in BulkIntakeSubmissionInput) (BulkIntakeSubmission, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return BulkIntakeSubmission{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var linkID, merchantID uuid.UUID
-	err = tx.QueryRow(ctx, `
-		SELECT id, merchant_id FROM bulk_intake_links
-		WHERE token_hash=$1 AND status='active' AND expires_at > now()
-		  AND (max_submissions = 0 OR submission_count < max_submissions)
-		FOR UPDATE`, tokenHash).Scan(&linkID, &merchantID)
+	if id != uuid.Nil {
+		err = tx.QueryRow(ctx, `
+			SELECT id, merchant_id FROM bulk_intake_links
+			WHERE id=$1 AND status='active' AND expires_at > now()
+			  AND (max_submissions = 0 OR submission_count < max_submissions)
+			FOR UPDATE`, id).Scan(&linkID, &merchantID)
+	} else {
+		err = tx.QueryRow(ctx, `
+			SELECT id, merchant_id FROM bulk_intake_links
+			WHERE token_hash=$1 AND status='active' AND expires_at > now()
+			  AND (max_submissions = 0 OR submission_count < max_submissions)
+			FOR UPDATE`, tokenHash).Scan(&linkID, &merchantID)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BulkIntakeSubmission{}, ErrIntakeLinkUnavailable
 	}

@@ -64,7 +64,8 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := server.Client()
 
-	formPage, err := client.Get(server.URL + "/r/" + token)
+	formPath := "/r/" + merchant.Slug + "/reported-group/" + link.ID.String()
+	formPage, err := client.Get(server.URL + formPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,9 +94,9 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 		"state": {state}, "lga": {lgas[0]}, "ward": {"Ward 4"},
 		"polling_unit": {"Polling Unit 1"}, "consent": {"1"},
 	}
-	post := func(formToken string, values url.Values) (*http.Response, string) {
+	post := func(formPath string, values url.Values) (*http.Response, string) {
 		t.Helper()
-		resp, err := client.PostForm(server.URL+"/r/"+formToken, values)
+		resp, err := client.PostForm(server.URL+formPath, values)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -103,7 +104,7 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 	}
 
 	missingNameForm := cloneValues(form)
-	missingName, missingNameBody := post(token, missingNameForm)
+	missingName, missingNameBody := post(formPath, missingNameForm)
 	if missingName.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(missingNameBody, "Select an existing Association/Cooperative/Group or enter a name.") {
 		t.Fatalf("missing write-in name: status=%d body=%s", missingName.StatusCode, missingNameBody)
 	}
@@ -117,7 +118,7 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 	}
 
 	form.Set("group_name", " Community Union ")
-	accepted, acceptedBody := post(token, form)
+	accepted, acceptedBody := post(formPath, form)
 	if accepted.StatusCode != http.StatusOK || !strings.Contains(acceptedBody, "Details received") {
 		t.Fatalf("valid write-in submission: status=%d body=%s", accepted.StatusCode, acceptedBody)
 	}
@@ -151,7 +152,10 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nextForm, err := client.Get(server.URL + "/r/" + nextToken)
+	// Legacy capability URLs stay usable for links distributed before the
+	// readable slug-and-ID format was introduced.
+	nextFormPath := "/r/" + nextToken
+	nextForm, err := client.Get(server.URL + nextFormPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +170,7 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 	issueForm.Set("nin", "12345678903")
 	issueForm.Set("vin", "ZZZZZZZZ123456789")
 	issueForm.Set("account_number", "1234567891")
-	issue, issueBody := post(nextToken, issueForm)
+	issue, issueBody := post(nextFormPath, issueForm)
 	if issue.StatusCode != http.StatusOK || !strings.Contains(issueBody, "Details received") {
 		t.Fatalf("issue-bearing intake submission: status=%d body=%s", issue.StatusCode, issueBody)
 	}

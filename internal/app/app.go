@@ -912,6 +912,8 @@ func (a *App) routes() http.Handler {
 	router.With(publicLimit).Post("/bulk/loc", a.publicBulkLocationCapture)
 	router.With(publicLimit).Get("/r/{token}", a.publicBulkIntakeForm)
 	router.With(publicLimit).Post("/r/{token}", a.publicBulkIntakeSubmit)
+	router.With(publicLimit).Get("/r/{merchantSlug}/{intakeSlug}/{id}", a.publicBulkIntakeForm)
+	router.With(publicLimit).Post("/r/{merchantSlug}/{intakeSlug}/{id}", a.publicBulkIntakeSubmit)
 	router.With(publicLimit).Get("/receipts/{token}", a.receipt)
 	router.With(publicLimit).Get("/receipts/{token}/scan-qr.png", a.receiptScanQR)
 	router.With(publicLimit).Get("/invoices/{reference}", a.invoice)

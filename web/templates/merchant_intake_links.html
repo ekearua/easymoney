@@ -4,7 +4,7 @@
 <title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/htmx.min.js" defer></script></head>
 <body>{{template "merchant_nav" .}}<main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
   <header class="admin-page-header"><div><p class="eyebrow">Records</p><h1>Recipient intake links</h1><p class="admin-page-subtitle">Single-use links for recipients to submit their own details. Revoking a link disables it while retaining its history and submissions.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}<a class="admin-button" href="/merchant/records/intake-links/export">Export to Excel</a><a class="admin-button admin-button-secondary" href="/merchant/records/intake-submissions">Review submissions</a></div></header>
-  {{if .CreatedURL}}<div class="alert success">Link created. Copy it now; it is shown only once.<div style="display:flex;gap:8px;margin-top:8px;"><input id="created-link" type="text" readonly value="{{.CreatedURL}}" style="flex:1;"><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('created-link').value).then(()=>{this.textContent='Copied';setTimeout(()=>this.textContent='Copy',1500)})">Copy</button></div></div>{{end}}
+  {{if .CreatedURL}}<div class="alert success">Readable intake link created. Copy it now; it is shown only once.<div style="display:flex;gap:8px;margin-top:8px;"><input id="created-link" type="text" readonly value="{{.CreatedURL}}" style="flex:1;"><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('created-link').value).then(()=>{this.textContent='Copied';setTimeout(()=>this.textContent='Copy',1500)})">Copy</button></div></div>{{end}}
   {{if .Revoked}}<div class="alert success">Link revoked. It can no longer be used; its history and submissions are retained.</div>{{end}}
   {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
   <div class="admin-panel">
@@ -40,10 +40,10 @@
     </form>
   </div>
   {{if .Links}}
-  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Label</th><th>Prefix</th><th>Status</th><th>Submissions</th><th>Expires</th><th>Created</th><th></th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Label</th><th>Link ID</th><th>Status</th><th>Submissions</th><th>Expires</th><th>Created</th><th></th></tr></thead><tbody>
   {{range .Links}}<tr>
     <td><a href="/merchant/records/intake-submissions?link={{.ID}}">{{if .Label}}{{.Label}}{{else}}-{{end}}</a></td>
-    <td class="mono">{{.TokenPrefix}}</td>
+    <td class="mono">{{.ID}}</td>
     <td><span class="status {{statusClass .Status}}">{{.Status}}</span></td>
     <td>{{if eq .MaxSubmissions 0}}unlimited{{else}}{{.SubmissionCount}} / {{.MaxSubmissions}}{{end}}</td>
     <td>{{date .ExpiresAt}}</td>

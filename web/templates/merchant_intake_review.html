@@ -75,7 +75,7 @@
       <label>Link
         <select name="link">
           <option value="">All links</option>
-          {{range .Links}}<option value="{{.ID}}" {{if eq $.LinkFilter .ID.String}}selected{{end}}>{{if .Label}}{{.Label}}{{else}}{{.TokenPrefix}}{{end}}</option>{{end}}
+          {{range .Links}}<option value="{{.ID}}" {{if eq $.LinkFilter .ID.String}}selected{{end}}>{{if .Label}}{{.Label}}{{else}}{{.ID}}{{end}}</option>{{end}}
         </select>
       </label>
       <button type="submit">Apply</button>

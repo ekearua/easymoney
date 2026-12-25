@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"database/sql"
@@ -15,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
@@ -141,7 +143,7 @@ func (a *App) intakeServerError(w http.ResponseWriter, r *http.Request, op strin
 	http.Error(w, "Something went wrong. Please try again later. Request ID: "+reqID, http.StatusInternalServerError)
 }
 
-func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token string, merchantName string, values map[string]string, fieldErrors map[string]string, banks []store.Bank, groups []store.RecipientGroup, states []string, lgasByState map[string][]string, status int) {
+func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, actionURL, linkKey string, merchantName string, values map[string]string, fieldErrors map[string]string, banks []store.Bank, groups []store.RecipientGroup, states []string, lgasByState map[string][]string, status int) {
 	setIntakePublicHeaders(w)
 	if values == nil {
 		values = map[string]string{}
@@ -169,7 +171,7 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 		"AppName":         a.cfg.AppName,
 		"Title":           merchantName + " - Association/Cooperative/Group details",
 		"MerchantName":    merchantName,
-		"ActionURL":       "/r/" + token,
+		"ActionURL":       actionURL,
 		"Values":          values,
 		"Errors":          fieldErrors,
 		"Banks":           banks,
@@ -178,7 +180,7 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, token str
 		"LGAsByState":     lgasByState,
 		"LGAsByStateJSON": template.JS(mustMarshalJSON(lgasByState)),
 		"FormStarted":     started,
-		"FormSig":         a.intakeFormSignature(started, store.HashBulkIntakeToken(token)),
+		"FormSig":         a.intakeFormSignature(started, linkKey),
 		"Consent":         strings.EqualFold(strings.TrimSpace(values["consent"]), "1") || strings.EqualFold(strings.TrimSpace(values["consent"]), "on") || strings.EqualFold(strings.TrimSpace(values["consent"]), "yes"),
 		"RetentionDays":   retentionDays,
 	}
@@ -201,6 +203,86 @@ func (a *App) renderIntakeUnavailable(w http.ResponseWriter, r *http.Request) {
 		"Title":   "Link unavailable",
 	}
 	a.renderStatus(w, "bulk_intake_unavailable.html", data, http.StatusGone)
+}
+
+type intakeLinkReference struct {
+	ID        uuid.UUID
+	KeyHash   string
+	ActionURL string
+}
+
+func intakeLinkReferenceFromRequest(r *http.Request) (intakeLinkReference, bool) {
+	if token := strings.TrimSpace(chi.URLParam(r, "token")); token != "" {
+		if !validIntakeToken(token) {
+			return intakeLinkReference{}, false
+		}
+		return intakeLinkReference{
+			KeyHash:   store.HashBulkIntakeToken(token),
+			ActionURL: "/r/" + token,
+		}, true
+	}
+	id, err := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
+	if err != nil {
+		return intakeLinkReference{}, false
+	}
+	return intakeLinkReference{
+		ID:        id,
+		KeyHash:   store.HashBulkIntakeToken(id.String()),
+		ActionURL: r.URL.EscapedPath(),
+	}, true
+}
+
+func intakeSlug(value string) string {
+	var slug strings.Builder
+	lastWasDash := true
+	for _, char := range strings.ToLower(strings.TrimSpace(value)) {
+		if unicode.IsLetter(char) || unicode.IsDigit(char) {
+			slug.WriteRune(char)
+			lastWasDash = false
+			continue
+		}
+		if !lastWasDash {
+			slug.WriteByte('-')
+			lastWasDash = true
+		}
+	}
+	return strings.Trim(slug.String(), "-")
+}
+
+func intakeTitleSlug(label string) string {
+	slug := intakeSlug(label)
+	if slug == "" {
+		return "intake"
+	}
+	return slug
+}
+
+func intakePublicLinkPath(merchantSlug, label string, id uuid.UUID) string {
+	return "/r/" + url.PathEscape(merchantSlug) + "/" +
+		url.PathEscape(intakeTitleSlug(label)) + "/" + id.String()
+}
+
+func (a *App) resolveIntakeLink(ctx context.Context, r *http.Request, reference intakeLinkReference) (store.BulkIntakeLink, store.Merchant, bool, error) {
+	var link store.BulkIntakeLink
+	var ok bool
+	var err error
+	if reference.ID != uuid.Nil {
+		link, ok, err = a.store.BulkIntakeLinkByID(ctx, reference.ID)
+	} else {
+		link, ok, err = a.store.BulkIntakeLinkByTokenHash(ctx, reference.KeyHash)
+	}
+	if err != nil || !ok {
+		return store.BulkIntakeLink{}, store.Merchant{}, ok, err
+	}
+	merchant, err := a.store.MerchantByID(ctx, link.MerchantID)
+	if err != nil {
+		return store.BulkIntakeLink{}, store.Merchant{}, false, err
+	}
+	if reference.ID != uuid.Nil && (chi.URLParam(r, "merchantSlug") != merchant.Slug ||
+		chi.URLParam(r, "intakeSlug") != intakeTitleSlug(link.Label)) {
+		return store.BulkIntakeLink{}, store.Merchant{}, false, nil
+	}
+	return link, merchant, true, nil
 }
 
 func (a *App) intakeOriginAllowed(r *http.Request) bool {
@@ -261,17 +343,16 @@ func sqlNull(value string) sql.NullString {
 // publicBulkIntakeForm renders the form for an active link.
 func (a *App) publicBulkIntakeForm(w http.ResponseWriter, r *http.Request) {
 	setIntakePublicHeaders(w)
-	token := strings.TrimSpace(chi.URLParam(r, "token"))
-	if !validIntakeToken(token) {
+	reference, ok := intakeLinkReferenceFromRequest(r)
+	if !ok {
 		a.renderIntakeUnavailable(w, r)
 		return
 	}
-	if !a.intakeLimitAllows(w, r, store.HashBulkIntakeToken(token)) {
+	if !a.intakeLimitAllows(w, r, reference.KeyHash) {
 		return
 	}
 	ctx := r.Context()
-	tokenHash := store.HashBulkIntakeToken(token)
-	link, ok, err := a.store.BulkIntakeLinkByTokenHash(ctx, tokenHash)
+	link, merchant, ok, err := a.resolveIntakeLink(ctx, r, reference)
 	if err != nil {
 		a.intakeServerError(w, r, "resolve intake link", err)
 		return
@@ -292,24 +373,23 @@ func (a *App) publicBulkIntakeForm(w http.ResponseWriter, r *http.Request) {
 	}
 	states := service.NigeriaStates
 	lgasByState := service.NigeriaLGAsByState
-	merchant, _ := a.store.MerchantByID(ctx, link.MerchantID)
-	a.renderIntakeForm(w, r, token, merchant.Name, map[string]string{}, map[string]string{}, banks, groups, states, lgasByState, http.StatusOK)
+	a.renderIntakeForm(w, r, reference.ActionURL, reference.KeyHash, merchant.Name,
+		map[string]string{}, map[string]string{}, banks, groups, states, lgasByState, http.StatusOK)
 }
 
 // publicBulkIntakeSubmit consumes the link and stages the submission on success.
 func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	setIntakePublicHeaders(w)
-	token := strings.TrimSpace(chi.URLParam(r, "token"))
-	if !validIntakeToken(token) {
+	reference, ok := intakeLinkReferenceFromRequest(r)
+	if !ok {
 		a.renderIntakeUnavailable(w, r)
 		return
 	}
-	tokenHash := store.HashBulkIntakeToken(token)
-	if !a.intakeLimitAllows(w, r, tokenHash) {
+	if !a.intakeLimitAllows(w, r, reference.KeyHash) {
 		return
 	}
 	ctx := r.Context()
-	link, ok, err := a.store.BulkIntakeLinkByTokenHash(ctx, tokenHash)
+	link, merchant, ok, err := a.resolveIntakeLink(ctx, r, reference)
 	if err != nil {
 		a.intakeServerError(w, r, "resolve intake link", err)
 		return
@@ -379,7 +459,7 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 		startedRaw := strings.TrimSpace(r.PostForm.Get("form_started"))
 		sig := strings.TrimSpace(r.PostForm.Get("form_sig"))
 		started, err := strconv.ParseInt(startedRaw, 10, 64)
-		if err != nil || !a.intakeFormSigValid(started, tokenHash, sig) {
+		if err != nil || !a.intakeFormSigValid(started, reference.KeyHash, sig) {
 			a.logger.WarnContext(ctx, "intake form signature invalid", "request_id", logging.RequestIDFromContext(ctx), "link_prefix", link.TokenPrefix)
 			a.renderIntakeConfirmation(w, r)
 			return
@@ -436,8 +516,8 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 			values[k] = v
 		}
 		values["consent"] = consentRaw
-		merchant, _ := a.store.MerchantByID(ctx, link.MerchantID)
-		a.renderIntakeForm(w, r, token, merchant.Name, values, fieldErrors, banks, groups, states, lgasByState, http.StatusUnprocessableEntity)
+		a.renderIntakeForm(w, r, reference.ActionURL, reference.KeyHash, merchant.Name,
+			values, fieldErrors, banks, groups, states, lgasByState, http.StatusUnprocessableEntity)
 		return
 	}
 
@@ -451,7 +531,12 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	input.CleaningErrors = bankNotes
 
-	sub, err := a.store.ConsumeBulkIntakeLink(ctx, tokenHash, input)
+	var sub store.BulkIntakeSubmission
+	if reference.ID != uuid.Nil {
+		sub, err = a.store.ConsumeBulkIntakeLinkByID(ctx, reference.ID, input)
+	} else {
+		sub, err = a.store.ConsumeBulkIntakeLink(ctx, reference.KeyHash, input)
+	}
 	if errors.Is(err, store.ErrIntakeDuplicateSubmission) {
 		a.logger.InfoContext(ctx, "intake duplicate skipped", "request_id", logging.RequestIDFromContext(ctx), "link_prefix", link.TokenPrefix)
 		a.renderIntakeConfirmation(w, r)
@@ -472,8 +557,8 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 		if groupChoice.ReportedName != "" {
 			fieldErrors = map[string]string{"group_name": "Enter a valid Association/Cooperative/Group name."}
 		}
-		merchant, _ := a.store.MerchantByID(ctx, link.MerchantID)
-		a.renderIntakeForm(w, r, token, merchant.Name, values, fieldErrors, banks, groups, service.NigeriaStates, service.NigeriaLGAsByState, http.StatusUnprocessableEntity)
+		a.renderIntakeForm(w, r, reference.ActionURL, reference.KeyHash, merchant.Name,
+			values, fieldErrors, banks, groups, service.NigeriaStates, service.NigeriaLGAsByState, http.StatusUnprocessableEntity)
 		return
 	}
 	if err != nil {
@@ -599,6 +684,12 @@ func (a *App) merchantIntakeLinkCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	merchantID := merchantIDFromContext(r.Context())
 	memberID := merchantMemberIDFromContext(r.Context())
+	merchant, err := a.store.MerchantByID(r.Context(), merchantID)
+	if err != nil {
+		a.logger.ErrorContext(r.Context(), "load merchant for intake link failed", "merchant_id", merchantID, "error", err)
+		http.Error(w, "could not create link", http.StatusInternalServerError)
+		return
+	}
 	label := strings.TrimSpace(r.FormValue("label"))
 	ttl := a.intakeLinkTTL(r.FormValue("ttl"), r.FormValue("ttl_hours"))
 	if customTTL, ok, err := intakeLinkCustomTTL(r.FormValue("expires_at"), time.Now().UTC()); err != nil {
@@ -650,7 +741,7 @@ func (a *App) merchantIntakeLinkCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	base := a.intakePublicBaseURL(r)
-	createdURL := base + "/r/" + token
+	createdURL := base + intakePublicLinkPath(merchant.Slug, link.Label, link.ID)
 	a.audit(r, "merchant.records.intake_link_created", "bulk_intake_link", link.ID.String(), map[string]any{
 		"label":      label,
 		"expires_at": link.ExpiresAt.UTC().Format(time.RFC3339),

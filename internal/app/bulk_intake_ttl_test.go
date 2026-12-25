@@ -5,6 +5,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+
+	"whatsapp-payment-demo/internal/store"
 )
 
 func TestIntakeLinkCustomTTL(t *testing.T) {
@@ -41,13 +45,17 @@ func TestIntakeLinkCustomTTL(t *testing.T) {
 }
 
 func TestMerchantIntakeLinksTemplateRendersCustomExpiryPicker(t *testing.T) {
+	link := store.BulkIntakeLink{
+		ID: uuid.New(), Label: "Ward 3 campaign", TokenPrefix: "secret-prefix",
+		Status: "active", MaxSubmissions: 1, ExpiresAt: time.Now().Add(time.Hour),
+	}
 	data := map[string]any{
 		"Title": "Recipient intake links", "AppName": "Test", "CSRF": "csrf-token",
 		"Role": "owner", "BulkEnabled": true, "Path": "/merchant/records/intake-links",
 		"GeneratedAtLabel": "24 Dec 2026 10:00 UTC",
 		"ExpiryMin":        "2026-12-24T10:01", "ExpiryMax": "2027-01-21T10:00",
 		"ExpiryMinYear": 2026, "ExpiryMaxYear": 2027,
-		"Links": []any{}, "CreatedURL": "", "Revoked": false, "Error": "",
+		"Links": []store.BulkIntakeLink{link}, "CreatedURL": "", "Revoked": false, "Error": "",
 	}
 	var output bytes.Buffer
 	if err := bulkMerchantTemplates(t).ExecuteTemplate(&output, "merchant_intake_links.html", data); err != nil {
@@ -57,10 +65,22 @@ func TestMerchantIntakeLinksTemplateRendersCustomExpiryPicker(t *testing.T) {
 	for _, want := range []string{
 		`type="datetime-local"`, `name="expires_at"`,
 		`data-dp-min-year="2026"`, `data-dp-max-year="2027"`,
-		`/static/date-picker.js`,
+		`/static/date-picker.js`, "Link ID", link.ID.String(),
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("intake links page missing %q", want)
 		}
+	}
+	if strings.Contains(body, link.TokenPrefix) {
+		t.Fatal("intake links page must not display the stored token prefix")
+	}
+}
+
+func TestIntakePublicLinkPathUsesMerchantAndTitleSlugsAndLinkID(t *testing.T) {
+	linkID := uuid.MustParse("4c60893f-928e-45c8-81fd-2f554ab423e7")
+	got := intakePublicLinkPath("lagos-lunchbox", "Ward 3 campaign", linkID)
+	want := "/r/lagos-lunchbox/ward-3-campaign/4c60893f-928e-45c8-81fd-2f554ab423e7"
+	if got != want {
+		t.Fatalf("intake URL path = %q, want %q", got, want)
 	}
 }
