@@ -30,8 +30,8 @@ func recipientFilterFromRequest(r *http.Request) store.RecipientFilter {
 	}
 }
 
-// merchantRecipientGroups is read-only: groups are created when an invited
-// group leader registers. Merchants issue registration invites here instead.
+// merchantRecipientGroups lists existing groups and invites; only empty,
+// unowned groups may be removed by the merchant.
 func (a *App) merchantRecipientGroups(w http.ResponseWriter, r *http.Request) {
 	merchantID := merchantIDFromContext(r.Context())
 	groups, err := a.store.ListRecipientGroups(r.Context(), merchantID)
@@ -59,7 +59,36 @@ func (a *App) merchantRecipientGroups(w http.ResponseWriter, r *http.Request) {
 		"Error": r.URL.Query().Get("error"),
 		"Created": r.URL.Query().Get("created") == "1",
 		"Revoked": r.URL.Query().Get("revoked") == "1",
+		"Deleted": r.URL.Query().Get("deleted") == "1",
 	})
+}
+
+// merchantRecipientGroupDelete removes only unowned groups with no recipients or submissions.
+func (a *App) merchantRecipientGroupDelete(w http.ResponseWriter, r *http.Request) {
+	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+	id, err := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
+	if err != nil {
+		http.Error(w, "invalid group", http.StatusBadRequest)
+		return
+	}
+	merchantID := merchantIDFromContext(r.Context())
+	if err := a.store.DeleteRecipientGroup(r.Context(), merchantID, id); err != nil {
+		if errors.Is(err, store.ErrRecipientGroupNotFound) {
+			http.Redirect(w, r, "/merchant/records/groups?error=Group+not+found", http.StatusSeeOther)
+			return
+		}
+		if errors.Is(err, store.ErrRecipientGroupNotEmpty) {
+			http.Redirect(w, r, "/merchant/records/groups?error=Only+unowned+groups+without+recipients+or+submissions+can+be+removed", http.StatusSeeOther)
+			return
+		}
+		http.Error(w, "could not remove group", http.StatusInternalServerError)
+		return
+	}
+	a.audit(r, "merchant.records.group_removed", "merchant_recipient_group", id.String(), nil)
+	http.Redirect(w, r, "/merchant/records/groups?deleted=1", http.StatusSeeOther)
 }
 
 // merchantGroupLeaderInviteCreate issues a single-use registration link tied to

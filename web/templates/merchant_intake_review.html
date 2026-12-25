@@ -6,6 +6,7 @@
   <header class="admin-page-header"><div><p class="eyebrow">Records</p><h1>{{if .Submission}}Review submission{{else}}Intake submissions{{end}}</h1><p class="admin-page-subtitle">Staged recipient details awaiting review.</p></div><div class="admin-page-actions">{{if .GeneratedAtLabel}}<span class="admin-page-updated">Updated {{.GeneratedAtLabel}}</span>{{end}}{{if not .Submission}}<a class="admin-button" href="{{.ExportURL}}">Export to Excel</a>{{end}}<a class="admin-button admin-button-secondary" href="/merchant/records/intake-links">Intake links</a></div></header>
   {{if .Promoted}}<div class="alert success">Submission promoted. The recipient is unverified until the records team verifies it.</div>{{end}}
   {{if .Rejected}}<div class="alert success">Submission rejected.</div>{{end}}
+  {{if .Archived}}<div class="alert success">Submission archived from the active queue. Its details are retained as a rejected submission.</div>{{end}}
   {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
   {{if and .Submission (eq .Submission.CleaningStatus "promoted")}}<div class="alert success">Accepted into recipient records. The record remains unverified until the records team verifies it.</div>{{end}}
   {{if and .Submission (eq .Submission.CleaningStatus "rejected")}}<div class="alert">This submission has been rejected and is closed.</div>{{end}}
@@ -59,6 +60,7 @@
   {{end}}
   {{else}}
   <div class="admin-panel">
+    <p class="muted">Archiving removes an open submission from the active review queue, marks it rejected, and retains its details.</p>
     <form method="get" action="/merchant/records/intake-submissions" class="form-grid">
       <label>Status
         <select name="status">
@@ -80,7 +82,7 @@
     </form>
   </div>
   {{if .Submissions}}
-  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Created</th><th>Phone</th><th>Name</th><th>Association/Cooperative/Group</th><th>Link</th><th>Bank</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
+  <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Created</th><th>Phone</th><th>Name</th><th>Association/Cooperative/Group</th><th>Link</th><th>Bank</th><th>Status</th><th>Notes</th><th></th><th></th></tr></thead><tbody>
   {{range .Submissions}}<tr>
     <td>{{date .CreatedAt}}</td>
     <td>{{.PhoneE164}}</td>
@@ -91,6 +93,7 @@
     <td><span class="status {{statusClass .CleaningStatus}}">{{.CleaningStatus}}</span></td>
     <td>{{if .CleaningErrors}}{{join .CleaningErrors ", "}}{{else}}-{{end}}</td>
     <td><a href="/merchant/records/intake-submissions/{{.ID}}">Open</a></td>
+    <td>{{if and (ne .CleaningStatus "promoted") (ne .CleaningStatus "rejected")}}<form method="post" action="/merchant/records/intake-submissions/{{.ID}}/archive" class="inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button class="link-button" type="submit">Archive</button></form>{{else}}-{{end}}</td>
   </tr>{{end}}</tbody></table></div>
   {{else}}<div class="admin-panel"><p class="muted">No submissions match this filter.</p></div>{{end}}
   {{end}}

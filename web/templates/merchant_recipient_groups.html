@@ -7,6 +7,7 @@
   {{if .Created}}<div class="alert success">Invite created. Copy the link now; the raw token is shown only once.</div>{{end}}
   {{if .CreatedURL}}<div class="alert success">Group leader invite link: <input id="created-leader-link" type="text" readonly value="{{.CreatedURL}}" style="display:block;width:100%;margin-top:8px;"><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('created-leader-link').value).then(()=>{this.textContent='Copied';setTimeout(()=>this.textContent='Copy',1500)})">Copy</button></div>{{end}}
   {{if .Revoked}}<div class="alert success">Invite revoked.</div>{{end}}
+  {{if .Deleted}}<div class="alert success">Group removed.</div>{{end}}
   {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
   <div class="admin-panel">
     <h2>Invite a group leader</h2>
@@ -36,11 +37,12 @@
     <td>{{if eq .Status "active"}}<form method="post" action="/merchant/records/groups/invites/{{.ID}}/revoke" class="inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button class="link-button">Revoke</button></form>{{else}}-{{end}}</td>
   </tr>{{end}}</tbody></table></div>
   {{else}}<div class="admin-panel"><p class="muted">No invite links yet.</p></div>{{end}}
+  <p class="muted">Only unowned groups with no recipient records or intake submissions can be removed.</p>
   <h2>Existing groups</h2>
   {{if .Groups}}
   <div class="admin-table-wrap" role="region" tabindex="0"><table class="admin-table"><thead><tr><th>Title</th><th>Group leader</th><th>Created</th></tr></thead><tbody>
   {{range .Groups}}<tr>
-    <td>{{.Title}}</td>
+    <td>{{.Title}}{{if not .LeaderName}}<form method="post" action="/merchant/records/groups/{{.ID}}/delete" class="inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button class="link-button" type="submit">Remove</button></form>{{end}}</td>
     <td>{{if .LeaderName}}{{.LeaderName}}{{else}}-{{end}}</td>
     <td>{{date .CreatedAt}}</td>
   </tr>{{end}}</tbody></table></div>

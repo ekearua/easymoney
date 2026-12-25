@@ -727,6 +727,7 @@ func (a *App) merchantIntakeSubmissions(w http.ResponseWriter, r *http.Request) 
 		"Links":            links,
 		"Promoted":         r.URL.Query().Get("promoted") == "1",
 		"Rejected":         r.URL.Query().Get("rejected") == "1",
+		"Archived":         r.URL.Query().Get("archived") == "1",
 		"Error":            r.URL.Query().Get("error"),
 	})
 }
@@ -834,6 +835,32 @@ func (a *App) merchantIntakeSubmissionReject(w http.ResponseWriter, r *http.Requ
 	}
 	a.audit(r, "merchant.records.intake_rejected", "bulk_intake_submission", id.String(), nil)
 	http.Redirect(w, r, "/merchant/records/intake-submissions/"+id.String()+"?rejected=1", http.StatusSeeOther)
+}
+
+// merchantIntakeSubmissionArchive removes an open submission from the active queue while retaining its record.
+func (a *App) merchantIntakeSubmissionArchive(w http.ResponseWriter, r *http.Request) {
+	if r.FormValue("csrf_token") != merchantCSRFFromContext(r.Context()) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+	merchantID := merchantIDFromContext(r.Context())
+	memberID := merchantMemberIDFromContext(r.Context())
+	id, err := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
+	if err != nil {
+		http.Error(w, "invalid submission", http.StatusBadRequest)
+		return
+	}
+	if err := a.store.RejectBulkIntakeSubmission(r.Context(), merchantID, id, memberID, "Archived by merchant"); err != nil {
+		if errors.Is(err, store.ErrIntakeSubmissionClosed) {
+			http.Redirect(w, r, "/merchant/records/intake-submissions?error=Submission+is+already+closed", http.StatusSeeOther)
+			return
+		}
+		a.logger.ErrorContext(r.Context(), "archive intake submission failed", "error", err)
+		http.Error(w, "could not archive submission", http.StatusInternalServerError)
+		return
+	}
+	a.audit(r, "merchant.records.intake_archived", "bulk_intake_submission", id.String(), nil)
+	http.Redirect(w, r, "/merchant/records/intake-submissions?archived=1", http.StatusSeeOther)
 }
 
 func formBool(value string) bool {

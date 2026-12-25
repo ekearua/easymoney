@@ -13,6 +13,7 @@ import (
 var (
 	ErrRecipientGroupNotFound = errors.New("recipient group not found")
 	ErrRecipientGroupInvalid  = errors.New("select a valid recipient group")
+	ErrRecipientGroupNotEmpty = errors.New("recipient group must be unowned and have no recipients or submissions")
 )
 
 func nullableRecipientGroup(id uuid.UUID) any {
@@ -83,14 +84,33 @@ func (s *Store) RenameRecipientGroup(ctx context.Context, merchantID, id uuid.UU
 	return group, err
 }
 
-// DeleteRecipientGroup removes a group without deleting recipient or submission rows.
+// DeleteRecipientGroup removes only an unowned group with no recipients or submissions.
 func (s *Store) DeleteRecipientGroup(ctx context.Context, merchantID, id uuid.UUID) error {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM merchant_recipient_groups WHERE merchant_id=$1 AND id=$2`, merchantID, id)
+	tag, err := s.pool.Exec(ctx, `
+		DELETE FROM merchant_recipient_groups g
+		WHERE g.merchant_id=$1 AND g.id=$2 AND g.leader_id IS NULL
+		  AND NOT EXISTS (
+			SELECT 1 FROM center_users cu
+			WHERE cu.merchant_id=g.merchant_id AND cu.group_id=g.id
+		  )
+		  AND NOT EXISTS (
+			SELECT 1 FROM bulk_intake_submissions bis
+			WHERE bis.merchant_id=g.merchant_id AND bis.group_id=g.id
+		  )`, merchantID, id)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return ErrRecipientGroupNotFound
+		var exists bool
+		if err := s.pool.QueryRow(ctx, `SELECT EXISTS (
+			SELECT 1 FROM merchant_recipient_groups WHERE merchant_id=$1 AND id=$2
+		)`, merchantID, id).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			return ErrRecipientGroupNotFound
+		}
+		return ErrRecipientGroupNotEmpty
 	}
 	return nil
 }

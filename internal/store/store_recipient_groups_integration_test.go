@@ -150,15 +150,28 @@ func TestRecipientGroupsScopePreservationAndIntakeValidation(t *testing.T) {
 		t.Fatalf("manual edit cleared group: row=%+v err=%v", updated, err)
 	}
 
-	if err := repository.DeleteRecipientGroup(ctx, merchantA.ID, groupA.ID); err != nil {
-		t.Fatal(err)
+	if err := repository.DeleteRecipientGroup(ctx, merchantA.ID, groupA.ID); !errors.Is(err, ErrRecipientGroupNotEmpty) {
+		t.Fatalf("removing group with recipient and submission error = %v, want not-empty error", err)
 	}
 	updated, err = repository.BulkRecipientByID(ctx, merchantA.ID, recipient.ID)
-	if err != nil || updated.GroupID != nil || updated.GroupTitle != "" {
-		t.Fatalf("group deletion did not null recipient reference: row=%+v err=%v", updated, err)
+	if err != nil || updated.GroupID == nil || *updated.GroupID != groupA.ID || updated.GroupTitle != groupA.Title {
+		t.Fatalf("blocked group removal changed recipient reference: row=%+v err=%v", updated, err)
 	}
 	staged, err = repository.BulkIntakeSubmissionByID(ctx, merchantA.ID, submission.ID)
-	if err != nil || staged.GroupID != nil || staged.GroupTitle != "" {
-		t.Fatalf("group deletion did not null staged reference: row=%+v err=%v", staged, err)
+	if err != nil || staged.GroupID == nil || *staged.GroupID != groupA.ID || staged.GroupTitle != groupA.Title {
+		t.Fatalf("blocked group removal changed staged reference: row=%+v err=%v", staged, err)
+	}
+	if err := repository.DeleteRecipientGroup(ctx, merchantA.ID, reportedGroupID); !errors.Is(err, ErrRecipientGroupNotEmpty) {
+		t.Fatalf("removing group with only intake submissions error = %v, want not-empty error", err)
+	}
+	emptyGroup, err := repository.CreateRecipientGroup(ctx, merchantA.ID, "Empty group")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.DeleteRecipientGroup(ctx, merchantA.ID, emptyGroup.ID); err != nil {
+		t.Fatalf("remove empty unowned group: %v", err)
+	}
+	if err := repository.DeleteRecipientGroup(ctx, merchantA.ID, emptyGroup.ID); !errors.Is(err, ErrRecipientGroupNotFound) {
+		t.Fatalf("remove missing group error = %v, want not-found", err)
 	}
 }

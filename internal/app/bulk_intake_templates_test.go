@@ -124,27 +124,51 @@ func TestMerchantIntakeReviewDisplaysCreatedGroupName(t *testing.T) {
 	}
 }
 
-func TestMerchantRecipientGroupsTemplateRendersInvitesOnly(t *testing.T) {
+func TestMerchantRecipientGroupsTemplateOffersRemovalOnlyForUnownedGroups(t *testing.T) {
 	group := store.RecipientGroup{ID: uuid.New(), Title: "Ward 4", LeaderName: "Ada"}
+	unownedGroup := store.RecipientGroup{ID: uuid.New(), Title: "Ward 5"}
 	invite := store.GroupLeaderInvite{ID: uuid.New(), Label: "Ward 4 leader", ExpiresAt: time.Now().Add(time.Hour)}
 	data := map[string]any{
 		"Title": "Association/Cooperative/Group leaders", "AppName": "Test", "CSRF": "csrf-token",
 		"Role": "owner", "BulkEnabled": true, "Path": "/merchant/records/groups",
-		"Groups": []store.RecipientGroup{group}, "Invites": []store.GroupLeaderInvite{invite},
+		"Groups": []store.RecipientGroup{group, unownedGroup}, "Invites": []store.GroupLeaderInvite{invite},
 	}
 	var output bytes.Buffer
 	if err := bulkMerchantTemplates(t).ExecuteTemplate(&output, "merchant_recipient_groups.html", data); err != nil {
 		t.Fatalf("render group leaders page: %v", err)
 	}
 	body := output.String()
-	for _, want := range []string{group.Title, group.LeaderName, invite.Label, "Association/Cooperative/Group leaders", "/merchant/records/groups/invites"} {
+	for _, want := range []string{group.Title, group.LeaderName, unownedGroup.Title, invite.Label, "Association/Cooperative/Group leaders", "/merchant/records/groups/invites", "/merchant/records/groups/" + unownedGroup.ID.String() + "/delete"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("group leaders page missing %q", want)
 		}
 	}
-	for _, unwanted := range []string{"/rename", "/delete", `action="/merchant/records/groups"`, ">Group leaders<", "recipient intake forms"} {
+	for _, unwanted := range []string{"/rename", "/" + group.ID.String() + "/delete", `action="/merchant/records/groups"`, ">Group leaders<", "recipient intake forms"} {
 		if strings.Contains(body, unwanted) {
 			t.Errorf("group leaders page must not offer group mutation %q", unwanted)
+		}
+	}
+}
+
+func TestMerchantIntakeReviewTemplateOffersArchiveForOpenSubmissions(t *testing.T) {
+	submission := store.BulkIntakeSubmission{
+		ID: uuid.New(), PhoneE164: "+2348012345678", CleaningStatus: store.IntakeStatusNeedsReview,
+		CreatedAt: time.Now(),
+	}
+	data := map[string]any{
+		"Title": "Intake submissions", "AppName": "Test", "CSRF": "csrf-token",
+		"Role": "owner", "BulkEnabled": true, "Path": "/merchant/records/intake-submissions",
+		"Submissions": []store.BulkIntakeSubmission{submission}, "Links": []store.BulkIntakeLink{},
+		"ExportURL": "/merchant/records/intake-submissions/export",
+	}
+	var output bytes.Buffer
+	if err := bulkMerchantTemplates(t).ExecuteTemplate(&output, "merchant_intake_review.html", data); err != nil {
+		t.Fatalf("render intake submissions: %v", err)
+	}
+	body := output.String()
+	for _, want := range []string{"Archiving removes an open submission", "/merchant/records/intake-submissions/" + submission.ID.String() + "/archive", "Archive", `name="csrf_token"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("intake submissions page missing %q", want)
 		}
 	}
 }
