@@ -39,7 +39,13 @@ func TestPublicIntakeTemplateAllowsReportedGroupWithoutConfiguredGroups(t *testi
 			if !strings.Contains(body, tc.want) {
 				t.Fatalf("rendered form missing %q", tc.want)
 			}
-			for _, required := range []string{`name="group_id"`, `name="group_name"`, "Enter an Association/Cooperative/Group name if it's not listed", "intake-group-name-field"} {
+			for _, required := range []string{
+				`name="group_id"`, `name="group_name"`,
+				`class="public-head public-intake-head"`, `class="public-intake-head-row"`,
+				`/static/brand/faya-by-xego-logo.svg`, `<h1 class="public-title">Test Merchant</h1>`,
+				"Enter the details exactly as they appear on your ID and bank records. Complete every required field.",
+				"Enter an Association/Cooperative/Group name if it's not listed", "intake-group-name-field",
+			} {
 				if !strings.Contains(body, required) {
 					t.Fatalf("rendered form missing %q", required)
 				}

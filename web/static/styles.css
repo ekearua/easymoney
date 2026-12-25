@@ -1152,6 +1152,33 @@ a.admin-queue-footer:hover { text-decoration: underline; }
   border-bottom: 1px solid var(--pub-line-soft);
   background: var(--pub-surface);
 }
+.public-intake-head {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+}
+.public-intake-head-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.public-intake-head .public-mark {
+  flex: 0 0 120px;
+  width: 120px;
+  height: 40px;
+  object-fit: contain;
+}
+.public-intake-head .public-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.public-intake-head .public-subtitle {
+  align-self: center;
+  margin-top: 12px;
+}
 .public-head-lead {
   flex: 0 0 28px;
   width: 28px;

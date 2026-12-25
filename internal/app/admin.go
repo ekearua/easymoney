@@ -247,9 +247,6 @@ func (a *App) adminMerchants(w http.ResponseWriter, r *http.Request) {
 	if passwordSet := r.URL.Query().Get("password_set"); passwordSet == "1" {
 		data["PasswordSet"] = true
 	}
-	if r.URL.Query().Get("email_updated") == "1" {
-		data["EmailUpdated"] = true
-	}
 	if linkSent := r.URL.Query().Get("password_link_sent"); linkSent == "1" {
 		data["PasswordLinkSent"] = true
 	}
@@ -938,8 +935,8 @@ func (a *App) adminSetMerchantOwnerEmail(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	email := strings.TrimSpace(r.FormValue("owner_email"))
-	if email == "" {
-		http.Error(w, "email required", http.StatusBadRequest)
+	if !validGroupLeaderEmail(email) {
+		http.Error(w, "valid email required", http.StatusBadRequest)
 		return
 	}
 	ownerID, err := a.store.MerchantOwnerID(r.Context(), id)
