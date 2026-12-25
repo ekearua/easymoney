@@ -111,34 +111,68 @@ type GatewayEvent struct {
 
 // VirtualAccountInstruction is a dynamic virtual account generated against a
 // payment so the customer can pay by bank transfer, confirmed through the
-// Interswitch webhook + requery path.
+// provider webhook + requery path. Provider is "interswitch" or "unionbank".
 type VirtualAccountInstruction struct {
 	PaymentID         uuid.UUID
 	AccountNumber     string
 	AccountName       string
 	BankName          string
+	Provider          string
 	ProviderReference string
+	ExternalReference string
 	ValidityMins      int
 	ExpiresAt         time.Time
 	CreatedAt         time.Time
 }
 
-// SetVirtualAccountInstruction persists a DVA instruction for a payment,
-// replacing any previous one so a re-initialized checkout gets a fresh account.
+// VirtualAccountInstructionMatch resolves a paid account number to its payment
+// and stored instruction.
+type VirtualAccountInstructionMatch struct {
+	PaymentID        uuid.UUID
+	PaymentReference string
+	Instruction      VirtualAccountInstruction
+}
+
+// SetVirtualAccountInstruction persists an Interswitch DVA instruction for a
+// payment, replacing any previous one so a re-initialized checkout gets a fresh
+// account. Legacy callers remain Interswitch-scoped; Union Bank callers use
+// SetVirtualAccountInstructionForProvider.
 func (s *Store) SetVirtualAccountInstruction(ctx context.Context, paymentID uuid.UUID, instruction ports.TransferInstruction) error {
+	return s.SetVirtualAccountInstructionForProvider(ctx, paymentID, "interswitch", instruction)
+}
+
+// SetVirtualAccountInstructionForProvider persists a DVA instruction for a
+// payment with its originating provider, replacing any previous one.
+func (s *Store) SetVirtualAccountInstructionForProvider(ctx context.Context, paymentID uuid.UUID, provider string, instruction ports.TransferInstruction) error {
+	provider = strings.TrimSpace(provider)
+	if provider == "" {
+		provider = "interswitch"
+	}
 	_, err := s.pool.Exec(ctx, `
-		INSERT INTO virtual_account_instructions(payment_id, account_number, account_name, bank_name, provider_reference, validity_mins, expires_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7)
+		INSERT INTO virtual_account_instructions(payment_id, account_number, account_name, bank_name, provider, provider_reference, external_reference, validity_mins, expires_at)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
 		ON CONFLICT(payment_id) DO UPDATE
 		SET account_number=EXCLUDED.account_number,
 			account_name=EXCLUDED.account_name,
 			bank_name=EXCLUDED.bank_name,
+			provider=EXCLUDED.provider,
 			provider_reference=EXCLUDED.provider_reference,
+			external_reference=EXCLUDED.external_reference,
 			validity_mins=EXCLUDED.validity_mins,
 			expires_at=EXCLUDED.expires_at,
 			updated_at=now()`,
 		paymentID, instruction.AccountNumber, instruction.AccountName, instruction.BankName,
-		instruction.Reference, instruction.ValidityMins, instruction.ExpiresAt)
+		provider, instruction.Reference, instruction.ExternalReference, instruction.ValidityMins, instruction.ExpiresAt)
+	return err
+}
+
+// SetVirtualAccountInstructionExternalReference records the provider's
+// external/session reference from a webhook for later status requeries.
+func (s *Store) SetVirtualAccountInstructionExternalReference(ctx context.Context, paymentID uuid.UUID, externalReference string) error {
+	_, err := s.pool.Exec(ctx, `
+		UPDATE virtual_account_instructions
+		SET external_reference=$2, updated_at=now()
+		WHERE payment_id=$1`, paymentID, strings.TrimSpace(externalReference))
 	return err
 }
 
@@ -147,13 +181,51 @@ func (s *Store) VirtualAccountInstructionByPaymentID(ctx context.Context, paymen
 	var instruction VirtualAccountInstruction
 	err := s.pool.QueryRow(ctx, `
 		SELECT payment_id, account_number, account_name, bank_name,
-		       provider_reference, validity_mins, expires_at, created_at
+		       provider, provider_reference, external_reference, validity_mins, expires_at, created_at
 		FROM virtual_account_instructions
 		WHERE payment_id=$1`, paymentID).Scan(
 		&instruction.PaymentID, &instruction.AccountNumber, &instruction.AccountName,
-		&instruction.BankName, &instruction.ProviderReference, &instruction.ValidityMins,
+		&instruction.BankName, &instruction.Provider, &instruction.ProviderReference,
+		&instruction.ExternalReference, &instruction.ValidityMins,
 		&instruction.ExpiresAt, &instruction.CreatedAt)
 	return instruction, err
+}
+
+// VirtualAccountInstructionByPaymentReference resolves a payment's stored DVA
+// instruction by the payment provider reference. Union Bank status queries
+// require the stored linking reference, not the merchant transaction reference.
+func (s *Store) VirtualAccountInstructionByPaymentReference(ctx context.Context, reference string) (ports.TransferInstruction, error) {
+	var instruction ports.TransferInstruction
+	err := s.pool.QueryRow(ctx, `
+		SELECT vai.account_number, vai.account_name, vai.bank_name,
+		       vai.provider_reference, vai.external_reference, vai.validity_mins, vai.expires_at
+		FROM virtual_account_instructions vai
+		JOIN payments p ON p.id = vai.payment_id
+		WHERE p.provider_reference = $1`, strings.TrimSpace(reference)).Scan(
+		&instruction.AccountNumber, &instruction.AccountName, &instruction.BankName,
+		&instruction.Reference, &instruction.ExternalReference, &instruction.ValidityMins, &instruction.ExpiresAt)
+	return instruction, err
+}
+
+// VirtualAccountInstructionByAccountNumber resolves a destination account
+// number (optionally scoped to a provider) to its payment and instruction.
+func (s *Store) VirtualAccountInstructionByAccountNumber(ctx context.Context, provider, accountNumber string) (VirtualAccountInstructionMatch, error) {
+	var match VirtualAccountInstructionMatch
+	err := s.pool.QueryRow(ctx, `
+		SELECT p.id, p.provider_reference,
+		       vai.payment_id, vai.account_number, vai.account_name, vai.bank_name,
+		       vai.provider, vai.provider_reference, vai.external_reference,
+		       vai.validity_mins, vai.expires_at, vai.created_at
+		FROM virtual_account_instructions vai
+		JOIN payments p ON p.id = vai.payment_id
+		WHERE vai.account_number = $1
+		  AND ($2 = '' OR vai.provider = $2)`,
+		strings.TrimSpace(accountNumber), strings.TrimSpace(provider)).Scan(
+		&match.PaymentID, &match.PaymentReference,
+		&match.Instruction.PaymentID, &match.Instruction.AccountNumber, &match.Instruction.AccountName, &match.Instruction.BankName,
+		&match.Instruction.Provider, &match.Instruction.ProviderReference, &match.Instruction.ExternalReference,
+		&match.Instruction.ValidityMins, &match.Instruction.ExpiresAt, &match.Instruction.CreatedAt)
+	return match, err
 }
 
 // EnqueueInboundMessage persists a normalized WhatsApp message before webhook acknowledgement.

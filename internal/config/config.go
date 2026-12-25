@@ -77,8 +77,21 @@ type Config struct {
 	InterswitchTerminalID            string // fallback TerminalId for Quickteller v5 calls
 	InterswitchCheckoutRender        string // "hosted_fields" (default) or "legacy" redirect form
 
+	// Union Bank of Nigeria Virtual Account Service (VAS) bank-transfer rail.
+	// UNIONBANK_BASE_URL has no hard-coded default; the client uses the single
+	// onboarding private key for both authentication and AES-CBC webhook
+	// decryption.
+	UnionBankEnabled        bool
+	UnionBankBaseURL        string
+	UnionBankPathPrefix     string
+	UnionBankPublicKey      string
+	UnionBankPrivateKey     string
+	UnionBankTimeout        time.Duration
+	UnionBankDVAExpiryHours int
+
 	// BankTransferMode selects how bank-transfer payments are collected:
-	// "interswitch" (dynamic virtual accounts through the virtual accounts API).
+	// "interswitch" (dynamic virtual accounts through the virtual accounts API)
+	// or "unionbank" (Union Bank VAS dynamic accounts).
 	BankTransferMode string
 	// PayoutProvider selects the settlement rail: "interswitch" (Quickteller
 	// single transfer / NIP).
@@ -616,6 +629,13 @@ func Load() (Config, error) {
 		InterswitchVTUServiceIDs:         strings.TrimSpace(os.Getenv("INTERSWITCH_VTU_SERVICE_IDS")),
 		InterswitchVTUItemAmountUnit:     strings.ToLower(strings.TrimSpace(os.Getenv("INTERSWITCH_VTU_ITEM_AMOUNT_UNIT"))),
 		InterswitchCheckoutRender:        strings.ToLower(env("INTERSWITCH_CHECKOUT_RENDER", "hosted_fields")),
+		UnionBankEnabled:                 envBool("UNIONBANK_ENABLED", false),
+		UnionBankBaseURL:                 strings.TrimRight(strings.TrimSpace(os.Getenv("UNIONBANK_BASE_URL")), "/"),
+		UnionBankPathPrefix:              loadUnionBankPathPrefix(),
+		UnionBankPublicKey:               strings.TrimSpace(os.Getenv("UNIONBANK_PUBLIC_KEY")),
+		UnionBankPrivateKey:              os.Getenv("UNIONBANK_PRIVATE_KEY"),
+		UnionBankTimeout:                 envDuration("UNIONBANK_TIMEOUT", 30*time.Second),
+		UnionBankDVAExpiryHours:          int(EnvInt64("UNIONBANK_DVA_EXPIRY_HOURS", 1)),
 		BankTransferMode:                 strings.ToLower(env("BANK_TRANSFER_MODE", "interswitch")),
 		PayoutProvider:                   strings.ToLower(env("PAYOUT_PROVIDER", "interswitch")),
 		RefundProvider:                   strings.ToLower(env("REFUND_PROVIDER", "interswitch")),
@@ -1037,9 +1057,31 @@ func Load() (Config, error) {
 		return Config{}, errors.New("AI_MAX_REQUESTS_PER_MINUTE cannot be negative")
 	}
 	switch cfg.BankTransferMode {
-	case "", "interswitch":
+	case "", "interswitch", "unionbank":
 	default:
-		return Config{}, fmt.Errorf("BANK_TRANSFER_MODE must be \"interswitch\", got %q", cfg.BankTransferMode)
+		return Config{}, fmt.Errorf("BANK_TRANSFER_MODE must be \"interswitch\" or \"unionbank\", got %q", cfg.BankTransferMode)
+	}
+	cfg.UnionBankEnabled = cfg.UnionBankEnabled || cfg.BankTransferMode == "unionbank"
+	if cfg.UnionBankTimeout <= 0 {
+		return Config{}, errors.New("UNIONBANK_TIMEOUT must be positive")
+	}
+	if cfg.UnionBankDVAExpiryHours <= 0 {
+		return Config{}, errors.New("UNIONBANK_DVA_EXPIRY_HOURS must be positive")
+	}
+	if prefix := cfg.UnionBankPathPrefix; prefix != "" && prefix != "/" {
+		if !strings.HasPrefix(prefix, "/") || strings.HasSuffix(prefix, "/") {
+			return Config{}, errors.New("UNIONBANK_PATH_PREFIX must start with \"/\" and must not end with \"/\"")
+		}
+	}
+	if cfg.UnionBankPrivateKey != "" {
+		switch len([]byte(cfg.UnionBankPrivateKey)) {
+		case 16, 24, 32:
+		default:
+			return Config{}, errors.New("UNIONBANK_PRIVATE_KEY must be 16, 24, or 32 UTF-8 bytes for AES")
+		}
+	}
+	if cfg.UnionBankEnabled && cfg.UnionBankBaseURL == "" {
+		return Config{}, errors.New("UNIONBANK_BASE_URL is required when the Union Bank bank-transfer rail is enabled")
 	}
 	switch cfg.PayoutProvider {
 	case "", "interswitch":
@@ -1138,6 +1180,18 @@ func Load() (Config, error) {
 			}
 			if cfg.InterswitchWalletsEnabled && cfg.InterswitchClientSecret == "" {
 				return Config{}, errors.New("INTERSWITCH_CLIENT_SECRET is required in production when Interswitch wallets are enabled")
+			}
+			hasAnyProvider = true
+		}
+		if cfg.UnionBankEnabled || cfg.BankTransferMode == "unionbank" {
+			if cfg.UnionBankBaseURL == "" {
+				return Config{}, errors.New("UNIONBANK_BASE_URL is required in production when unionbank is enabled")
+			}
+			if cfg.UnionBankPublicKey == "" {
+				return Config{}, errors.New("UNIONBANK_PUBLIC_KEY is required in production when unionbank is enabled")
+			}
+			if cfg.UnionBankPrivateKey == "" {
+				return Config{}, errors.New("UNIONBANK_PRIVATE_KEY is required in production when unionbank is enabled")
 			}
 			hasAnyProvider = true
 		}
@@ -1251,6 +1305,22 @@ func validateProductionRails(cfg Config) error {
 	}
 	if cfg.InterswitchWalletsEnabled && (cfg.InterswitchClientID == "" || cfg.InterswitchClientSecret == "" || cfg.InterswitchMerchantCode == "" || cfg.InterswitchWebhookSecret == "") {
 		return errors.New("INTERSWITCH_CLIENT_ID, INTERSWITCH_CLIENT_SECRET, INTERSWITCH_MERCHANT_CODE, and INTERSWITCH_WEBHOOK_SECRET are required when Interswitch wallets are enabled")
+	}
+	if cfg.UnionBankEnabled || cfg.BankTransferMode == "unionbank" {
+		if cfg.UnionBankBaseURL == "" {
+			return errors.New("UNIONBANK_BASE_URL is required when unionbank is enabled in production")
+		}
+		if cfg.UnionBankPublicKey == "" {
+			return errors.New("UNIONBANK_PUBLIC_KEY is required when unionbank is enabled in production")
+		}
+		if cfg.UnionBankPrivateKey == "" {
+			return errors.New("UNIONBANK_PRIVATE_KEY is required when unionbank is enabled in production")
+		}
+		switch len([]byte(cfg.UnionBankPrivateKey)) {
+		case 16, 24, 32:
+		default:
+			return errors.New("UNIONBANK_PRIVATE_KEY must be 16, 24, or 32 UTF-8 bytes for AES")
+		}
 	}
 	if cfg.IdentityProvider == "ninbvnportal" && cfg.NINBVNPortalKey == "" {
 		return errors.New("NINBVNPORTAL_API_KEY is required when IDENTITY_PROVIDER=ninbvnportal")
@@ -1409,6 +1479,21 @@ func env(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// loadUnionBankPathPrefix reads UNIONBANK_PATH_PREFIX with the documented
+// default, preserving an explicitly empty value as "/" (root path) so an
+// operator can disable the prefix without falling back to the default.
+func loadUnionBankPathPrefix() string {
+	raw, ok := os.LookupEnv("UNIONBANK_PATH_PREFIX")
+	if !ok {
+		return "/ubn-pwbt-mw"
+	}
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "/" {
+		return "/"
+	}
+	return raw
 }
 
 // EnvInt64 reads an integer env var with a fallback; exported so test
