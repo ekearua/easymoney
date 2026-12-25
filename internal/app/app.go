@@ -1091,6 +1091,8 @@ func (a *App) routes() http.Handler {
 	})
 	router.Get("/merchant/login", a.merchantLogin)
 	router.With(a.limitLogin).Post("/merchant/login", a.merchantLoginPost)
+	router.Get("/merchant/login/workspace", a.merchantWorkspacePage)
+	router.With(a.limitLogin).Post("/merchant/login/workspace", a.merchantWorkspacePost)
 	router.Get("/merchant/login/2fa", a.secondFactorPage)
 	router.With(a.limitLogin).Post("/merchant/login/2fa", a.secondFactorVerify)
 	router.With(a.limitLogin).Post("/merchant/login/2fa/passkey", a.secondFactorPasskey)
@@ -1313,6 +1315,7 @@ const adminIDContextKey contextKey = "admin_id"
 const adminRoleContextKey contextKey = "admin_role"
 const adminEmailContextKey contextKey = "admin_email"
 const merchantIDContextKey contextKey = "merchant_id"
+const merchantNameContextKey contextKey = "merchant_name"
 const merchantCSRFContextKey contextKey = "merchant_csrf"
 const merchantBulkContextKey contextKey = "merchant_bulk_enabled"
 const agentUserIDContextKey contextKey = "agent_user_id"
@@ -1418,6 +1421,11 @@ func csrfFromContext(ctx context.Context) string {
 func merchantIDFromContext(ctx context.Context) uuid.UUID {
 	id, _ := ctx.Value(merchantIDContextKey).(uuid.UUID)
 	return id
+}
+
+func merchantNameFromContext(ctx context.Context) string {
+	name, _ := ctx.Value(merchantNameContextKey).(string)
+	return name
 }
 
 func merchantCSRFFromContext(ctx context.Context) string {
@@ -1550,6 +1558,13 @@ func (a *App) requireMerchant(next http.Handler) http.Handler {
 			return
 		}
 		ctx = context.WithValue(ctx, merchantBulkContextKey, bulkEnabled)
+		name, err := a.store.MerchantNameByID(ctx, merchantID)
+		if err != nil {
+			a.logger.ErrorContext(ctx, "load merchant name", "error", err)
+			http.Error(w, "account unavailable", http.StatusInternalServerError)
+			return
+		}
+		ctx = context.WithValue(ctx, merchantNameContextKey, name)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -1584,6 +1599,7 @@ func (a *App) renderMerchant(w http.ResponseWriter, name string, r *http.Request
 	data["Title"] = title
 	data["CSRF"] = merchantCSRFFromContext(r.Context())
 	data["MerchantID"] = merchantIDFromContext(r.Context())
+	data["MerchantName"] = merchantNameFromContext(r.Context())
 	data["BulkEnabled"] = merchantBulkEnabledFromContext(r.Context())
 	data["Role"] = merchantRoleFromContext(r.Context())
 	data["MemberEmail"] = merchantMemberEmailFromContext(r.Context())

@@ -169,7 +169,7 @@ func TestSecondFactorLoginFlow(t *testing.T) {
 
 	t.Run("admin", func(t *testing.T) {
 		twoStepLogin(t, client, srv.URL, "/admin/login", "/admin/login/2fa",
-			adminEmail, "admin-pass", adminCookieName, "/admin/metrics")
+			adminEmail, "admin-pass", adminCookieName, "/admin/metrics", "")
 	})
 
 	t.Run("merchant", func(t *testing.T) {
@@ -192,9 +192,9 @@ func TestSecondFactorLoginFlow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// MerchantByEmail returns the OLDEST owner match, and several seeded
-		// merchants share the owner email; set the password on every row the
-		// lookup can land on so the walk signs into whichever it gets.
+		// Several seeded merchants share the owner email; set the password on
+		// every row and explicitly choose the seeded merchant at the workspace
+		// step instead of depending on an arbitrary oldest-match lookup.
 		sameEmail, err := repository.MerchantsIDsWithOwnerEmail(ctx, owner.Email)
 		if err != nil {
 			t.Fatal(err)
@@ -208,12 +208,14 @@ func TestSecondFactorLoginFlow(t *testing.T) {
 			clearMFAState(t, ctx, repository, "merchant", id.String())
 		}
 		twoStepLogin(t, client, srv.URL, "/merchant/login", "/merchant/login/2fa",
-			owner.Email, "merchant-pass", merchantCookieName, "/merchant/scanner")
+			owner.Email, "merchant-pass", merchantCookieName, "/merchant/scanner", merchant.ID.String())
 	})
 }
 
-// twoStepLogin walks one portal's second-factor journey end to end.
-func twoStepLogin(t *testing.T, client *http.Client, base, loginPath, verifyPath, email, password, cookieName, landing string) {
+// twoStepLogin walks one portal's second-factor journey end to end. When
+// workspaceID is set, the password step is expected to present the explicit
+// workspace chooser and this walk selects that merchant before MFA.
+func twoStepLogin(t *testing.T, client *http.Client, base, loginPath, verifyPath, email, password, cookieName, landing, workspaceID string) {
 	t.Helper()
 	resp := postForm(t, client, base+loginPath, url.Values{"email": {email}, "password": {password}})
 	defer resp.Body.Close()
@@ -221,6 +223,29 @@ func twoStepLogin(t *testing.T, client *http.Client, base, loginPath, verifyPath
 		t.Fatalf("login status = %d, want 303 (%s)", resp.StatusCode, snippet(drainBody(t, resp.Body)))
 	}
 	location := resp.Header.Get("Location")
+	if workspaceID != "" {
+		if location != "/merchant/login/workspace" {
+			t.Fatalf("login redirect = %q, want /merchant/login/workspace", location)
+		}
+		var ticket string
+		for _, cookie := range resp.Cookies() {
+			if cookie.Name == merchantWorkspaceCookieName {
+				ticket = cookie.Value
+			}
+		}
+		if ticket == "" {
+			t.Fatal("the workspace step must issue a signed ticket cookie")
+		}
+		choice := postForm(t, client, base+location, url.Values{
+			"ticket": {ticket}, "merchant_id": {workspaceID},
+		})
+		choiceBody := drainBody(t, choice.Body)
+		choice.Body.Close()
+		if choice.StatusCode != http.StatusSeeOther {
+			t.Fatalf("workspace choice status = %d, want 303 (%s)", choice.StatusCode, snippet(choiceBody))
+		}
+		location = choice.Header.Get("Location")
+	}
 	if !strings.HasPrefix(location, verifyPath+"?") {
 		t.Fatalf("login redirect = %q, want %s", location, verifyPath)
 	}

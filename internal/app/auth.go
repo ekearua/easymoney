@@ -285,36 +285,79 @@ func (a *App) merchantLoginPost(w http.ResponseWriter, r *http.Request) {
 	}
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	password := r.FormValue("password")
-	// Staff accounts are checked first: their role decides the landing page and
-	// every route they may reach.
-	if member, memberErr := a.store.MerchantMemberByEmail(r.Context(), email); memberErr == nil &&
-		member.PasswordHash != "" && member.Status == store.MemberStatusActive &&
-		bcrypt.CompareHashAndPassword([]byte(member.PasswordHash), []byte(password)) == nil {
-		a.completeMerchantMemberLogin(w, r, member)
+	// One email can hold several owner or staff seats. Match the password
+	// against every candidate; if more than one active workspace accepts it,
+	// make the person choose explicitly instead of silently landing in an
+	// arbitrary merchant console.
+	accesses, err := a.store.MerchantPortalAccessByEmail(r.Context(), email)
+	if err != nil {
+		a.logger.ErrorContext(r.Context(), "load merchant workspaces", "error", err)
+		http.Error(w, "sign-in failed", http.StatusInternalServerError)
 		return
 	}
-	merchant, err := a.store.MerchantByEmail(r.Context(), email)
-	if err != nil || merchant.PasswordHash == "" ||
-		bcrypt.CompareHashAndPassword([]byte(merchant.PasswordHash), []byte(password)) != nil {
+	var matched []store.MerchantPortalAccess
+	passwordMatched := false
+	for _, access := range accesses {
+		if access.PasswordHash == "" ||
+			bcrypt.CompareHashAndPassword([]byte(access.PasswordHash), []byte(password)) != nil {
+			continue
+		}
+		passwordMatched = true
+		active, _, err := a.store.MerchantAccess(r.Context(), access.MerchantID)
+		if err != nil {
+			a.logger.ErrorContext(r.Context(), "check merchant access", "error", err)
+			http.Error(w, "sign-in failed", http.StatusInternalServerError)
+			return
+		}
+		if active {
+			matched = append(matched, access)
+		}
+	}
+	if len(matched) == 0 {
 		a.limiter.fail(clientIP(r))
+		if passwordMatched {
+			a.renderStatus(w, "merchant_login.html", map[string]any{
+				"AppName": a.cfg.AppName,
+				"Error":   "This merchant account has been disabled. Contact support.",
+			}, http.StatusForbidden)
+			return
+		}
 		a.renderStatus(w, "merchant_login.html", map[string]any{"AppName": a.cfg.AppName, "Error": "Invalid email or password."}, http.StatusUnauthorized)
 		return
 	}
-	if active, _, err := a.store.MerchantAccess(r.Context(), merchant.ID); err != nil {
-		http.Error(w, "sign-in failed", http.StatusInternalServerError)
-		return
-	} else if !active {
-		a.renderStatus(w, "merchant_login.html", map[string]any{
-			"AppName": a.cfg.AppName,
-			"Error":   "This merchant account has been disabled. Contact support.",
-		}, http.StatusForbidden)
-		return
-	}
-	if a.secondFactorRequired(r.Context(), store.MFAScopeMerchant, merchant.ID) {
-		a.beginSecondFactor(w, r, store.MFAScopeMerchant, merchant.ID, email)
+	if len(matched) > 1 {
+		_, signed, err := a.merchantWorkspaceSelection(email, matched)
+		if err != nil {
+			a.logger.ErrorContext(r.Context(), "prepare merchant workspace step", "error", err)
+			http.Error(w, "sign-in failed", http.StatusInternalServerError)
+			return
+		}
+		a.setMerchantWorkspaceCookie(w, signed)
+		http.Redirect(w, r, "/merchant/login/workspace", http.StatusSeeOther)
 		return
 	}
-	a.completeMerchantLogin(w, r, merchant.ID)
+	a.clearMerchantWorkspaceCookie(w)
+	chosen := matched[0]
+	if chosen.AccessKind == "member" {
+		if chosen.MemberID == nil {
+			http.Error(w, "sign-in failed", http.StatusInternalServerError)
+			return
+		}
+		member, err := a.store.MerchantMemberByID(r.Context(), chosen.MerchantID, *chosen.MemberID)
+		if err != nil || member.Status != store.MemberStatusActive {
+			a.limiter.fail(clientIP(r))
+			a.renderStatus(w, "merchant_login.html", map[string]any{"AppName": a.cfg.AppName, "Error": "Invalid email or password."}, http.StatusUnauthorized)
+			return
+		}
+		a.limiter.success(clientIP(r))
+		a.completeMerchantMemberLogin(w, r, member)
+		return
+	}
+	if a.secondFactorRequired(r.Context(), store.MFAScopeMerchant, chosen.MerchantID) {
+		a.beginSecondFactor(w, r, store.MFAScopeMerchant, chosen.MerchantID, email)
+		return
+	}
+	a.completeMerchantLogin(w, r, chosen.MerchantID)
 }
 
 func (a *App) merchantLogout(w http.ResponseWriter, r *http.Request) {

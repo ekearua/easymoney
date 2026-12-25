@@ -2096,3 +2096,30 @@ a.admin-queue-footer:hover { text-decoration: underline; }
 }
 .marketplace-card-name { font-weight: 700; color: #0A0A0A; }
 .marketplace-price { margin: 10px 0 0; font-weight: 700; color: #0A0A0A; }
+
+/* Explicit merchant workspace selection */
+.admin-sidebar-workspace {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #D2D2D2);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--muted, #555);
+  overflow-wrap: anywhere;
+}
+.admin-sidebar-workspace strong { color: var(--green, #087F5B); }
+.workspace-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line, #D2D2D2);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.workspace-choice:hover { border-color: var(--green, #087F5B); }
+.workspace-choice input[type=radio] { margin-top: 4px; accent-color: var(--green, #087F5B); }
+.workspace-choice-text { display: flex; flex-direction: column; }
+.workspace-choice-name { font-weight: 700; color: var(--ink, #0A0A0A); }
+.workspace-choice-role { font-size: 12px; color: var(--muted, #555); text-transform: capitalize; }

@@ -85,6 +85,51 @@ func (s *Store) MerchantMemberByEmail(ctx context.Context, email string) (Mercha
 	return scanMerchantMember(row)
 }
 
+// MerchantPortalAccess is one workspace an email address can sign into, either
+// as the owner of a merchant or as an active staff member of one. An address may
+// hold several such seats at once, so sign-in must resolve every candidate
+// explicitly instead of arbitrarily picking the first owner or first member.
+type MerchantPortalAccess struct {
+	MerchantID   uuid.UUID
+	MerchantName string
+	AccessKind   string // "owner" or "member"
+	MemberID     *uuid.UUID
+	Role         string
+	PasswordHash string
+}
+
+// MerchantPortalAccessByEmail returns every owner and active staff workspace
+// reachable with the given email, ordered deterministically by merchant name
+// and access kind.
+func (s *Store) MerchantPortalAccessByEmail(ctx context.Context, email string) ([]MerchantPortalAccess, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT m.id, m.name, 'owner', NULL::uuid, 'owner', COALESCE(m.password_hash,'')
+		FROM merchants m
+		JOIN merchant_owners mo ON mo.merchant_id=m.id
+		JOIN users u ON u.id=mo.user_id
+		WHERE lower(u.email)=lower($1)
+		UNION ALL
+		SELECT mm.merchant_id, COALESCE(mer.name,''), 'member', mm.id, mm.role, COALESCE(mm.password_hash,'')
+		FROM merchant_members mm
+		LEFT JOIN merchants mer ON mer.id=mm.merchant_id
+		WHERE lower(mm.email)=lower($1) AND mm.status=$2
+		ORDER BY 2 ASC, 3 ASC, 1 ASC`, strings.TrimSpace(email), MemberStatusActive)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []MerchantPortalAccess
+	for rows.Next() {
+		var item MerchantPortalAccess
+		if err := rows.Scan(&item.MerchantID, &item.MerchantName, &item.AccessKind,
+			&item.MemberID, &item.Role, &item.PasswordHash); err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}
+
 // MerchantMemberByInviteToken resolves an unexpired invite.
 func (s *Store) MerchantMemberByInviteToken(ctx context.Context, token string) (MerchantMember, error) {
 	row := s.pool.QueryRow(ctx, `

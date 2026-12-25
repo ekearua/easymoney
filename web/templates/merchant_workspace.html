@@ -1,0 +1,35 @@
+{{define "merchant_workspace.html"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Choose workspace · {{.AppName}}</title>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="login-body public-body">
+  <main class="login-card public-auth">
+    <img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32" class="public-auth-mark">
+    <p class="public-eyebrow">Merchant portal</p>
+    <h1>Choose a workspace</h1>
+    <p class="public-subtitle">{{.Email}} has access to more than one merchant account. Select the workspace you want to open.</p>
+    {{if .Error}}<div class="public-alert" role="alert"><span class="public-alert-icon" aria-hidden="true">!</span><span>{{.Error}}</span></div>{{end}}
+    <form method="post" action="/merchant/login/workspace" class="public-form">
+      <input type="hidden" name="ticket" value="{{.Ticket}}">
+      {{range .Choices}}
+      <label class="workspace-choice">
+        <input type="radio" name="merchant_id" value="{{.MerchantID}}" required>
+        <span class="workspace-choice-text">
+          <span class="workspace-choice-name">{{.MerchantName}}</span>
+          <span class="workspace-choice-role">{{if eq .AccessKind "owner"}}Owner{{else}}{{.Role}} staff{{end}}</span>
+        </span>
+      </label>
+      {{end}}
+      <button type="submit">Continue</button>
+    </form>
+    <p class="public-subtitle"><a href="/merchant/login">Use a different account</a></p>
+  </main>
+</body>
+</html>
+{{end}}

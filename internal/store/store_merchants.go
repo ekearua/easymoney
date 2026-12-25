@@ -578,6 +578,13 @@ func (s *Store) ServicesByMerchantID(ctx context.Context, merchantID uuid.UUID) 
 	return services, rows.Err()
 }
 
+// MerchantNameByID returns the display name of a merchant workspace.
+func (s *Store) MerchantNameByID(ctx context.Context, merchantID uuid.UUID) (string, error) {
+	var name string
+	err := s.pool.QueryRow(ctx, `SELECT name FROM merchants WHERE id=$1`, merchantID).Scan(&name)
+	return name, err
+}
+
 // MerchantByEmail returns the merchant whose owner has the given email address.
 func (s *Store) MerchantByEmail(ctx context.Context, email string) (Merchant, error) {
 	var merchant Merchant

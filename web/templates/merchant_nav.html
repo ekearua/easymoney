@@ -12,6 +12,7 @@
       {{else}}
         {{if eq $role "records"}}<a class="admin-sidebar-brand" href="/merchant/records"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{else if eq $role "payments"}}<a class="admin-sidebar-brand" href="/merchant/payables"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{else}}<a class="admin-sidebar-brand" href="/merchant/scanner"><img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32"><span>{{.AppName}}</span></a>{{end}}
       {{end}}
+      {{if .MerchantName}}<div class="admin-sidebar-workspace">Workspace: <strong>{{.MerchantName}}</strong></div>{{end}}
     </div>
     <nav class="admin-sidebar-nav">
       {{if $isBulk}}
@@ -74,7 +75,7 @@
       {{end}}
     </nav>
     <div class="sidebar-footer">
-      <form method="post" action="/merchant/logout"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button class="link-button">Sign out</button></form>
+      <form method="post" action="/merchant/logout"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button class="link-button">Sign out / switch workspace</button></form>
     </div>
   </aside>
   <header class="admin-mobile-header">
