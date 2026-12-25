@@ -188,6 +188,14 @@ func (a *App) adminMerchants(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
 		return
 	}
+	ownerEmails := make(map[uuid.UUID]string, len(merchants))
+	for _, m := range merchants {
+		if ownerID, err := a.store.MerchantOwnerID(r.Context(), m.ID); err == nil {
+			if user, err := a.store.UserByID(r.Context(), ownerID); err == nil {
+				ownerEmails[m.ID] = user.Email
+			}
+		}
+	}
 	settings := make(map[uuid.UUID]store.MerchantBulkSettings, len(merchants))
 	for _, merchant := range merchants {
 		if value, serr := a.store.MerchantBulkSettings(r.Context(), merchant.ID); serr == nil {
@@ -216,15 +224,19 @@ func (a *App) adminMerchants(w http.ResponseWriter, r *http.Request) {
 	}
 	data := map[string]any{
 		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
-		"Merchants": merchants, "Registrations": registrations, "BulkEnabled": bulkEnabled,
+		"Merchants":        merchants, "Registrations": registrations, "BulkEnabled": bulkEnabled,
 		"Members": members, "Settings": settings, "InviteLink": inviteLink,
 		"Error":             r.URL.Query().Get("error"),
 		"BulkWalletBalance": bulkWallet, "BulkTotalSpent": bulkSpent,
 		"BulkCompletedBatches": bulkCompleted, "BulkTotalBatches": bulkTotal,
 		"BulkRecipientsPaid": bulkPaid,
+		"OwnerEmails":        ownerEmails,
 	}
 	if merchantCreated := r.URL.Query().Get("merchant_created"); merchantCreated == "1" {
 		data["MerchantCreated"] = true
+	}
+	if r.URL.Query().Get("email_updated") == "1" {
+		data["EmailUpdated"] = true
 	}
 	if resetURL := r.URL.Query().Get("reset_url"); resetURL != "" {
 		data["ResetURL"] = resetURL
@@ -234,6 +246,9 @@ func (a *App) adminMerchants(w http.ResponseWriter, r *http.Request) {
 	}
 	if passwordSet := r.URL.Query().Get("password_set"); passwordSet == "1" {
 		data["PasswordSet"] = true
+	}
+	if r.URL.Query().Get("email_updated") == "1" {
+		data["EmailUpdated"] = true
 	}
 	if linkSent := r.URL.Query().Get("password_link_sent"); linkSent == "1" {
 		data["PasswordLinkSent"] = true
@@ -486,11 +501,11 @@ func (a *App) adminAuditLog(w http.ResponseWriter, r *http.Request) {
 	a.renderAdmin(w, "admin_audit.html", r, "Audit log", map[string]any{
 		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Entries":          entries,
-		"ChainCount":    count,
-		"ChainBroken":   broken,
-		"ChainChecks":   chainChecks,
-		"ChainAlert":    openAlert,
-		"HasChainAlert": hasAlert,
+		"ChainCount":       count,
+		"ChainBroken":      broken,
+		"ChainChecks":      chainChecks,
+		"ChainAlert":       openAlert,
+		"HasChainAlert":    hasAlert,
 	})
 }
 
@@ -628,10 +643,10 @@ func (a *App) adminKYC(w http.ResponseWriter, r *http.Request) {
 	a.renderAdmin(w, "admin_kyc.html", r, "KYC ladder", map[string]any{
 		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Profiles":         profiles,
-		"Cases":    cases,
-		"Alerts":   alerts,
-		"ByTier":   byTier,
-		"Devices":  devices,
+		"Cases":            cases,
+		"Alerts":           alerts,
+		"ByTier":           byTier,
+		"Devices":          devices,
 		// Rail filter for the monitoring queue: the rails the engine tags
 		// alerts with, plus the active selection (empty = all rails).
 		"AlertRails":  []string{kyc.RailPayment, kyc.RailTopup, kyc.RailStandingCredit, kyc.RailRefund, kyc.RailPayout},
@@ -909,6 +924,35 @@ func (a *App) adminApproveMerchantRegistration(w http.ResponseWriter, r *http.Re
 	}
 	a.audit(r, "admin.merchants.approved", "merchant", merchant.ID.String(), map[string]any{"name": merchant.Name, "registration_id": id.String()})
 	http.Redirect(w, r, "/admin/merchants", http.StatusSeeOther)
+}
+
+// adminSetMerchantOwnerEmail updates the owner account email for a merchant.
+func (a *App) adminSetMerchantOwnerEmail(w http.ResponseWriter, r *http.Request) {
+	if r.FormValue("csrf_token") != csrfFromContext(r.Context()) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "invalid merchant id", http.StatusBadRequest)
+		return
+	}
+	email := strings.TrimSpace(r.FormValue("owner_email"))
+	if email == "" {
+		http.Error(w, "email required", http.StatusBadRequest)
+		return
+	}
+	ownerID, err := a.store.MerchantOwnerID(r.Context(), id)
+	if err != nil {
+		http.Error(w, "merchant has no owner account", http.StatusBadRequest)
+		return
+	}
+	if err := a.store.UpdateUserEmail(r.Context(), ownerID, email); err != nil {
+		http.Error(w, "save failed", http.StatusInternalServerError)
+		return
+	}
+	a.audit(r, "admin.merchants.owner_email_updated", "merchant", id.String(), map[string]any{"owner_id": ownerID.String(), "email": email})
+	http.Redirect(w, r, "/admin/merchants?email_updated=1", http.StatusSeeOther)
 }
 
 func (a *App) adminSetMerchantPassword(w http.ResponseWriter, r *http.Request) {
@@ -1350,7 +1394,7 @@ func (a *App) renderScanningAdmin(w http.ResponseWriter, r *http.Request, extra 
 	data := map[string]any{
 		"GeneratedAtLabel": time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 		"Services":         services, "Readers": readers, "Tokens": tokens,
-		"Attempts":         attempts, "Merchants": merchants,
+		"Attempts": attempts, "Merchants": merchants,
 	}
 	for key, value := range extra {
 		data[key] = value
@@ -1379,7 +1423,7 @@ func (a *App) adminDeadLetter(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.logger.WarnContext(r.Context(), "list failed webhooks", "error", err)
 		a.renderAdmin(w, "dead_letter.html", r, "Dead-Letter Queue", map[string]any{
-			"GeneratedAtLabel":    time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+			"GeneratedAtLabel":      time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
 			"DeadLetterUnavailable": true,
 		})
 		return
@@ -1388,8 +1432,8 @@ func (a *App) adminDeadLetter(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.logger.WarnContext(r.Context(), "list failed business events", "error", err)
 		a.renderAdmin(w, "dead_letter.html", r, "Dead-Letter Queue", map[string]any{
-			"GeneratedAtLabel":    time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
-			"Webhooks":            webhooks,
+			"GeneratedAtLabel":      time.Now().UTC().Format("2 Jan 2006 15:04 UTC"),
+			"Webhooks":              webhooks,
 			"DeadLetterUnavailable": true,
 		})
 		return

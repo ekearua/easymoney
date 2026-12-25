@@ -51,6 +51,7 @@ import (
 	smsprovider "whatsapp-payment-demo/internal/providers/sms"
 	"whatsapp-payment-demo/internal/providers/telegram"
 	"whatsapp-payment-demo/internal/providers/tiktok"
+	unionbankprovider "whatsapp-payment-demo/internal/providers/unionbank"
 	"whatsapp-payment-demo/internal/providers/vtpass"
 	"whatsapp-payment-demo/internal/providers/whatsapp"
 	xprovider "whatsapp-payment-demo/internal/providers/x"
@@ -71,6 +72,7 @@ type App struct {
 	logger                *slog.Logger
 	store                 *store.Store
 	interswitch           *interswitchprovider.Client
+	unionbank             *unionbankprovider.Client
 	telegram              *telegram.Client
 	instagram             *instagram.Client
 	facebookmessenger     *facebookmessenger.Client
@@ -192,14 +194,31 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		SenderEmail:           cfg.InterswitchSenderEmail,
 		InitiatingEntityCode:  cfg.InterswitchInitiatingEntityCode,
 	})
+	// Union Bank VAS is an optional bank-transfer DVA provider. It shares the
+	// bank_transfer rail with Interswitch; BANK_TRANSFER_MODE chooses which
+	// gateway serves that rail while card checkout stays on Interswitch.
+	var unionBankClient *unionbankprovider.Client
+	if cfg.UnionBankEnabled || cfg.BankTransferMode == "unionbank" {
+		unionBankClient = unionbankprovider.New(unionbankprovider.Options{
+			BaseURL:      cfg.UnionBankBaseURL,
+			PathPrefix:   cfg.UnionBankPathPrefix,
+			PublicKey:    cfg.UnionBankPublicKey,
+			PrivateKey:   cfg.UnionBankPrivateKey,
+			Timeout:      cfg.UnionBankTimeout,
+			ExpiryHours:  cfg.UnionBankDVAExpiryHours,
+			Instructions: repository,
+		})
+	}
 	// Build the payment gateway registry. Interswitch is always registered so
 	// card checkout resolves even in the backlog demo where no secret is set.
-	// Interswitch is registered for both the card checkout rail and the
-	// bank-transfer rail: bank-transfer payments are created as Interswitch
-	// gateway transactions and verified through the same requery path.
+	// The bank-transfer rail defaults to Interswitch and switches to Union
+	// Bank only when BANK_TRANSFER_MODE=unionbank.
 	gateways := map[string]ports.PaymentGateway{
 		service.ProviderInterswitch:  interswitchClient,
 		service.ProviderBankTransfer: interswitchClient,
+	}
+	if strings.EqualFold(strings.TrimSpace(cfg.BankTransferMode), "unionbank") && unionBankClient != nil {
+		gateways[service.ProviderBankTransfer] = unionBankClient
 	}
 	router := service.NewProviderRouter(gateways, logger)
 	whatsappClient := whatsapp.New(cfg.WhatsAppAppSecret, cfg.WhatsAppAccessToken, cfg.WhatsAppPhoneNumberID, cfg.WhatsAppGraphVersion, cfg.WhatsAppTemplateLocale)
@@ -616,7 +635,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	programPursesService := service.NewProgramPursesService(repository, logger)
 	convo.SetProgramPursesService(programPursesService)
 	app := &App{
-		cfg: cfg, logger: logger, store: repository, interswitch: interswitchClient,
+		cfg: cfg, logger: logger, store: repository, interswitch: interswitchClient, unionbank: unionBankClient,
 		telegram: telegramClient, instagram: instagramClient, facebookmessenger: facebookMessengerClient, tiktok: tiktokClient, x: xClient,
 		whatsapp: whatsappClient, payments: paymentService,
 		data:         dataService,
@@ -875,6 +894,7 @@ func (a *App) routes() http.Handler {
 	router.With(webhookLimit).Post("/webhooks/sms", a.receiveSMSWebhook)
 	router.With(webhookLimit).Post("/webhooks/sms/status", a.receiveSMSStatusWebhook)
 	router.With(webhookLimit).Post("/webhooks/interswitch", a.receiveInterswitchWebhook)
+	router.With(webhookLimit).Post("/webhooks/unionbank", a.receiveUnionBankWebhook)
 	router.With(webhookLimit).Post("/webhooks/vtpass", a.receiveVTPassWebhook)
 	router.With(publicLimit).Get("/payments/return", a.paymentReturn)
 	router.With(publicLimit).Post("/payments/return", a.paymentReturn)
@@ -962,6 +982,7 @@ func (a *App) routes() http.Handler {
 		admin.Get("/admin/accepted-numbers", a.adminAcceptedNumbers)
 		admin.With(a.requireRole(store.RoleAdmin, store.RoleCompliance)).Post("/admin/merchant-registrations/{id}/approve", a.adminApproveMerchantRegistration)
 		admin.With(a.requireRole(store.RoleAdmin, store.RoleSupport)).Post("/admin/merchants/{id}/password", a.adminSetMerchantPassword)
+		admin.With(a.requireRole(store.RoleAdmin, store.RoleSupport)).Post("/admin/merchants/{id}/owner-email", a.adminSetMerchantOwnerEmail)
 		admin.With(a.requireRole(store.RoleAdmin, store.RoleSupport)).Post("/admin/merchants/{id}/password-link", a.adminSendMerchantPasswordLink)
 		admin.With(a.requireRole(store.RoleAdmin)).Post("/admin/merchants/{id}/mfa-reset", a.adminResetMerchantFactors)
 		admin.With(a.requireRole(store.RoleAdmin)).Post("/admin/merchants/{id}/payment-terms", a.adminSetMerchantPaymentTerms)
@@ -1170,8 +1191,8 @@ func (a *App) routes() http.Handler {
 			bg.With(records).Get("/merchant/records/intake-submissions/export", a.merchantIntakeSubmissionsExport)
 			bg.With(records).Get("/merchant/records/intake-submissions/{id}", a.merchantIntakeSubmissionDetail)
 			bg.With(records).Post("/merchant/records/intake-submissions/{id}/promote", a.merchantIntakeSubmissionPromote)
-			bg.With(records).Post("/merchant/records/intake-submissions/{id}/archive", a.merchantIntakeSubmissionArchive)
 			bg.With(records).Post("/merchant/records/intake-submissions/{id}/reject", a.merchantIntakeSubmissionReject)
+			bg.With(records).Post("/merchant/records/intake-submissions/{id}/archive", a.merchantIntakeSubmissionArchive)
 			bg.With(records).Get("/merchant/records/{id}", a.merchantRecordDetail)
 			bg.With(records).Post("/merchant/records/{id}", a.merchantRecordSave)
 			bg.With(records).Post("/merchant/records/{id}/verify", a.merchantRecordVerify)
