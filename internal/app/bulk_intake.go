@@ -233,6 +233,7 @@ func (a *App) publicBulkIntakeConfirmVIN(w http.ResponseWriter, r *http.Request)
 		// Legacy token route: verify the pending link belongs to the resolved link.
 	}
 	link, merchant, ok, err := a.resolveIntakeLink(ctx, r, reference)
+	a.logger.InfoContext(ctx, "DEBUG resolve", "ok", ok, "err", err, "linkID", link.ID, "pendingLinkID", pending.LinkID, "linkMerchantID", link.MerchantID, "pendingMerchantID", pending.MerchantID)
 	if err != nil {
 		a.intakeServerError(w, r, "resolve intake link", err)
 		return
