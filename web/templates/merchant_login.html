@@ -5,17 +5,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Merchant login · {{.AppName}}</title>
-  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css">
-<script src="/static/htmx.min.js" defer></script></head>
-<body class="login-body">
-  <main class="admin-main admin-page" hx-history-elt id="admin-content"><span hidden data-admin-page-class="admin-main admin-page"></span>
-    <img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32" class="login-mark"><p class="eyebrow">Merchant portal</p>
-    <h1>{{.AppName}}</h1>
-    <p class="muted">Sign in to manage your store.</p>
-    {{if .Error}}<div class="alert">{{.Error}}</div>{{end}}
-    <form method="post" action="/merchant/login">
-      <label>Email<input type="email" name="email" autocomplete="username" required></label>
-      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+  <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="login-body public-body">
+  <main class="login-card public-auth">
+    <img src="/static/brand/faya-mark.svg" alt="Faya" width="32" height="32" class="public-auth-mark">
+    <p class="public-eyebrow">Merchant portal</p>
+    <h1>Sign in</h1>
+    <p class="public-subtitle">Manage your store, links, and settlements.</p>
+    {{if .Error}}<div class="public-alert" role="alert"><span class="public-alert-icon" aria-hidden="true">!</span><span>{{.Error}}</span></div>{{end}}
+    <form method="post" action="/merchant/login" class="public-form">
+      <div class="public-field">
+        <label for="merchant-email">Email</label>
+        <input id="merchant-email" type="email" name="email" autocomplete="username" required>
+      </div>
+      <div class="public-field">
+        <label for="merchant-password">Password</label>
+        <input id="merchant-password" type="password" name="password" autocomplete="current-password" required>
+      </div>
       <button type="submit">Sign in</button>
     </form>
   </main>

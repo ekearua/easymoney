@@ -50,28 +50,28 @@
       <p class="muted" id="passkey-status" role="status"></p>
       <script src="/static/passkey.js" defer></script>
     {{else if eq .Method "email"}}
-      <p class="muted">Enter the {{.CodeLength}}-digit code we sent to {{if .EmailTo}}{{.EmailTo}}{{else}}your email address{{end}}.</p>
+      <p class="muted">Enter the {{.CodeLength}}-digit code sent to {{if .EmailTo}}{{.EmailTo}}{{else}}your email address{{end}}.</p>
       <form method="post" action="{{.StepPath}}">
         <input type="hidden" name="token" value="{{.Token}}">
         <input type="hidden" name="account" value="{{.Account}}">
-        <label for="mfa-email-code">Emailed code</label>
-        <input id="mfa-email-code" type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="{{.CodeLength}}" autocomplete="one-time-code" autofocus required>
+        <label for="mfa-email-code">Verification code</label>
+        <input id="mfa-email-code" type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="{{.CodeLength}}" autocomplete="one-time-code" autofocus required data-otp-cells="true">
         <button type="submit">Continue</button>
       </form>
       <form method="post" action="{{.StepPath}}">
         <input type="hidden" name="token" value="{{.Token}}">
         <input type="hidden" name="account" value="{{.Account}}">
         <input type="hidden" name="action" value="resend">
-        <button type="submit" class="public-btn--secondary">Send a new code</button>
+        <button type="submit" class="public-btn--secondary">Resend code</button>
       </form>
     {{else}}
       <p class="muted">Enter the {{.CodeLength}}-digit code from your authenticator app.</p>
       <form method="post" action="{{.StepPath}}">
         <input type="hidden" name="token" value="{{.Token}}">
         <input type="hidden" name="account" value="{{.Account}}">
-        <label for="mfa-totp-code">Authentication code</label>
-        <input id="mfa-totp-code" type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="{{.CodeLength}}" autocomplete="one-time-code" autofocus required>
-        <button type="submit">{{if .Enrolling}}Verify and set up{{else}}Verify{{end}}</button>
+        <label for="mfa-totp-code">Verification code</label>
+        <input id="mfa-totp-code" type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="{{.CodeLength}}" autocomplete="one-time-code" autofocus required data-otp-cells="true">
+        <button type="submit">{{if .Enrolling}}Verify and set up{{else}}Continue{{end}}</button>
       </form>
     {{end}}
 
@@ -85,6 +85,7 @@
       </form>
     {{end}}
     <p class="public-note"><a href="{{.CancelPath}}">{{.CancelLabel}}</a></p>
+    <script src="/static/vin-input.js" defer></script>
   </main>
 </body>
 </html>

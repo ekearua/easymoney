@@ -36,7 +36,7 @@
     <label>Government ID number<input type="text" name="id_number" autocomplete="off" required></label>
     {{if .StepUpRequired}}
       {{if .StepUpAvailable}}
-      <label>Authenticator code<input type="text" name="step_up_code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required></label>
+      <label>Authenticator code<input type="text" name="step_up_code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required data-otp-cells="true"></label>
       {{else}}
       <p class="muted">No authenticator app is enrolled. Add one under <a href="/agent/security">Security</a> before paying out.</p>
       {{end}}
@@ -60,5 +60,5 @@
   <p class="muted">Only the pickup code resolves a payout; this list is for staffing and does not authorise anything.</p>
 </section>
 
-</main></body></html>
+</main><script src="/static/vin-input.js" defer></script></body></html>
 {{end}}

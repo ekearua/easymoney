@@ -2123,3 +2123,42 @@ a.admin-queue-footer:hover { text-decoration: underline; }
 .workspace-choice-text { display: flex; flex-direction: column; }
 .workspace-choice-name { font-weight: 700; color: var(--ink, #0A0A0A); }
 .workspace-choice-role { font-size: 12px; color: var(--muted, #555); text-transform: capitalize; }
+
+/* Per-character entry cells: VIN in groups of four, OTP as one row. */
+.code-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 0;
+}
+.code-group {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.code-cells .code-cell,
+.public-body .code-cells .code-cell {
+  display: block;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  height: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--pub-line, #D2D2D2);
+  border-radius: 10px;
+  background: var(--pub-surface, #FFFFFF);
+  color: var(--pub-ink, #000000);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.code-cells .code-cell:focus-visible,
+.public-body .code-cells .code-cell:focus-visible {
+  outline: 3px solid var(--pub-blue, #0327C2);
+  outline-offset: 2px;
+  border-color: var(--pub-blue, #0327C2);
+}

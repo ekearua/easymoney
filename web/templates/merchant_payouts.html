@@ -13,7 +13,7 @@
   <form method="post" action="/merchant/payouts/step-up" class="inline-block">
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">
     <input type="hidden" name="batch" value="{{.BatchNo}}">
-    <label>Authenticator code <input class="input-small" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+    <label>Authenticator code <input class="input-small" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required data-otp-cells="true"></label>
     <button class="btn" type="submit">Confirm</button>
   </form>
   {{else}}
@@ -41,5 +41,5 @@
   </tbody></table></div>
 </section>
 
-</main></div></body></html>
+</main></div><script src="/static/vin-input.js" defer></script></body></html>
 {{end}}
