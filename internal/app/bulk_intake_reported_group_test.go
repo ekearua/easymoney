@@ -114,8 +114,14 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 
 	form.Set("group_name", " Community Union ")
 	accepted, acceptedBody := post(formPath, form)
-	if accepted.StatusCode != http.StatusOK || !strings.Contains(acceptedBody, "Details received") {
-		t.Fatalf("valid write-in submission: status=%d body=%s", accepted.StatusCode, acceptedBody)
+	if accepted.StatusCode != http.StatusOK || !strings.Contains(acceptedBody, "Please re-enter your VIN") {
+		t.Fatalf("valid write-in submission should ask for VIN confirmation: status=%d body=%s", accepted.StatusCode, acceptedBody)
+	}
+	pendingID := extractHiddenValue(t, acceptedBody, "pending_id")
+	confirmForm := url.Values{"pending_id": {pendingID}, "vin_confirm": {"ABCDEFGH 1234 56789"}, "form_started": {"1"}, "form_sig": {"x"}}
+	confirmed, confirmedBody := post(formPath+"/confirm-vin", confirmForm)
+	if confirmed.StatusCode != http.StatusOK || !strings.Contains(confirmedBody, "Details received") {
+		t.Fatalf("valid VIN confirmation: status=%d body=%s", confirmed.StatusCode, confirmedBody)
 	}
 
 	submissions, err := repository.ListBulkIntakeSubmissions(ctx, merchant.ID, "", link.ID, 10, 0)
@@ -166,8 +172,14 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 	issueForm.Set("vin", "ZZZZZZZZ123456789")
 	issueForm.Set("account_number", "1234567891")
 	issue, issueBody := post(nextFormPath, issueForm)
-	if issue.StatusCode != http.StatusOK || !strings.Contains(issueBody, "Details received") {
-		t.Fatalf("issue-bearing intake submission: status=%d body=%s", issue.StatusCode, issueBody)
+	if issue.StatusCode != http.StatusOK || !strings.Contains(issueBody, "Please re-enter your VIN") {
+		t.Fatalf("issue-bearing intake submission should ask for VIN confirmation: status=%d body=%s", issue.StatusCode, issueBody)
+	}
+	issuePendingID := extractHiddenValue(t, issueBody, "pending_id")
+	issueConfirmForm := url.Values{"pending_id": {issuePendingID}, "vin_confirm": {"ZZZZ ZZZZ 1234 56789"}, "form_started": {"1"}, "form_sig": {"x"}}
+	issueConfirmed, issueConfirmedBody := post(nextFormPath+"/confirm-vin", issueConfirmForm)
+	if issueConfirmed.StatusCode != http.StatusOK || !strings.Contains(issueConfirmedBody, "Details received") {
+		t.Fatalf("issue-bearing VIN confirmation: status=%d body=%s", issueConfirmed.StatusCode, issueConfirmedBody)
 	}
 	issueSubmissions, err := repository.ListBulkIntakeSubmissions(ctx, merchant.ID, "", nextLink.ID, 10, 0)
 	if err != nil || len(issueSubmissions) != 1 {
@@ -182,6 +194,21 @@ func TestPublicIntakeWriteInCreatesGroupAndAcceptsCleanRecipient(t *testing.T) {
 	if err != nil || len(groups) != 2 {
 		t.Fatalf("second write-in did not add its group: groups=%+v err=%v", groups, err)
 	}
+}
+
+func extractHiddenValue(t *testing.T, body, name string) string {
+	t.Helper()
+	marker := `name="` + name + `" value="`
+	start := strings.Index(body, marker)
+	if start < 0 {
+		t.Fatalf("hidden field %q not found in body", name)
+	}
+	start += len(marker)
+	end := strings.Index(body[start:], `"`)
+	if end < 0 {
+		t.Fatalf("hidden field %q has no closing quote", name)
+	}
+	return body[start : start+end]
 }
 
 func readResponseBody(t *testing.T, response *http.Response) string {

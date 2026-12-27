@@ -52,7 +52,7 @@
       </div>
       <div class="public-field">
         <label for="intake-vin">VIN</label>
-        <input id="intake-vin" type="text" name="vin" required inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" minlength="13" maxlength="19" pattern="[A-Za-z0-9]{13,19}" value="{{index .Values "vin"}}">
+        <input id="intake-vin" type="text" name="vin" required inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" minlength="13" maxlength="23" pattern="[A-Za-z0-9 ]{13,23}" value="{{index .Values "vin"}}" data-vin-format="true">
         {{with index .Errors "vin"}}<p class="error">{{.}}</p>{{end}}
       </div>
       <div class="public-field">
@@ -126,6 +126,7 @@
       stateSel.addEventListener('change', refreshLgas);
       refreshLgas();
     </script>
+    <script src="/static/vin-input.js" defer></script>
   </div>
 </main></body></html>
 {{end}}

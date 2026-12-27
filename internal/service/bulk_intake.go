@@ -34,6 +34,11 @@ type IntakeValidation struct {
 // Valid reports whether every required field satisfied its rule.
 func (v IntakeValidation) Valid() bool { return len(v.FieldErrors) == 0 }
 
+// NormalizeIntakeVIN removes formatting whitespace and uppercases a VIN before validation or confirmation.
+func NormalizeIntakeVIN(vin string) string {
+	return strings.ToUpper(strings.Join(strings.Fields(vin), ""))
+}
+
 // ValidateIntakeSubmission trims and canonicalizes the parity fields and
 // requires every one of them. It does no I/O, so the same function guards the
 // public form and a reviewer's re-check before promotion.
@@ -42,7 +47,7 @@ func ValidateIntakeSubmission(in store.BulkIntakeSubmissionInput) IntakeValidati
 	in.DisplayName = strings.TrimSpace(in.DisplayName)
 	in.BVN = strings.TrimSpace(in.BVN)
 	in.NIN = strings.TrimSpace(in.NIN)
-	in.VIN = strings.ToUpper(strings.TrimSpace(in.VIN))
+	in.VIN = NormalizeIntakeVIN(in.VIN)
 	in.AccountNumber = strings.TrimSpace(in.AccountNumber)
 	in.BankName = strings.TrimSpace(in.BankName)
 	in.BankCode = strings.TrimSpace(in.BankCode)

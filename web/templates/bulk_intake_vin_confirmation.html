@@ -1,0 +1,29 @@
+{{define "bulk_intake_vin_confirmation.html"}}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} · {{.AppName}}</title><link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/static/styles.css"><script src="/static/vin-input.js" defer></script></head>
+<body class="receipt-body public-body"><main class="receipt">
+  <header class="public-head public-intake-head">
+    <div class="public-intake-head-row">
+      <img class="public-mark" src="/static/brand/faya-by-xego-logo.svg" alt="Faya by Xego" width="120" height="40">
+      <h1 class="public-title">{{.MerchantName}}</h1>
+    </div>
+    <p class="public-subtitle">Please re-enter your VIN to confirm your details.</p>
+  </header>
+  <div class="public-content">
+    <div class="public-hero">
+      {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+      <form method="post" action="{{.ActionURL}}" class="public-form" autocomplete="off" novalidate>
+        <input type="hidden" name="pending_id" value="{{.PendingID}}">
+        <input type="hidden" name="form_started" value="{{.FormStarted}}">
+        <input type="hidden" name="form_sig" value="{{.FormSig}}">
+        <div class="public-field">
+          <label for="intake-vin-confirm">VIN</label>
+          <input id="intake-vin-confirm" type="text" name="vin_confirm" required inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" minlength="13" maxlength="23" pattern="[A-Za-z0-9 ]{13,23}" value="" data-vin-format="true">
+        </div>
+        <button type="submit" class="public-btn">Confirm VIN and submit</button>
+      </form>
+    </div>
+  </div>
+</main></body></html>
+{{end}}

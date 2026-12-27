@@ -17,3 +17,9 @@ func TestValidateIntakeSubmissionAllowsUngroupedImports(t *testing.T) {
 		t.Fatalf("an ungrouped import row failed validation: %+v", got.FieldErrors)
 	}
 }
+
+func TestNormalizeIntakeVINRemovesGroupingSpaces(t *testing.T) {
+	if got, want := NormalizeIntakeVIN("abcd efgh 1234 56789"), "ABCDEFGH123456789"; got != want {
+		t.Fatalf("normalized VIN = %q, want %q", got, want)
+	}
+}

@@ -62,6 +62,12 @@ var (
 	// ErrIntakeDuplicateSubmission means the same phone already submitted to
 	// this link; the link is not consumed and no second row is staged.
 	ErrIntakeDuplicateSubmission = errors.New("this phone number has already submitted details for this link")
+	// ErrIntakeConfirmationNotFound means the pending confirmation has expired or been removed.
+	ErrIntakeConfirmationNotFound = errors.New("intake confirmation has expired; please start over")
+	// ErrIntakeConfirmationMismatch means the re-entered VIN did not match.
+	ErrIntakeConfirmationMismatch = errors.New("the re-entered VIN did not match")
+	// ErrIntakeConfirmationAttemptsExhausted means too many failed VIN confirmations.
+	ErrIntakeConfirmationAttemptsExhausted = errors.New("too many failed VIN confirmations; please start over")
 )
 
 var (
@@ -81,6 +87,17 @@ func nullableUUID(id uuid.UUID) any {
 func HashBulkIntakeToken(token string) string {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(token)))
 	return hex.EncodeToString(sum[:])
+}
+
+// BulkIntakePendingConfirmation holds sealed form data while the recipient
+// re-enters their VIN. It is deleted once the submission is staged.
+type BulkIntakePendingConfirmation struct {
+	ID          uuid.UUID
+	LinkID      uuid.UUID
+	MerchantID  uuid.UUID
+	ExpiresAt   time.Time
+	Attempts    int
+	MaxAttempts int
 }
 
 // BulkIntakeLink is one merchant-owned public intake campaign.
@@ -979,6 +996,107 @@ func (s *Store) PromoteBulkIntakeSubmission(ctx context.Context, merchantID, sub
 }
 
 // RejectBulkIntakeSubmission closes a staged submission without promoting it.
+// CreatePendingIntakeConfirmation stores sealed form data while the recipient
+// re-enters their VIN. It does not consume the link.
+func (s *Store) CreatePendingIntakeConfirmation(ctx context.Context, linkID, merchantID uuid.UUID, input BulkIntakeSubmissionInput) (uuid.UUID, error) {
+	data, err := json.Marshal(input)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	sealed, err := s.sealValue(data)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	var id uuid.UUID
+	err = s.pool.QueryRow(ctx, `
+		INSERT INTO bulk_intake_pending_confirmations (link_id, merchant_id, pending_data, expires_at)
+		VALUES ($1, $2, $3, now() + interval '15 minutes')
+		RETURNING id`, linkID, merchantID, sealed).Scan(&id)
+	return id, err
+}
+
+// GetPendingIntakeConfirmation returns the pending record and its sealed data.
+func (s *Store) GetPendingIntakeConfirmation(ctx context.Context, id uuid.UUID) (BulkIntakePendingConfirmation, BulkIntakeSubmissionInput, error) {
+	var row BulkIntakePendingConfirmation
+	var sealed string
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, link_id, merchant_id, pending_data, attempts, max_attempts, expires_at
+		FROM bulk_intake_pending_confirmations
+		WHERE id=$1 AND expires_at > now()`, id).Scan(
+		&row.ID, &row.LinkID, &row.MerchantID, &sealed, &row.Attempts, &row.MaxAttempts, &row.ExpiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return BulkIntakePendingConfirmation{}, BulkIntakeSubmissionInput{}, ErrIntakeConfirmationNotFound
+	}
+	if err != nil {
+		return BulkIntakePendingConfirmation{}, BulkIntakeSubmissionInput{}, err
+	}
+	raw, err := s.openValue(sealed)
+	if err != nil {
+		return BulkIntakePendingConfirmation{}, BulkIntakeSubmissionInput{}, err
+	}
+	var input BulkIntakeSubmissionInput
+	if err := json.Unmarshal(raw, &input); err != nil {
+		return BulkIntakePendingConfirmation{}, BulkIntakeSubmissionInput{}, err
+	}
+	return row, input, nil
+}
+
+// ConfirmPendingIntakeVIN compares the re-entered VIN and, on a match, consumes
+// the link and stages the submission. A mismatch increments attempts.
+func (s *Store) ConfirmPendingIntakeVIN(ctx context.Context, pendingID uuid.UUID, submittedVIN string) (BulkIntakeSubmission, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return BulkIntakeSubmission{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var linkID, merchantID uuid.UUID
+	var sealed string
+	var attempts, maxAttempts int
+	var expiresAt time.Time
+	err = tx.QueryRow(ctx, `
+		SELECT link_id, merchant_id, pending_data, attempts, max_attempts, expires_at
+		FROM bulk_intake_pending_confirmations
+		WHERE id=$1 FOR UPDATE`, pendingID).Scan(&linkID, &merchantID, &sealed, &attempts, &maxAttempts, &expiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return BulkIntakeSubmission{}, ErrIntakeConfirmationNotFound
+	}
+	if err != nil {
+		return BulkIntakeSubmission{}, err
+	}
+	if time.Now().After(expiresAt) {
+		_, _ = tx.Exec(ctx, `DELETE FROM bulk_intake_pending_confirmations WHERE id=$1`, pendingID)
+		return BulkIntakeSubmission{}, ErrIntakeConfirmationNotFound
+	}
+	if attempts >= maxAttempts {
+		_, _ = tx.Exec(ctx, `DELETE FROM bulk_intake_pending_confirmations WHERE id=$1`, pendingID)
+		return BulkIntakeSubmission{}, ErrIntakeConfirmationAttemptsExhausted
+	}
+	raw, err := s.openValue(sealed)
+	if err != nil {
+		return BulkIntakeSubmission{}, err
+	}
+	var input BulkIntakeSubmissionInput
+	if err := json.Unmarshal(raw, &input); err != nil {
+		return BulkIntakeSubmission{}, err
+	}
+	canonicalSubmitted := strings.ToUpper(strings.TrimSpace(strings.ReplaceAll(submittedVIN, " ", "")))
+	canonicalOriginal := strings.ToUpper(strings.TrimSpace(strings.ReplaceAll(input.VIN, " ", "")))
+	if canonicalSubmitted != canonicalOriginal {
+		_, _ = tx.Exec(ctx, `UPDATE bulk_intake_pending_confirmations SET attempts=attempts+1 WHERE id=$1`, pendingID)
+		_ = tx.Commit(ctx)
+		return BulkIntakeSubmission{}, ErrIntakeConfirmationMismatch
+	}
+	sub, err := s.consumeBulkIntakeLink(ctx, "", linkID, input)
+	if err != nil {
+		return BulkIntakeSubmission{}, err
+	}
+	_, _ = tx.Exec(ctx, `DELETE FROM bulk_intake_pending_confirmations WHERE id=$1`, pendingID)
+	if err := tx.Commit(ctx); err != nil {
+		return BulkIntakeSubmission{}, err
+	}
+	return sub, nil
+}
+
 func (s *Store) RejectBulkIntakeSubmission(ctx context.Context, merchantID, submissionID, memberID uuid.UUID, note string) error {
 	var member any
 	if memberID != uuid.Nil {

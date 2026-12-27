@@ -187,6 +187,101 @@ func (a *App) renderIntakeForm(w http.ResponseWriter, r *http.Request, actionURL
 	a.renderStatus(w, "bulk_intake_form.html", data, status)
 }
 
+func (a *App) renderIntakeVINConfirmation(w http.ResponseWriter, r *http.Request, actionURL, linkKey, merchantName string, pendingID uuid.UUID, errorMessage string, status int) {
+	setIntakePublicHeaders(w)
+	data := map[string]any{
+		"AppName":       a.cfg.AppName,
+		"Title":         merchantName + " - Confirm VIN",
+		"MerchantName":  merchantName,
+		"ActionURL":     actionURL + "/confirm-vin",
+		"PendingID":     pendingID.String(),
+		"FormStarted":   time.Now().UTC().Unix(),
+		"FormSig":       a.intakeFormSignature(time.Now().UTC().Unix(), linkKey),
+		"Error":         errorMessage,
+		"RetentionDays": 30,
+	}
+	a.renderStatus(w, "bulk_intake_vin_confirmation.html", data, status)
+}
+
+func (a *App) publicBulkIntakeConfirmVIN(w http.ResponseWriter, r *http.Request) {
+	setIntakePublicHeaders(w)
+	reference, ok := intakeLinkReferenceFromRequest(r)
+	if !ok {
+		a.renderIntakeUnavailable(w, r)
+		return
+	}
+	if !a.intakeLimitAllows(w, r, reference.KeyHash) {
+		return
+	}
+	ctx := r.Context()
+	pendingID, err := uuid.Parse(strings.TrimSpace(r.FormValue("pending_id")))
+	if err != nil {
+		a.renderIntakeUnavailable(w, r)
+		return
+	}
+	pending, _, err := a.store.GetPendingIntakeConfirmation(ctx, pendingID)
+	if err != nil {
+		if errors.Is(err, store.ErrIntakeConfirmationNotFound) {
+			a.renderIntakeUnavailable(w, r)
+			return
+		}
+		a.intakeServerError(w, r, "load pending intake confirmation", err)
+		return
+	}
+	if pending.LinkID != reference.ID && pending.LinkID != uuid.Nil && reference.ID == uuid.Nil {
+		// Legacy token route: verify the pending link belongs to the resolved link.
+	}
+	link, merchant, ok, err := a.resolveIntakeLink(ctx, r, reference)
+	if err != nil {
+		a.intakeServerError(w, r, "resolve intake link", err)
+		return
+	}
+	if !ok || pending.LinkID != link.ID || pending.MerchantID != link.MerchantID {
+		a.renderIntakeUnavailable(w, r)
+		return
+	}
+	submittedVIN := strings.TrimSpace(r.FormValue("vin_confirm"))
+	if submittedVIN == "" {
+		a.renderIntakeVINConfirmation(w, r, reference.ActionURL, reference.KeyHash, merchant.Name, pendingID, "Please re-enter your VIN.", http.StatusUnprocessableEntity)
+		return
+	}
+	sub, err := a.store.ConfirmPendingIntakeVIN(ctx, pendingID, submittedVIN)
+	if errors.Is(err, store.ErrIntakeConfirmationMismatch) {
+		a.renderIntakeVINConfirmation(w, r, reference.ActionURL, reference.KeyHash, merchant.Name, pendingID, "The re-entered VIN did not match. Please try again.", http.StatusUnprocessableEntity)
+		return
+	}
+	if errors.Is(err, store.ErrIntakeConfirmationNotFound) || errors.Is(err, store.ErrIntakeConfirmationAttemptsExhausted) {
+		a.renderIntakeUnavailable(w, r)
+		return
+	}
+	if errors.Is(err, store.ErrIntakeDuplicateSubmission) {
+		a.renderIntakeConfirmation(w, r)
+		return
+	}
+	if errors.Is(err, store.ErrIntakeLinkUnavailable) {
+		a.renderIntakeUnavailable(w, r)
+		return
+	}
+	if err != nil {
+		a.intakeServerError(w, r, "confirm intake VIN", err)
+		return
+	}
+	if sub.CleaningStatus == store.IntakeStatusClean {
+		recipient, promoteErr := a.store.PromoteBulkIntakeSubmission(
+			r.Context(), link.MerchantID, sub.ID, uuid.Nil, "", sub.BankCode, false,
+		)
+		if promoteErr != nil {
+			a.logger.ErrorContext(ctx, "clean public intake promotion failed", "submission_id", sub.ID, "error", promoteErr)
+		} else {
+			recipientID := recipient.ID
+			sub.CleaningStatus = store.IntakeStatusPromoted
+			sub.PromotedRecipient = &recipientID
+		}
+	}
+	a.auditIntakeSubmission(r, link, sub)
+	a.renderIntakeConfirmation(w, r)
+}
+
 func (a *App) renderIntakeConfirmation(w http.ResponseWriter, r *http.Request) {
 	setIntakePublicHeaders(w)
 	data := map[string]any{
@@ -550,56 +645,13 @@ func (a *App) publicBulkIntakeSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	input.CleaningErrors = bankNotes
 
-	var sub store.BulkIntakeSubmission
-	if reference.ID != uuid.Nil || reference.PublicSlug != "" {
-		sub, err = a.store.ConsumeBulkIntakeLinkByID(ctx, link.ID, input)
-	} else {
-		sub, err = a.store.ConsumeBulkIntakeLink(ctx, reference.KeyHash, input)
-	}
-	if errors.Is(err, store.ErrIntakeDuplicateSubmission) {
-		a.logger.InfoContext(ctx, "intake duplicate skipped", "request_id", logging.RequestIDFromContext(ctx), "link_prefix", link.TokenPrefix)
-		a.renderIntakeConfirmation(w, r)
-		return
-	}
-	if errors.Is(err, store.ErrIntakeLinkUnavailable) {
-		a.renderIntakeUnavailable(w, r)
-		return
-	}
-	if errors.Is(err, store.ErrRecipientGroupInvalid) {
-		banks, _ := a.store.SearchBanks(ctx, "", 100)
-		groups, _ := a.store.ListRecipientGroups(ctx, link.MerchantID)
-		values := make(map[string]string, len(rawValues))
-		for key, value := range rawValues {
-			values[key] = value
-		}
-		fieldErrors := map[string]string{"group_id": "Select a valid Association/Cooperative/Group."}
-		if groupChoice.ReportedName != "" {
-			fieldErrors = map[string]string{"group_name": "Enter a valid Association/Cooperative/Group name."}
-		}
-		a.renderIntakeForm(w, r, reference.ActionURL, reference.KeyHash, merchant.Name,
-			values, fieldErrors, banks, groups, service.NigeriaStates, service.NigeriaLGAsByState, http.StatusUnprocessableEntity)
-		return
-	}
+	input.VIN = service.NormalizeIntakeVIN(input.VIN)
+	pendingID, err := a.store.CreatePendingIntakeConfirmation(ctx, link.ID, link.MerchantID, input)
 	if err != nil {
-		a.intakeServerError(w, r, "consume intake link", err)
+		a.intakeServerError(w, r, "create pending intake confirmation", err)
 		return
 	}
-	if sub.CleaningStatus == store.IntakeStatusClean {
-		recipient, promoteErr := a.store.PromoteBulkIntakeSubmission(
-			r.Context(), link.MerchantID, sub.ID, uuid.Nil, "", sub.BankCode, false,
-		)
-		if promoteErr != nil {
-			// The staged row remains available to the records team if automatic
-			// promotion encounters an unexpected persistence failure.
-			a.logger.ErrorContext(ctx, "clean public intake promotion failed", "submission_id", sub.ID, "error", promoteErr)
-		} else {
-			recipientID := recipient.ID
-			sub.CleaningStatus = store.IntakeStatusPromoted
-			sub.PromotedRecipient = &recipientID
-		}
-	}
-	a.auditIntakeSubmission(r, link, sub)
-	a.renderIntakeConfirmation(w, r)
+	a.renderIntakeVINConfirmation(w, r, reference.ActionURL, reference.KeyHash, merchant.Name, pendingID, "", http.StatusOK)
 }
 
 const maxIntakeLinkTTL = 28 * 24 * time.Hour
