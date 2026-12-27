@@ -1,63 +1,104 @@
-/* Progressive-enhancement character cells for VIN and authenticator OTP fields.
-   The original input stays in the form as the hidden value holder, so server
-   field names and validation are unchanged. */
+/* VIN: single-row input formatted in groups of four.
+   OTP: progressive-enhancement per-digit cells that auto-submit on the last digit.
+   Both keep the original field in the form as the value holder, so server field
+   names and validation are unchanged. */
 (function () {
   "use strict";
 
   var VIN_LENGTH = 19;
   var VIN_GROUP = 4;
 
-  function normalize(kind, raw) {
-    var text = String(raw || "").toUpperCase();
-    return kind === "vin"
-      ? text.replace(/[^A-Z0-9]/g, "")
-      : text.replace(/[^0-9]/g, "");
+  function formatVin(value) {
+    var clean = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (clean.length > VIN_LENGTH) {
+      clean = clean.slice(0, VIN_LENGTH);
+    }
+    return clean.replace(new RegExp("(.{" + VIN_GROUP + "})", "g"), "$1 ").trim();
   }
 
-  function makeCells(source, kind) {
+  function caretAfter(formatted, charCount) {
+    var pos = 0;
+    var seen = 0;
+    while (pos < formatted.length && seen < charCount) {
+      if (formatted[pos] !== " ") {
+        seen++;
+      }
+      pos++;
+    }
+    return pos;
+  }
+
+  function bindVinInput(input) {
+    if (!input || input.dataset.vinFormatBound === "true") {
+      return;
+    }
+    input.dataset.vinFormatBound = "true";
+    input.addEventListener("input", function (e) {
+      var cursor = input.selectionStart;
+      var previous = input.value;
+      var before = cursor === null ? previous : previous.slice(0, cursor);
+      var charsBefore = before.replace(/[^A-Z0-9]/gi, "").length;
+      var formatted = formatVin(previous);
+      var previousClean = previous.replace(/[^A-Z0-9]/g, "").toUpperCase();
+      var deleting = e && (e.inputType === "deleteContentBackward" || e.inputType === "deleteContentForward");
+
+      // Backspacing onto a separator space leaves the characters unchanged;
+      // remove the preceding character instead so the caret can move left.
+      if (deleting && cursor !== null && formatted !== previous && formatted.replace(/ /g, "") === previousClean && charsBefore > 0) {
+        var shortened = previousClean.slice(0, charsBefore - 1) + previousClean.slice(charsBefore);
+        formatted = formatVin(shortened);
+        charsBefore = charsBefore - 1;
+      }
+
+      input.value = formatted;
+      if (cursor !== null) {
+        var pos = caretAfter(formatted, charsBefore);
+        input.setSelectionRange(pos, pos);
+      }
+    });
+    input.addEventListener("blur", function () {
+      input.value = formatVin(input.value);
+    });
+  }
+
+  function normalizeDigits(raw) {
+    return String(raw || "").replace(/[^0-9]/g, "");
+  }
+
+  function makeOtpCells(source) {
     if (!source || source.dataset.cellsBound === "true") {
       return;
     }
     source.dataset.cellsBound = "true";
 
-    var length = kind === "vin"
-      ? VIN_LENGTH
-      : Math.max(1, Math.min(10, parseInt(source.getAttribute("maxlength") || "6", 10) || 6));
-    var groupSize = kind === "vin" ? VIN_GROUP : 0;
+    var length = Math.max(1, Math.min(10, parseInt(source.getAttribute("maxlength") || "6", 10) || 6));
     var wrapper = document.createElement("div");
-    wrapper.className = "code-cells " + (kind === "vin" ? "code-cells--vin" : "code-cells--otp");
+    wrapper.className = "code-cells code-cells--otp";
     wrapper.setAttribute("role", "group");
-    wrapper.setAttribute("aria-label", kind === "vin" ? "VIN, grouped in fours" : "Verification code");
+    wrapper.setAttribute("aria-label", "Verification code");
     if (source.id) {
       wrapper.id = source.id + "-cells";
     }
 
     var cells = [];
-    var currentGroup = null;
     var autofocus = source.hasAttribute("autofocus");
     for (var i = 0; i < length; i++) {
-      if (groupSize === 0 || i % groupSize === 0) {
-        currentGroup = document.createElement("div");
-        currentGroup.className = "code-group";
-        wrapper.appendChild(currentGroup);
-      }
       var cell = document.createElement("input");
       cell.type = "text";
       cell.className = "code-cell";
-      cell.setAttribute("inputmode", kind === "vin" ? "text" : "numeric");
-      cell.setAttribute("autocapitalize", kind === "vin" ? "characters" : "off");
-      cell.setAttribute("autocomplete", i === 0 && kind === "otp" ? "one-time-code" : "off");
+      cell.setAttribute("inputmode", "numeric");
+      cell.setAttribute("autocapitalize", "off");
+      cell.setAttribute("autocomplete", i === 0 ? "one-time-code" : "off");
       cell.setAttribute("spellcheck", "false");
       cell.setAttribute("maxlength", "1");
-      cell.setAttribute("pattern", kind === "vin" ? "[A-Za-z0-9]" : "[0-9]");
-      cell.setAttribute("aria-label", (kind === "vin" ? "VIN" : "Verification code") +
-        " character " + (i + 1) + " of " + length);
+      cell.setAttribute("pattern", "[0-9]");
+      cell.setAttribute("aria-label", "Verification code digit " + (i + 1) + " of " + length);
       cell.required = true;
-      currentGroup.appendChild(cell);
+      wrapper.appendChild(cell);
       cells.push(cell);
     }
 
-    var initial = normalize(kind, source.value).slice(0, length);
+    var initial = normalizeDigits(source.value).slice(0, length);
     for (var j = 0; j < initial.length; j++) {
       cells[j].value = initial[j];
     }
@@ -80,7 +121,7 @@
     }
 
     function fillFrom(start, text) {
-      var clean = normalize(kind, text);
+      var clean = normalizeDigits(text);
       var cursor = start;
       for (var m = 0; m < clean.length && cursor < length; m++) {
         cells[cursor].value = clean[m];
@@ -92,10 +133,7 @@
     }
 
     function maybeSubmit() {
-      if (kind !== "otp" || submitting || !form) {
-        return;
-      }
-      if (firstEmpty() !== -1) {
+      if (submitting || !form || firstEmpty() !== -1) {
         return;
       }
       submitting = true;
@@ -114,7 +152,6 @@
       cell.addEventListener("input", function () {
         var raw = cell.value;
         if (raw.length > 1) {
-          // Autofill or paste delivered several characters into one cell.
           cell.value = "";
           var target = fillFrom(firstEmpty() === -1 ? 0 : firstEmpty(), raw);
           cells[target].focus();
@@ -126,7 +163,7 @@
           sync();
           return;
         }
-        var ch = normalize(kind, raw).slice(-1);
+        var ch = normalizeDigits(raw).slice(-1);
         if (!ch) {
           cell.value = "";
           sync();
@@ -134,7 +171,6 @@
         }
         var gap = firstEmpty();
         if (gap !== -1 && gap < index) {
-          // Keep characters contiguous so the hidden value matches the cells.
           cell.value = "";
           cells[gap].value = ch;
           sync();
@@ -169,7 +205,7 @@
       cell.addEventListener("paste", function (e) {
         var clipboard = e.clipboardData || window.clipboardData;
         var text = clipboard ? clipboard.getData("text") : "";
-        if (!text || !normalize(kind, text)) {
+        if (!text || !normalizeDigits(text)) {
           return;
         }
         e.preventDefault();
@@ -200,11 +236,11 @@
   function init() {
     var vins = document.querySelectorAll("input[data-vin-format='true']");
     for (var i = 0; i < vins.length; i++) {
-      makeCells(vins[i], "vin");
+      bindVinInput(vins[i]);
     }
     var otps = document.querySelectorAll("input[data-otp-cells='true']");
     for (var j = 0; j < otps.length; j++) {
-      makeCells(otps[j], "otp");
+      makeOtpCells(otps[j]);
     }
   }
 
