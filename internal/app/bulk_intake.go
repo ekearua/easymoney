@@ -206,6 +206,7 @@ func (a *App) renderIntakeVINConfirmation(w http.ResponseWriter, r *http.Request
 func (a *App) publicBulkIntakeConfirmVIN(w http.ResponseWriter, r *http.Request) {
 	setIntakePublicHeaders(w)
 	reference, ok := intakeLinkReferenceFromRequest(r)
+	a.logger.InfoContext(r.Context(), "DEBUG confirm-vin", "ok", ok, "merchantSlug", chi.URLParam(r, "merchantSlug"), "publicSlug", chi.URLParam(r, "publicSlug"), "intakeSlug", chi.URLParam(r, "intakeSlug"), "id", chi.URLParam(r, "id"), "token", chi.URLParam(r, "token"), "actionURL", reference.ActionURL)
 	if !ok {
 		a.renderIntakeUnavailable(w, r)
 		return
