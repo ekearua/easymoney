@@ -206,7 +206,6 @@ func (a *App) renderIntakeVINConfirmation(w http.ResponseWriter, r *http.Request
 func (a *App) publicBulkIntakeConfirmVIN(w http.ResponseWriter, r *http.Request) {
 	setIntakePublicHeaders(w)
 	reference, ok := intakeLinkReferenceFromRequest(r)
-	a.logger.InfoContext(r.Context(), "DEBUG confirm-vin", "ok", ok, "merchantSlug", chi.URLParam(r, "merchantSlug"), "publicSlug", chi.URLParam(r, "publicSlug"), "intakeSlug", chi.URLParam(r, "intakeSlug"), "id", chi.URLParam(r, "id"), "token", chi.URLParam(r, "token"), "actionURL", reference.ActionURL)
 	if !ok {
 		a.renderIntakeUnavailable(w, r)
 		return
@@ -233,7 +232,6 @@ func (a *App) publicBulkIntakeConfirmVIN(w http.ResponseWriter, r *http.Request)
 		// Legacy token route: verify the pending link belongs to the resolved link.
 	}
 	link, merchant, ok, err := a.resolveIntakeLink(ctx, r, reference)
-	a.logger.InfoContext(ctx, "DEBUG resolve", "ok", ok, "err", err, "linkID", link.ID, "pendingLinkID", pending.LinkID, "linkMerchantID", link.MerchantID, "pendingMerchantID", pending.MerchantID)
 	if err != nil {
 		a.intakeServerError(w, r, "resolve intake link", err)
 		return
