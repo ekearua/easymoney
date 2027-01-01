@@ -103,7 +103,6 @@ var wfOnePageFlows = map[string]bool{
 	service.WebFlowPay:              true,
 	service.WebFlowPayInvoice:       true,
 	service.WebFlowThriftContribute: true,
-	service.WebFlowData:             true,
 	service.WebFlowTopup:            true,
 }
 
@@ -149,15 +148,19 @@ type webFlowPage struct {
 	Fields   []webFlowField
 	Review   []webFlowLine
 	Actions  []webFlowAction
-	// Bill chooser presentation: only populated for the first step of the
-	// Airtime/Data/Bills flow, where categories render as cards instead of a
-	// select.
+	// Bill chooser presentation: populated while products, providers, plan
+	// validity groups, or items render as selectable cards instead of fields.
 	IsBillChooser       bool
+	BillChooserTitle    string
+	BillChooserPrompt   string
+	BillChoiceField     string
 	BillCategories      []webFlowOption
 	QuickBillCategories []webFlowOption
 	SavedBills          []webFlowSavedBill
 	WhatsAppLink        string
 	ReturnLabel         string
+	ReturnAppURL        string
+	ReturnFallbackURL   string
 	ReturnClose         bool
 	BaseURL             string
 	// Step is the flow step this page actually represents. A render-time
@@ -205,7 +208,7 @@ var wfFlowLayouts = map[string]wfFlowLayout{
 	service.WebFlowPay:              {[]string{"Pay"}, map[string]int{"": 0, "merchant": 0, "item": 0, "qty": 0, "custom_fields": 0, "amount": 0, "review": 0, "checkout": 0, "done": 0}},
 	service.WebFlowPayInvoice:       {[]string{"Pay"}, map[string]int{"": 0, "amount": 0, "review": 0, "checkout": 0, "done": 0}},
 	service.WebFlowThriftContribute: {[]string{"Pay"}, map[string]int{"": 0, "group": 0, "review": 0, "checkout": 0, "done": 0}},
-	service.WebFlowData:             {[]string{"Pay"}, map[string]int{"": 0, "category": 0, "biller": 0, "item": 0, "customer": 0, "network": 0, "plan": 0, "phone": 0, "review": 0, "checkout": 0, "done": 0}},
+	service.WebFlowData:             {[]string{"Product", "Provider", "Plan", "Details", "Review"}, map[string]int{"": 0, "product": 0, "category": 0, "biller": 1, "provider": 1, "validity": 2, "item": 2, "network": 1, "plan": 2, "customer": 3, "phone": 3, "review": 4, "checkout": 4, "done": 4}},
 	service.WebFlowTopup:            {[]string{"Pay"}, map[string]int{"": 0, "amount": 0, "review": 0, "checkout": 0, "done": 0}},
 	service.WebFlowIndividualPay:    {[]string{"Recipient", "Pay"}, map[string]int{"": 0, "phone": 0, "amount": 1, "bank": 1, "bank_pick": 1, "account": 1, "review": 1, "checkout": 1, "done": 1}},
 	// KYC / onboarding: identity and profile setup walk the same shell.
@@ -254,6 +257,8 @@ func wfFlowSteps(flowType, step string) ([]webFlowStepLabel, bool) {
 func (a *App) wfDecorate(page *webFlowPage, flow store.WebFlow) {
 	page.Token = flow.Token
 	page.AppName = a.cfg.AppName
+	page.ReturnAppURL = a.channelReturnAppLink(flow.Channel)
+	page.ReturnFallbackURL = a.channelReturnFallback(flow.Channel)
 	if page.WhatsAppLink == "" {
 		link, label := a.channelReturnLink(flow.Channel)
 		page.WhatsAppLink = link
@@ -292,6 +297,8 @@ func (a *App) wfPage(flow store.WebFlow) webFlowPage {
 	return webFlowPage{
 		AppName: a.cfg.AppName, FlowType: flow.FlowType, Token: flow.Token, Step: flow.Step,
 		BaseURL: a.cfg.BaseURL, WhatsAppLink: link, ReturnLabel: label,
+		ReturnAppURL:      a.channelReturnAppLink(flow.Channel),
+		ReturnFallbackURL: a.channelReturnFallback(flow.Channel),
 	}
 }
 
@@ -336,12 +343,56 @@ func (a *App) channelReturnLink(channel string) (string, string) {
 	case service.ChannelTikTok:
 		return "https://www.tiktok.com/", label
 	case service.ChannelTelegram:
-		return "https://t.me/", label
+		username := normalizeTelegramBotUsername(a.cfg.TelegramBotUsername)
+		if username == "" {
+			username = "TricoxsysBot"
+		}
+		return "https://t.me/" + username, label
 	case service.ChannelX:
 		return "https://x.com/messages", label
 	default:
 		return a.whatsappDeepLink(), "WhatsApp"
 	}
+}
+
+func (a *App) channelReturnFallback(channel string) string {
+	if strings.TrimSpace(strings.ToLower(channel)) != service.ChannelTelegram {
+		return ""
+	}
+	username := normalizeTelegramBotUsername(a.cfg.TelegramBotUsername)
+	if username == "" {
+		username = "TricoxsysBot"
+	}
+	return "https://t.me/" + username
+}
+
+func (a *App) channelReturnAppLink(channel string) string {
+	if strings.TrimSpace(strings.ToLower(channel)) != service.ChannelTelegram {
+		return ""
+	}
+	username := normalizeTelegramBotUsername(a.cfg.TelegramBotUsername)
+	if username == "" {
+		username = "TricoxsysBot"
+	}
+	return "tg://resolve?domain=" + username
+}
+
+func normalizeTelegramBotUsername(username string) string {
+	username = strings.TrimSpace(username)
+	username = strings.TrimPrefix(username, "https://t.me/")
+	username = strings.TrimPrefix(username, "http://t.me/")
+	username = strings.TrimPrefix(username, "t.me/")
+	username = strings.TrimPrefix(username, "@")
+	username = strings.TrimRight(username, "/")
+	for _, char := range username {
+		if !((char >= 'a' && char <= 'z') ||
+			(char >= 'A' && char <= 'Z') ||
+			(char >= '0' && char <= '9') ||
+			char == '_') {
+			return ""
+		}
+	}
+	return username
 }
 
 // webFlowPage renders the current step of a web flow (GET).
@@ -497,6 +548,8 @@ func (a *App) wfRenderDone(w http.ResponseWriter, r *http.Request, flow store.We
 	page.FlowType = flow.FlowType
 	page.Token = flow.Token
 	page.AppName = a.cfg.AppName
+	page.ReturnAppURL = a.channelReturnAppLink(flow.Channel)
+	page.ReturnFallbackURL = a.channelReturnFallback(flow.Channel)
 	if page.WhatsAppLink == "" {
 		link, label := a.channelReturnLink(flow.Channel)
 		page.WhatsAppLink = link

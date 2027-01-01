@@ -95,14 +95,14 @@ func (s *BillService) ValidateCustomer(ctx context.Context, paymentCode, custome
 	return s.provider.ValidateBillCustomer(ctx, paymentCode, customerID)
 }
 
-func (s *BillService) CreateOrder(ctx context.Context, user store.User, channel, recipient string, input store.BillOrderView) (store.BillOrderView, error) {
+func (s *BillService) CreateOrder(ctx context.Context, user store.User, channel, recipient string, input store.BillOrderView, validatedCustomerID string) (store.BillOrderView, error) {
 	if strings.TrimSpace(input.PaymentCode) == "" {
 		return store.BillOrderView{}, errors.New("select a bill item")
 	}
 	if strings.TrimSpace(input.CustomerID) == "" {
 		return store.BillOrderView{}, errors.New("customer ID is required")
 	}
-	if strings.TrimSpace(input.CustomerName) == "" {
+	if strings.TrimSpace(validatedCustomerID) == "" || !strings.EqualFold(strings.TrimSpace(validatedCustomerID), strings.TrimSpace(input.CustomerID)) {
 		return store.BillOrderView{}, errors.New("validate the customer before continuing")
 	}
 	if input.AmountKobo <= 0 {
@@ -256,6 +256,7 @@ type SavedBillRepayment struct {
 	AmountKobo    int64
 	SurchargeKobo int64
 	TotalKobo     int64
+	IsAmountFixed bool
 	CustomerID    string
 	CustomerName  string
 }
@@ -314,19 +315,6 @@ func (s *BillService) PrepareSavedBillRepayment(ctx context.Context, userID, sav
 		return SavedBillRepayment{}, err
 	}
 	customerName := strings.TrimSpace(validation.CustomerName)
-	if customerName == "" {
-		return SavedBillRepayment{}, errors.New("customer could not be confirmed")
-	}
-	amount := item.AmountKobo
-	if !item.IsAmountFixed {
-		amount = input.AmountKobo
-	}
-	if amount <= 0 {
-		return SavedBillRepayment{}, errors.New("enter an amount greater than zero")
-	}
-	if item.SurchargeKobo < 0 {
-		return SavedBillRepayment{}, errors.New("this bill cannot be paid right now")
-	}
 	categoryName := strings.TrimSpace(bill.CategoryName)
 	if all, err := s.ListCategories(ctx); err == nil {
 		for _, category := range all {
@@ -345,6 +333,17 @@ func (s *BillService) PrepareSavedBillRepayment(ctx context.Context, userID, sav
 			}
 		}
 	}
+	itemIsFixed := item.IsAmountFixed || savedBillItemIsFixed(categoryName, billerName, item)
+	amount := item.AmountKobo
+	if !itemIsFixed {
+		amount = input.AmountKobo
+	}
+	if amount <= 0 {
+		return SavedBillRepayment{}, errors.New("enter an amount greater than zero")
+	}
+	if item.SurchargeKobo < 0 {
+		return SavedBillRepayment{}, errors.New("this bill cannot be paid right now")
+	}
 	return SavedBillRepayment{
 		Bill:          bill,
 		CategoryName:  categoryName,
@@ -353,9 +352,23 @@ func (s *BillService) PrepareSavedBillRepayment(ctx context.Context, userID, sav
 		AmountKobo:    amount,
 		SurchargeKobo: item.SurchargeKobo,
 		TotalKobo:     amount + item.SurchargeKobo,
+		IsAmountFixed: itemIsFixed,
 		CustomerID:    customerID,
 		CustomerName:  customerName,
 	}, nil
+}
+
+func savedBillItemIsFixed(categoryName, billerName string, item ports.BillItem) bool {
+	if item.AmountKobo <= 0 {
+		return false
+	}
+	name := strings.ToLower(strings.Join([]string{categoryName, billerName}, " "))
+	isDataBundle := strings.Contains(name, "data")
+	isTVPackage := strings.Contains(name, "television") ||
+		strings.Contains(name, "dstv") ||
+		strings.Contains(name, "gotv") ||
+		strings.Contains(name, "startimes")
+	return isDataBundle || isTVPackage
 }
 
 func mapBillProviderStatus(status string) domain.BillOrderStatus {

@@ -22,7 +22,7 @@
     });
 
     if (countEl) {
-      countEl.textContent = visible + (visible === 1 ? ' category' : ' categories');
+      countEl.textContent = visible + (visible === 1 ? ' option' : ' options');
     }
     if (emptyEl) {
       emptyEl.hidden = visible !== 0;

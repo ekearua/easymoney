@@ -14,19 +14,21 @@ func TestWebflowBillChooserRendersRedesignedPage(t *testing.T) {
 		t.Fatalf("parse webflow template: %v", err)
 	}
 	page := webFlowPage{
-		AppName: "Faya", FlowType: "data", Step: "category", Token: "test-token",
-		Title: "Airtime / Data / Bills", IsBillChooser: true,
+		AppName: "Faya", FlowType: "data", Step: "product", Token: "test-token",
+		Title: "Airtime, data and bills", IsBillChooser: true,
+		BillChooserTitle:  "Airtime, data and bills",
+		BillChooserPrompt: "Choose what you want to pay for.",
+		BillChoiceField:   "bill_category",
+		WhatsAppLink:      "https://t.me/TricoxsysBot",
+		ReturnAppURL:      "tg://resolve?domain=TricoxsysBot",
+		ReturnFallbackURL: "https://t.me/TricoxsysBot",
 		BillCategories: []webFlowOption{
 			{Value: "1", Label: "Airtime", Kind: "airtime", Keywords: "airtime mtn airtel"},
 			{Value: "2", Label: "Data", Kind: "data", Keywords: "data bundles mtn"},
 			{Value: "3", Label: "Electricity", Kind: "electricity", Keywords: "electricity power"},
 		},
-		QuickBillCategories: []webFlowOption{
-			{Value: "1", Label: "Airtime", Kind: "airtime", Keywords: "airtime mtn airtel"},
-			{Value: "2", Label: "Data", Kind: "data", Keywords: "data bundles mtn"},
-		},
 		SavedBills: []webFlowSavedBill{{
-			Action: "pay_saved_bill:abc", BillerName: "MTN", CustomerID: "08031234567",
+			Action: "pay_saved_bill:abc", BillerName: "MTN", CustomerID: "0803•••4567",
 			CategoryName: "Data", ItemName: "1GB", Kind: "data",
 		}},
 	}
@@ -37,14 +39,21 @@ func TestWebflowBillChooserRendersRedesignedPage(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"bill-chooser", "What do you want to pay for?", "Quick picks", "All categories",
-		"Find a category", "Saved bills", "Pay again", "data-bill-search", "webflow-bills.js",
+		"bill-chooser", "Choose what you want to pay for.", "Products",
+		"Search products", "Saved bills", "Pay again", "data-bill-search", "webflow-bills.js",
 		`name="bill_category" value="3"`, `value="pay_saved_bill:abc"`,
+		`href="https://t.me/TricoxsysBot" data-return-app-link data-app-link="tg://resolve?domain=TricoxsysBot" data-web-fallback="https://t.me/TricoxsysBot"`,
 		`<form id="wf-bill-chooser" class="bill-page" method="post" action="/w/test-token">`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("rendered bill chooser missing %q", want)
 		}
+	}
+	if strings.Contains(out, "Quick picks") {
+		t.Fatal("product chooser must not duplicate products in a separate quick-picks section")
+	}
+	if strings.Contains(out, "08031234567") {
+		t.Fatal("saved-bill chooser must not render an unmasked customer ID")
 	}
 	formStart := strings.Index(out, `<form id="wf-bill-chooser"`)
 	if formStart < 0 {

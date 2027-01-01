@@ -1307,7 +1307,8 @@ func (a *App) wfRoutePaymentFailed(r *http.Request, flow store.WebFlow, user sto
 	page.FlowType = flow.FlowType
 	page.Token = flow.Token
 	page.AppName = a.cfg.AppName
-	page.WhatsAppLink = a.whatsappDeepLink()
+	page.WhatsAppLink, page.ReturnLabel = a.channelReturnLink(flow.Channel)
+	page.ReturnFallbackURL = a.channelReturnFallback(flow.Channel)
 	page.BaseURL = a.cfg.BaseURL
 	return &page, nil
 }

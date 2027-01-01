@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -461,7 +462,7 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 		return page, nil
 	}
 	switch flow.Step {
-	case "", "category":
+	case "", "category", "product":
 		cats, err := a.bills.ListCategories(r.Context())
 		if err != nil {
 			a.logger.WarnContext(r.Context(), "web flow list bill categories failed", "flow", flow.ID, "error", err)
@@ -471,72 +472,106 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 			page.Actions = []webFlowAction{{Kind: "link", Label: "Try again", URL: "/w/" + flow.Token}}
 			return page, nil
 		}
-		opts := make([]webFlowOption, 0, len(cats))
-		for _, cat := range cats {
-			kind := billCategoryKind(cat.Name)
-			opt := webFlowOption{
-				Value: strconv.Itoa(cat.ID), Label: cat.Name, Description: cat.Description,
-				Kind: kind, Keywords: billCategoryKeywords(cat.Name, cat.Description, kind),
-			}
-			opts = append(opts, opt)
-			if kind == "airtime" || kind == "data" {
-				page.QuickBillCategories = append(page.QuickBillCategories, opt)
-			}
+		products := billProducts(cats)
+		opts := make([]webFlowOption, 0, len(products))
+		for _, product := range products {
+			opts = append(opts, webFlowOption{
+				Value: product.Key, Label: product.Label, Description: product.Description,
+				Kind: product.Kind, Keywords: billCategoryKeywords(product.Label, product.Description, product.Kind),
+			})
 		}
-		page.Title = "Airtime / Data / Bills"
-		page.Intro = "Choose a category to continue."
+		page.Title = "Airtime, data and bills"
+		page.Intro = "Choose what you want to pay for."
 		page.IsBillChooser = true
+		page.BillChooserTitle = page.Title
+		page.BillChooserPrompt = page.Intro
+		page.BillChoiceField = "bill_category"
 		page.BillCategories = opts
-		field := webFlowField{Name: "bill_category", Label: "Category", Type: "select", Required: true, Options: opts}
-		if v := flow.Payload["bill_category_id"]; v != "" {
-			field.Value = v
-		}
-		page.Fields = []webFlowField{field}
-		page.Actions = []webFlowAction{{Name: "next", Label: "Continue"}}
 		if saved, err := a.store.ListSavedBills(r.Context(), user.ID, 5); err == nil {
 			for _, bill := range saved {
 				page.SavedBills = append(page.SavedBills, webFlowSavedBill{
 					Action:       "pay_saved_bill:" + bill.ID.String(),
-					BillerName:   firstNonEmpty(bill.BillerName, "Saved bill"),
+					BillerName:   firstNonEmpty(billBillerLabel(ports.BillBiller{ID: bill.BillerID, Name: bill.BillerName}), "Saved bill"),
 					CustomerID:   maskSavedBillCustomerID(bill.CustomerID),
 					CategoryName: bill.CategoryName,
 					ItemName:     bill.ItemName,
 					Kind:         billCategoryKind(firstNonEmpty(bill.CategoryName, bill.BillerName)),
 				})
-				page.Actions = append(page.Actions, webFlowAction{
-					Name:  "pay_saved_bill:" + bill.ID.String(),
-					Label: "Pay " + firstNonEmpty(bill.BillerName, "saved bill") + " — " + bill.CustomerID,
-				})
 			}
 		}
 		return page, nil
 	case "biller":
-		catID, _ := strconv.Atoi(flow.Payload["bill_category_id"])
-		billers, err := a.bills.ListBillers(r.Context(), catID)
+		categoryIDs := billCategoryIDs(flow.Payload["bill_category_ids"])
+		if len(categoryIDs) == 0 {
+			if legacyID, err := strconv.Atoi(flow.Payload["bill_category_id"]); err == nil && legacyID > 0 {
+				categoryIDs = []int{legacyID}
+			}
+		}
+		billersByID := make(map[int]ports.BillBiller)
+		for _, categoryID := range categoryIDs {
+			billers, err := a.bills.ListBillers(r.Context(), categoryID)
+			if err != nil {
+				a.logger.WarnContext(r.Context(), "web flow list bill billers failed", "flow", flow.ID, "category_id", categoryID, "error", err)
+				page.Title = "Choose provider"
+				page.Intro = "We couldn't load providers right now. Please try again."
+				page.Error = "Could not load providers right now."
+				page.Actions = []webFlowAction{{Kind: "link", Label: "Try again", URL: "/w/" + flow.Token}, {Name: "back", Label: "Back"}}
+				return page, nil
+			}
+			for _, biller := range billers {
+				if biller.CategoryID <= 0 {
+					biller.CategoryID = categoryID
+				}
+				if _, exists := billersByID[biller.ID]; !exists {
+					billersByID[biller.ID] = biller
+				}
+			}
+		}
+		billers := make([]ports.BillBiller, 0, len(billersByID))
+		for _, biller := range billersByID {
+			billers = append(billers, biller)
+		}
+		sort.SliceStable(billers, func(i, j int) bool {
+			return strings.ToLower(billers[i].Name) < strings.ToLower(billers[j].Name)
+		})
+		opts := make([]webFlowOption, 0, len(billers))
+		for _, biller := range billers {
+			label := billBillerLabel(biller)
+			value := strconv.Itoa(biller.ID) + ":" + strconv.Itoa(biller.CategoryID)
+			opts = append(opts, webFlowOption{
+				Value: value, Label: label, Description: cleanBillText(biller.ShortName),
+				Kind:     billCategoryKind(biller.Name),
+				Keywords: strings.ToLower(strings.Join([]string{label, biller.Name, biller.ShortName, biller.CustomerField1}, " ")),
+			})
+		}
+		page.Title = "Choose a provider"
+		page.Intro = "Choose a provider for " + firstNonEmpty(flow.Payload["bill_category_name"], "this product") + "."
+		page.IsBillChooser = true
+		page.BillChooserTitle = page.Title
+		page.BillChooserPrompt = page.Intro
+		page.BillChoiceField = "bill_biller"
+		page.BillCategories = opts
+		page.Actions = []webFlowAction{{Name: "back", Label: "Back to products"}}
+		return page, nil
+	case "validity":
+		billerID, _ := strconv.Atoi(flow.Payload["bill_biller_id"])
+		items, err := a.bills.ListItems(r.Context(), billerID)
 		if err != nil {
-			a.logger.WarnContext(r.Context(), "web flow list bill billers failed", "flow", flow.ID, "category_id", catID, "error", err)
-			page.Title = "Choose provider"
-			page.Intro = "We couldn't load providers right now. Please try again."
-			page.Error = "Could not load providers right now."
-			page.Actions = []webFlowAction{{Kind: "link", Label: "Try again", URL: "/w/" + flow.Token}, {Name: "back", Label: "Back"}}
+			a.logger.WarnContext(r.Context(), "web flow list data validity groups failed", "flow", flow.ID, "biller_id", billerID, "error", err)
+			page.Title = "Choose plan validity"
+			page.Intro = "We couldn't load the available plans right now."
+			page.Error = "Could not load plan validity periods."
+			page.Actions = []webFlowAction{{Kind: "link", Label: "Try again", URL: "/w/" + flow.Token}, {Name: "back", Label: "Back to providers"}}
 			return page, nil
 		}
-		opts := make([]webFlowOption, 0, len(billers))
-		for _, b := range billers {
-			label := b.Name
-			if b.ShortName != "" && !strings.EqualFold(b.ShortName, b.Name) {
-				label = b.Name
-			}
-			opts = append(opts, webFlowOption{Value: strconv.Itoa(b.ID), Label: label, Description: b.ShortName})
-		}
-		page.Title = "Choose provider"
-		page.Intro = "Choose a provider/biller for " + firstNonEmpty(flow.Payload["bill_category_name"], "this category") + "."
-		field := webFlowField{Name: "bill_biller", Label: "Provider", Type: "select", Required: true, Options: opts}
-		if v := flow.Payload["bill_biller_id"]; v != "" {
-			field.Value = v
-		}
-		page.Fields = []webFlowField{field}
-		page.Actions = []webFlowAction{{Name: "next", Label: "Continue"}, {Name: "back", Label: "Back"}}
+		page.Title = "Choose plan validity"
+		page.Intro = "Choose how long the data plan should last."
+		page.IsBillChooser = true
+		page.BillChooserTitle = page.Title
+		page.BillChooserPrompt = page.Intro
+		page.BillChoiceField = "bill_validity_group"
+		page.BillCategories = billValidityChoices(items)
+		page.Actions = []webFlowAction{{Name: "back", Label: "Back to providers"}}
 		return page, nil
 	case "item":
 		billerID, _ := strconv.Atoi(flow.Payload["bill_biller_id"])
@@ -549,35 +584,61 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 			page.Actions = []webFlowAction{{Kind: "link", Label: "Try again", URL: "/w/" + flow.Token}, {Name: "back", Label: "Back"}}
 			return page, nil
 		}
+		kind := flow.Payload["bill_product_kind"]
 		opts := make([]webFlowOption, 0, len(items))
 		for _, it := range items {
-			label := it.Name
-			if it.IsAmountFixed && it.AmountKobo > 0 {
-				label = fmt.Sprintf("%s — %s", it.Name, domain.FormatNGN(it.AmountKobo))
-			} else {
-				label = it.Name + " — enter amount"
+			if kind == "data" && isExcludedMobileDataItem(it.Name) {
+				continue
 			}
-			opts = append(opts, webFlowOption{Value: it.PaymentCode, Label: label, Description: it.Code})
+			if kind == "data" && flow.Payload["bill_validity_group"] != "" {
+				group, _ := billValidity(it.Name)
+				if group != flow.Payload["bill_validity_group"] {
+					continue
+				}
+			}
+			name := cleanBillItemName(it.Name)
+			label := name
+			description := ""
+			if billItemIsFixed(kind, it) {
+				label += " — " + domain.FormatNGN(roundBillPriceUpToNaira(it.AmountKobo))
+			} else if it.AmountKobo > 0 {
+				description = "Enter amount · suggested " + domain.FormatNGN(roundBillPriceUpToNaira(it.AmountKobo))
+			} else {
+				description = "Enter amount"
+			}
+			optionKind := kind
+			if optionKind == "" {
+				optionKind = billCategoryKind(name)
+			}
+			opts = append(opts, webFlowOption{
+				Value: it.PaymentCode, Label: label, Description: description,
+				Keywords: strings.ToLower(strings.Join([]string{name, it.Code, it.PaymentCode}, " ")),
+				Kind:     optionKind,
+			})
 		}
 		page.Title = "Choose item"
 		page.Intro = "Choose an item/package for " + firstNonEmpty(flow.Payload["bill_biller_name"], "this provider") + "."
-		field := webFlowField{Name: "bill_item", Label: "Item", Type: "select", Required: true, Options: opts}
-		if v := flow.Payload["bill_payment_code"]; v != "" {
-			field.Value = v
+		page.IsBillChooser = true
+		page.BillChooserTitle = page.Title
+		page.BillChooserPrompt = page.Intro
+		page.BillChoiceField = "bill_item"
+		page.BillCategories = opts
+		backLabel := "Back to providers"
+		if kind == "data" {
+			backLabel = "Back to validity"
 		}
-		page.Fields = []webFlowField{field}
-		page.Actions = []webFlowAction{{Name: "next", Label: "Continue"}, {Name: "back", Label: "Back"}}
+		page.Actions = []webFlowAction{{Name: "back", Label: backLabel}}
 		return page, nil
 	case "customer":
 		page.Title = "Customer details"
 		label := firstNonEmpty(flow.Payload["bill_customer_field"], "Customer ID / phone number")
-		page.Intro = "Enter the customer details for " + firstNonEmpty(flow.Payload["bill_biller_name"], "this biller") + ". We'll validate it before payment."
+		page.Intro = "Enter the details for " + firstNonEmpty(flow.Payload["bill_biller_name"], "this provider") + ". We’ll validate them before payment."
 		fields := []webFlowField{{Name: "bill_customer_id", Label: label, Type: "text", Required: true, Value: flow.Payload["bill_customer_id"], Hint: "Use the exact account/phone/meter/smartcard number."}}
 		if flow.Payload["bill_is_amount_fixed"] != "true" {
 			fields = append(fields, webFlowField{Name: "amount_kobo", Label: "Amount (naira)", Type: "amount", Required: true, Value: wfKoboToNairaInput(wfInt(flow.Payload["bill_amount_kobo"])), Hint: "You can pay less or more than the due amount if the provider allows it."})
 		}
 		page.Fields = fields
-		page.Actions = []webFlowAction{{Name: "next", Label: "Validate & continue"}, {Name: "back", Label: "Back"}}
+		page.Actions = []webFlowAction{{Name: "next", Label: "Validate & continue"}, {Name: "back", Label: "Back to item"}}
 		return page, nil
 	case "review":
 		amount := wfInt(flow.Payload["bill_amount_kobo"])
@@ -591,14 +652,15 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 			{Term: "Item", Desc: flow.Payload["bill_item_name"]},
 			{Term: "Customer ID", Desc: flow.Payload["bill_customer_id"]},
 			{Term: "Customer name", Desc: firstNonEmpty(flow.Payload["bill_customer_name"], "(not returned)")},
-			{Term: "Amount", Desc: domain.FormatNGN(amount)},
-			{Term: "Service fee", Desc: domain.FormatNGN(surcharge)},
-			{Term: "Total you pay", Desc: domain.FormatNGN(total)},
+			{Term: "Amount", Desc: domain.FormatNGN(roundBillPriceUpToNaira(amount))},
+			{Term: "Service fee", Desc: domain.FormatNGN(roundBillPriceUpToNaira(surcharge))},
+			{Term: "Total you pay", Desc: domain.FormatNGN(roundBillPriceUpToNaira(total))},
 		}
 		if strings.TrimSpace(flow.Payload["bill_customer_name"]) != "" {
 			page.Review = append(page.Review, webFlowLine{Term: "Check", Desc: "Only continue if the customer name matches the intended account."})
 		}
 		page.Actions = a.wfMethodButtons(r, flow, true)
+		page.Actions = append(page.Actions, webFlowAction{Name: "back", Label: "Back to details"})
 		return page, nil
 	case "checkout", "done":
 		return a.wfCheckoutPage(r, flow), nil
@@ -612,7 +674,7 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 		return a.wfPageWithError(flow, page, "Bill payments are not configured right now."), nil
 	}
 	switch flow.Step {
-	case "", "category":
+	case "", "category", "product":
 		if strings.HasPrefix(action, "pay_saved_bill:") {
 			savedBillID, err := uuid.Parse(strings.TrimPrefix(action, "pay_saved_bill:"))
 			if err != nil {
@@ -627,65 +689,102 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 			payload["bill_category_id"] = strconv.Itoa(repayment.Bill.CategoryID)
 			payload["bill_category_name"] = firstNonEmpty(repayment.CategoryName, repayment.Bill.CategoryName)
 			payload["bill_biller_id"] = strconv.Itoa(repayment.Bill.BillerID)
-			payload["bill_biller_name"] = firstNonEmpty(repayment.BillerName, repayment.Bill.BillerName)
+			payload["bill_biller_name"] = firstNonEmpty(billBillerLabel(ports.BillBiller{ID: repayment.Bill.BillerID, Name: firstNonEmpty(repayment.BillerName, repayment.Bill.BillerName)}), "Saved bill")
 			payload["bill_payment_code"] = repayment.Bill.PaymentCode
 			payload["bill_item_name"] = firstNonEmpty(repayment.ItemName, repayment.Bill.ItemName)
 			payload["bill_item_code"] = repayment.Bill.ItemID
-			payload["bill_is_amount_fixed"] = "true"
+			payload["bill_is_amount_fixed"] = strconv.FormatBool(repayment.IsAmountFixed)
 			payload["bill_surcharge_kobo"] = strconv.FormatInt(repayment.SurchargeKobo, 10)
 			payload["bill_amount_kobo"] = strconv.FormatInt(repayment.AmountKobo, 10)
 			payload["bill_customer_id"] = repayment.CustomerID
 			payload["bill_customer_name"] = repayment.CustomerName
 			payload["bill_customer_field"] = firstNonEmpty(flow.Payload["bill_customer_field"], "Customer ID / phone number")
+			payload["bill_product_kind"] = billProductKind(firstNonEmpty(repayment.CategoryName, repayment.BillerName))
+			payload["bill_customer_validated"] = "true"
 			a.wfAdvance(w, r, flow, "customer", payload)
 			return nil, nil
 		}
-		catID, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("bill_category")))
-		if catID <= 0 {
+		productKey := strings.TrimSpace(r.FormValue("bill_category"))
+		if productKey == "" {
 			return a.wfPageWithError(flow, page, "Choose a category."), nil
 		}
 		cats, err := a.bills.ListCategories(r.Context())
 		if err != nil {
 			return a.wfPageWithError(flow, page, err.Error()), nil
 		}
-		name := ""
-		for _, c := range cats {
-			if c.ID == catID {
-				name = c.Name
-				break
+		product, found := billProductByKey(cats, productKey)
+		if !found {
+			// Existing open flows submitted a numeric category ID. Keep those
+			// links usable while new flows use the product keys above.
+			if legacyID, parseErr := strconv.Atoi(productKey); parseErr == nil {
+				productKey = "category:" + strconv.Itoa(legacyID)
+				product, found = billProductByKey(cats, productKey)
 			}
 		}
-		if name == "" {
+		if !found {
 			return a.wfPageWithError(flow, page, "Selected category was not found."), nil
 		}
 		payload := clonePayload(flow.Payload)
-		payload["bill_category_id"] = strconv.Itoa(catID)
-		payload["bill_category_name"] = name
+		payload["bill_category_id"] = strconv.Itoa(product.CategoryIDs[0])
+		payload["bill_category_ids"] = billCategoryIDsString(product.CategoryIDs)
+		payload["bill_category_name"] = product.Label
+		payload["bill_product_kind"] = product.Kind
 		// reset downstream
-		for _, k := range []string{"bill_biller_id", "bill_biller_name", "bill_payment_code", "bill_item_name", "bill_customer_id", "bill_customer_name", "bill_amount_kobo", "bill_surcharge_kobo", "bill_is_amount_fixed", "bill_customer_field"} {
+		for _, k := range []string{"bill_biller_id", "bill_biller_category_id", "bill_biller_name", "bill_payment_code", "bill_item_name", "bill_item_code", "bill_validity_group", "bill_customer_id", "bill_customer_name", "bill_customer_validated", "bill_amount_kobo", "bill_surcharge_kobo", "bill_is_amount_fixed", "bill_customer_field", "saved_bill_id"} {
 			delete(payload, k)
 		}
 		a.wfAdvance(w, r, flow, "biller", payload)
 		return nil, nil
 	case "biller":
 		if action == "back" {
-			a.wfAdvance(w, r, flow, "category", flow.Payload)
+			a.wfAdvance(w, r, flow, "product", flow.Payload)
 			return nil, nil
 		}
-		billerID, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("bill_biller")))
+		selection := strings.Split(strings.TrimSpace(r.FormValue("bill_biller")), ":")
+		billerID, _ := strconv.Atoi(selection[0])
 		if billerID <= 0 {
 			return a.wfPageWithError(flow, page, "Choose a provider."), nil
 		}
-		catID, _ := strconv.Atoi(flow.Payload["bill_category_id"])
-		billers, err := a.bills.ListBillers(r.Context(), catID)
-		if err != nil {
-			return a.wfPageWithError(flow, page, err.Error()), nil
+		categoryID, _ := strconv.Atoi(flow.Payload["bill_category_id"])
+		if len(selection) > 1 {
+			if selectedCategoryID, parseErr := strconv.Atoi(selection[1]); parseErr == nil && selectedCategoryID > 0 {
+				categoryID = selectedCategoryID
+			}
 		}
 		var picked *ports.BillBiller
-		for i := range billers {
-			if billers[i].ID == billerID {
-				picked = &billers[i]
+		for _, candidateCategoryID := range billCategoryIDs(flow.Payload["bill_category_ids"]) {
+			billers, listErr := a.bills.ListBillers(r.Context(), candidateCategoryID)
+			if listErr != nil {
+				return a.wfPageWithError(flow, page, listErr.Error()), nil
+			}
+			for i := range billers {
+				if billers[i].ID == billerID && (categoryID == candidateCategoryID || categoryID == billers[i].CategoryID) {
+					picked = &billers[i]
+					if picked.CategoryID <= 0 {
+						picked.CategoryID = candidateCategoryID
+					}
+					categoryID = picked.CategoryID
+					break
+				}
+			}
+			if picked != nil {
 				break
+			}
+		}
+		// Legacy flows can contain only the original category ID.
+		if picked == nil && len(billCategoryIDs(flow.Payload["bill_category_ids"])) == 0 {
+			billers, listErr := a.bills.ListBillers(r.Context(), categoryID)
+			if listErr != nil {
+				return a.wfPageWithError(flow, page, listErr.Error()), nil
+			}
+			for i := range billers {
+				if billers[i].ID == billerID {
+					picked = &billers[i]
+					if picked.CategoryID <= 0 {
+						picked.CategoryID = categoryID
+					}
+					break
+				}
 			}
 		}
 		if picked == nil {
@@ -693,16 +792,56 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 		}
 		payload := clonePayload(flow.Payload)
 		payload["bill_biller_id"] = strconv.Itoa(billerID)
-		payload["bill_biller_name"] = picked.Name
+		payload["bill_biller_category_id"] = strconv.Itoa(picked.CategoryID)
+		payload["bill_biller_name"] = billBillerLabel(*picked)
 		payload["bill_customer_field"] = firstNonEmpty(strings.TrimSpace(picked.CustomerField1), "Customer ID / phone number")
-		for _, k := range []string{"bill_payment_code", "bill_item_name", "bill_customer_id", "bill_customer_name", "bill_amount_kobo", "bill_surcharge_kobo", "bill_is_amount_fixed"} {
+		for _, k := range []string{"bill_payment_code", "bill_item_name", "bill_item_code", "bill_customer_id", "bill_customer_name", "bill_customer_validated", "bill_amount_kobo", "bill_surcharge_kobo", "bill_is_amount_fixed", "bill_validity_group", "saved_bill_id"} {
 			delete(payload, k)
+		}
+		if picked.CategoryName != "" {
+			payload["bill_category_name"] = firstNonEmpty(flow.Payload["bill_category_name"], picked.CategoryName)
+		}
+		nextStep := "item"
+		if payload["bill_product_kind"] == "data" {
+			nextStep = "validity"
+		}
+		a.wfAdvance(w, r, flow, nextStep, payload)
+		return nil, nil
+	case "validity":
+		if action == "back" {
+			a.wfAdvance(w, r, flow, "biller", flow.Payload)
+			return nil, nil
+		}
+		group := strings.TrimSpace(r.FormValue("bill_validity_group"))
+		billerID, _ := strconv.Atoi(flow.Payload["bill_biller_id"])
+		items, err := a.bills.ListItems(r.Context(), billerID)
+		if err != nil {
+			return a.wfPageWithError(flow, page, "We couldn't reload these plans. Go back and choose the provider again."), nil
+		}
+		validGroup := false
+		for _, choice := range billValidityChoices(items) {
+			if choice.Value == group {
+				validGroup = true
+				break
+			}
+		}
+		if !validGroup {
+			return a.wfPageWithError(flow, page, "Choose a plan validity period."), nil
+		}
+		payload := clonePayload(flow.Payload)
+		payload["bill_validity_group"] = group
+		for _, key := range []string{"bill_payment_code", "bill_item_name", "bill_item_code", "bill_customer_id", "bill_customer_name", "bill_customer_validated", "bill_amount_kobo", "bill_surcharge_kobo", "bill_is_amount_fixed", "saved_bill_id"} {
+			delete(payload, key)
 		}
 		a.wfAdvance(w, r, flow, "item", payload)
 		return nil, nil
 	case "item":
 		if action == "back" {
-			a.wfAdvance(w, r, flow, "biller", flow.Payload)
+			nextStep := "biller"
+			if flow.Payload["bill_product_kind"] == "data" && flow.Payload["bill_validity_group"] != "" {
+				nextStep = "validity"
+			}
+			a.wfAdvance(w, r, flow, nextStep, flow.Payload)
 			return nil, nil
 		}
 		paymentCode := strings.TrimSpace(r.FormValue("bill_item"))
@@ -716,6 +855,15 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 		}
 		var picked *ports.BillItem
 		for i := range items {
+			if flow.Payload["bill_product_kind"] == "data" && isExcludedMobileDataItem(items[i].Name) {
+				continue
+			}
+			if flow.Payload["bill_product_kind"] == "data" && flow.Payload["bill_validity_group"] != "" {
+				group, _ := billValidity(items[i].Name)
+				if group != flow.Payload["bill_validity_group"] {
+					continue
+				}
+			}
 			if strings.TrimSpace(items[i].PaymentCode) == paymentCode {
 				picked = &items[i]
 				break
@@ -726,16 +874,23 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 		}
 		payload := clonePayload(flow.Payload)
 		payload["bill_payment_code"] = picked.PaymentCode
-		payload["bill_item_name"] = picked.Name
+		payload["bill_item_name"] = cleanBillItemName(picked.Name)
 		payload["bill_item_code"] = picked.Code
-		payload["bill_is_amount_fixed"] = strconv.FormatBool(picked.IsAmountFixed)
+		fixed := billItemIsFixed(payload["bill_product_kind"], *picked)
+		payload["bill_is_amount_fixed"] = strconv.FormatBool(fixed)
 		payload["bill_surcharge_kobo"] = strconv.FormatInt(picked.SurchargeKobo, 10)
-		if picked.IsAmountFixed && picked.AmountKobo > 0 {
+		if fixed {
 			payload["bill_amount_kobo"] = strconv.FormatInt(picked.AmountKobo, 10)
 		} else {
-			delete(payload, "bill_amount_kobo")
+			if picked.AmountKobo > 0 {
+				payload["bill_amount_kobo"] = strconv.FormatInt(picked.AmountKobo, 10)
+			} else {
+				delete(payload, "bill_amount_kobo")
+			}
 		}
-		delete(payload, "bill_customer_name")
+		for _, key := range []string{"bill_customer_id", "bill_customer_name", "bill_customer_validated", "saved_bill_id"} {
+			delete(payload, key)
+		}
 		a.wfAdvance(w, r, flow, "customer", payload)
 		return nil, nil
 	case "customer":
@@ -768,6 +923,7 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 			payload := clonePayload(flow.Payload)
 			payload["bill_customer_id"] = customerID
 			payload["bill_customer_name"] = repayment.CustomerName
+			payload["bill_customer_validated"] = "true"
 			payload["bill_amount_kobo"] = strconv.FormatInt(amount, 10)
 			payload["bill_surcharge_kobo"] = strconv.FormatInt(repayment.SurchargeKobo, 10)
 			a.wfAdvance(w, r, flow, "review", payload)
@@ -792,7 +948,8 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 			return a.wfPageWithError(flow, page, "Customer validation failed. Check the details and try again."), nil
 		}
 		payload := clonePayload(flow.Payload)
-		payload["bill_customer_id"] = customerID
+		payload["bill_customer_id"] = firstNonEmpty(validation.CustomerID, customerID)
+		payload["bill_customer_validated"] = "true"
 		if strings.TrimSpace(validation.CustomerName) != "" {
 			payload["bill_customer_name"] = validation.CustomerName
 		} else {
@@ -836,11 +993,64 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 				total = amount + surcharge
 			}
 		}
+		if !strings.EqualFold(flow.Payload["bill_customer_validated"], "true") {
+			return a.wfPageWithError(flow, page, "Validate the customer details before continuing."), nil
+		}
+		billerID, _ := strconv.Atoi(flow.Payload["bill_biller_id"])
+		currentItems, err := a.bills.ListItems(r.Context(), billerID)
+		if err != nil {
+			return a.wfPageWithError(flow, page, "We couldn't confirm the current item price. Try again before paying."), nil
+		}
+		var currentItem *ports.BillItem
+		for i := range currentItems {
+			if currentItems[i].PaymentCode == flow.Payload["bill_payment_code"] {
+				currentItem = &currentItems[i]
+				break
+			}
+		}
+		if currentItem == nil {
+			return a.wfPageWithError(flow, page, "This item is no longer available. Go back and choose another."), nil
+		}
+		currentFixed := billItemIsFixed(flow.Payload["bill_product_kind"], *currentItem)
+		currentAmount := wfInt(flow.Payload["bill_amount_kobo"])
+		priceChanged := currentFixed && currentItem.AmountKobo != currentAmount
+		fixedStateChanged := currentFixed != (flow.Payload["bill_is_amount_fixed"] == "true")
+		surchargeChanged := currentItem.SurchargeKobo != surcharge
+		nameChanged := cleanBillItemName(currentItem.Name) != flow.Payload["bill_item_name"]
+		if priceChanged || fixedStateChanged || surchargeChanged || nameChanged {
+			payload := clonePayload(flow.Payload)
+			payload["bill_item_name"] = cleanBillItemName(currentItem.Name)
+			payload["bill_is_amount_fixed"] = strconv.FormatBool(currentFixed)
+			payload["bill_surcharge_kobo"] = strconv.FormatInt(currentItem.SurchargeKobo, 10)
+			if currentFixed {
+				payload["bill_amount_kobo"] = strconv.FormatInt(currentItem.AmountKobo, 10)
+			} else if fixedStateChanged {
+				delete(payload, "bill_amount_kobo")
+				delete(payload, "bill_customer_validated")
+			}
+			nextStep := flow.Step
+			if fixedStateChanged && !currentFixed {
+				nextStep = "customer"
+			}
+			if err := a.store.SaveWebFlowProgress(r.Context(), flow.Token, nextStep, payload); err != nil {
+				return a.wfPageWithError(flow, page, "We couldn't refresh the current item details. Try again."), nil
+			}
+			flow.Payload = payload
+			flow.Step = nextStep
+			updatedPage, renderErr := a.wfDataStep(r, flow, user)
+			if renderErr != nil {
+				return nil, renderErr
+			}
+			updatedPage.Error = "The provider item details changed. Check the updated details before continuing."
+			return &updatedPage, nil
+		}
 		if amount <= 0 || total <= 0 {
 			return a.wfPageWithError(flow, page, "Amount is missing. Go back and try again."), nil
 		}
 		catID, _ := strconv.Atoi(flow.Payload["bill_category_id"])
-		billerID, _ := strconv.Atoi(flow.Payload["bill_biller_id"])
+		if billerCategoryID, parseErr := strconv.Atoi(flow.Payload["bill_biller_category_id"]); parseErr == nil && billerCategoryID > 0 {
+			catID = billerCategoryID
+		}
 		order, err := a.bills.CreateOrder(r.Context(), user, flow.Channel, user.WhatsAppNumber, store.BillOrderView{
 			CategoryID: catID, CategoryName: flow.Payload["bill_category_name"],
 			BillerID: billerID, BillerName: flow.Payload["bill_biller_name"],
@@ -849,7 +1059,7 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 			CustomerID:  flow.Payload["bill_customer_id"], CustomerName: flow.Payload["bill_customer_name"],
 			AmountKobo: amount, SurchargeKobo: surcharge, TotalKobo: total,
 			Currency: "NGN", IsAmountFixed: flow.Payload["bill_is_amount_fixed"] == "true",
-		})
+		}, flow.Payload["bill_customer_id"])
 		if err != nil {
 			return a.wfPageWithError(flow, page, "The bill order could not be created: "+err.Error()), nil
 		}
@@ -878,10 +1088,11 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 func billCategoryKind(name string) string {
 	n := strings.ToLower(strings.TrimSpace(name))
 	switch {
-	case strings.Contains(n, "airtime"), strings.Contains(n, "air time"):
-		return "airtime"
 	case strings.Contains(n, "data"):
 		return "data"
+	case strings.Contains(n, "airtime"), strings.Contains(n, "air time"),
+		strings.Contains(n, "mobile recharge"), strings.Contains(n, "recharge"):
+		return "airtime"
 	case strings.Contains(n, "electric"):
 		return "electricity"
 	case strings.Contains(n, "cable"), strings.Contains(n, "tv"):
@@ -901,8 +1112,8 @@ func billCategoryKind(name string) string {
 // everyday terms customers search for (network names, prepaid/postpaid, etc.).
 func billCategoryKeywords(name, description, kind string) string {
 	extra := map[string]string{
-		"airtime":     "top-up topup recharge mtn airtel glo 9mobile",
-		"data":        "bundles internet mobile mtn airtel glo 9mobile",
+		"airtime":     "top-up topup recharge mtn airtel glo 9mobile t2",
+		"data":        "bundles internet mobile mtn airtel glo 9mobile t2",
 		"electricity": "power prepaid postpaid ekedc ikedc",
 		"cable":       "dstv gotv startimes showmax",
 		"internet":    "broadband fiber fibre spectranet smile starlink",

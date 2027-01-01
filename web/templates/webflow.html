@@ -1,4 +1,4 @@
-{{define "webflow.html"}}{{$stepped := and .Shell (not .Done) (not .Expired)}}{{$multi := gt (len .Steps) 1}}{{$billChooser := and (eq .FlowType "data") (or (eq .Step "") (eq .Step "category")) (not .Done) (not .Expired) .IsBillChooser}}
+{{define "webflow.html"}}{{$stepped := and .Shell (not .Done) (not .Expired)}}{{$multi := gt (len .Steps) 1}}{{$billChooser := and (eq .FlowType "data") (not .Done) (not .Expired) .IsBillChooser}}
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -23,77 +23,61 @@
   </svg>
   <header class="bill-header">
     <div class="bill-header__inner">
-      {{if .WhatsAppLink}}<a class="bill-back" href="{{.WhatsAppLink}}"><svg class="bill-svg" aria-hidden="true"><use href="#bi-arrow-left"></use></svg><span>Back</span></a>{{else}}<span class="bill-back bill-back--muted" aria-hidden="true"><svg class="bill-svg"><use href="#bi-arrow-left"></use></svg><span>Back</span></span>{{end}}
+      {{if .WhatsAppLink}}<a class="bill-back" href="{{.WhatsAppLink}}"{{if .ReturnAppURL}} data-return-app-link data-app-link="{{.ReturnAppURL}}" data-web-fallback="{{.ReturnFallbackURL}}"{{end}}><svg class="bill-svg" aria-hidden="true"><use href="#bi-arrow-left"></use></svg><span>Back to chat</span></a>{{else}}<span class="bill-back bill-back--muted" aria-hidden="true"><svg class="bill-svg"><use href="#bi-arrow-left"></use></svg><span>Back</span></span>{{end}}
       <div class="bill-header__title">
-        <h1>Airtime / Data / Bills</h1>
+        <h1>{{if .BillChooserTitle}}{{.BillChooserTitle}}{{else}}Airtime, data and bills{{end}}</h1>
         <span>Secure web form</span>
       </div>
       <span class="bill-secure"><svg class="bill-svg" aria-hidden="true"><use href="#bi-lock"></use></svg><span>Secure</span></span>
     </div>
+    {{if and .Shell $multi}}<ol class="wf-stepper">{{range .Steps}}<li class="{{.State}}"><span class="dot">{{.Dot}}</span><span class="lbl">{{.Label}}</span></li>{{end}}</ol>{{end}}
   </header>
   <form id="wf-bill-chooser" class="bill-page" method="post" action="/w/{{.Token}}">
     <section class="bill-intro" aria-labelledby="bill-prompt">
-      <h2 id="bill-prompt">What do you want to pay for?</h2>
-      <p>Choose a category to continue.</p>
+      <h2 id="bill-prompt">{{if .BillChooserPrompt}}{{.BillChooserPrompt}}{{else}}Choose an option to continue.{{end}}</h2>
     </section>
     {{if .Error}}<p class="bill-error" role="alert">{{.Error}}</p>{{end}}
-    {{if .QuickBillCategories}}
-    <section class="bill-section" aria-labelledby="bill-quick-title">
-      <h3 id="bill-quick-title">Quick picks</h3>
-      <div class="bill-quick-grid">
-        {{range .QuickBillCategories}}
-        <button class="bill-quick-card" type="submit" name="bill_category" value="{{.Value}}">
-          <span class="bill-quick-main">
-            <span class="bill-icon bill-icon--{{.Kind}}"><svg class="bill-svg" aria-hidden="true"><use href="#bi-{{.Kind}}"></use></svg></span>
-            <span class="bill-quick-text">
-              <strong>{{.Label}}</strong>
-              <small>{{if eq .Kind "airtime"}}Buy airtime/top-up{{else if eq .Kind "data"}}Buy data bundles{{else}}{{.Description}}{{end}}</small>
-            </span>
-          </span>
-          <svg class="bill-svg bill-chevron" aria-hidden="true"><use href="#bi-chevron-right"></use></svg>
-        </button>
-        {{end}}
-      </div>
-    </section>
-    {{end}}
     {{if .BillCategories}}
     <section class="bill-section" aria-labelledby="bill-all-title">
-      <h3 id="bill-all-title">All categories</h3>
+      <h3 id="bill-all-title">{{if eq .Step "biller"}}Providers{{else if eq .Step "validity"}}Plan validity{{else if eq .Step "item"}}Available plans and services{{else}}Products{{end}}</h3>
       <div class="bill-cat-grid">
         {{range .BillCategories}}
-        <button class="bill-cat-card" type="submit" name="bill_category" value="{{.Value}}">
+        <button class="bill-cat-card" type="submit" name="{{$.BillChoiceField}}" value="{{.Value}}">
           <span class="bill-icon bill-icon--{{.Kind}}"><svg class="bill-svg" aria-hidden="true"><use href="#bi-{{.Kind}}"></use></svg></span>
-          <span class="bill-cat-label">{{.Label}}</span>
+          <span class="bill-cat-label">{{.Label}}{{if .Description}}<small>{{.Description}}</small>{{end}}</span>
         </button>
         {{end}}
       </div>
     </section>
     <section class="bill-search-panel" aria-labelledby="bill-search-title">
       <div class="bill-search-group">
-        <label class="bill-search-title" for="bill-cat-search" id="bill-search-title">Find a category</label>
+        <label class="bill-search-title" for="bill-cat-search" id="bill-search-title">Search {{if eq .Step "biller"}}providers{{else if eq .Step "item"}}plans and services{{else if eq .Step "validity"}}validity periods{{else}}products{{end}}</label>
         <div class="bill-search-field">
           <svg class="bill-svg bill-search-icon" aria-hidden="true"><use href="#bi-search"></use></svg>
-          <input id="bill-cat-search" type="search" placeholder="Search categories..." data-bill-search autocomplete="off">
+          <input id="bill-cat-search" type="search" placeholder="Type to filter..." data-bill-search autocomplete="off">
         </div>
       </div>
       <div class="bill-results-group">
         <div class="bill-search-meta">
-          <span>Matching categories</span>
-          <span data-bill-count>{{len .BillCategories}} categories</span>
+          <span>Matching options</span>
+          <span data-bill-count>{{len .BillCategories}} options</span>
         </div>
         <ul class="bill-match-list" data-bill-list>
           {{range .BillCategories}}
           <li class="bill-match-row" data-bill-row data-cat-name="{{.Keywords}}">
-            <button type="submit" name="bill_category" value="{{.Value}}">
+            <button type="submit" name="{{$.BillChoiceField}}" value="{{.Value}}">
               <span>{{.Label}}</span>
+              {{if .Description}}<small>{{.Description}}</small>{{end}}
               <svg class="bill-svg bill-chevron" aria-hidden="true"><use href="#bi-chevron-right"></use></svg>
             </button>
           </li>
           {{end}}
         </ul>
-        <p class="bill-empty" data-bill-empty hidden>No matching categories found.</p>
+        <p class="bill-empty" data-bill-empty hidden>No matching options found.</p>
       </div>
     </section>
+    {{else if not .SavedBills}}
+    <p class="muted">No options are available for this step. Go back and choose another product.</p>
     {{end}}
     {{if .SavedBills}}
     <section class="bill-saved-panel" aria-labelledby="bill-saved-title">
@@ -114,7 +98,8 @@
       </div>
     </section>
     {{end}}
-    {{if .WhatsAppLink}}<div class="bill-footer"><a class="bill-cancel" href="{{.WhatsAppLink}}">Cancel / Back to chat</a></div>{{end}}
+    {{if .Actions}}<div class="actions">{{range .Actions}}{{if eq .Kind "link"}}<a class="button" href="{{.URL}}">{{.Label}}</a>{{else}}<button type="submit" name="action" value="{{.Name}}"{{if eq .Name "back"}} formnovalidate{{end}}>{{.Label}}</button>{{end}}{{end}}</div>{{end}}
+    {{if .WhatsAppLink}}<div class="bill-footer"><a class="bill-cancel" href="{{.WhatsAppLink}}"{{if .ReturnAppURL}} data-return-app-link data-app-link="{{.ReturnAppURL}}" data-web-fallback="{{.ReturnFallbackURL}}"{{end}}>Cancel / Back to chat</a></div>{{end}}
   </form>
 {{else}}
   <header class="public-head">
@@ -126,7 +111,7 @@
   {{if .Done}}
     <h1>{{.DoneTitle}}</h1>
     {{if .DoneBody}}<p>{{.DoneBody}}</p>{{end}}
-    {{if .DoneAction.URL}}<p><a class="button" href="{{.DoneAction.URL}}">{{.DoneAction.Label}}</a></p>{{end}}
+    {{if .DoneAction.URL}}<p><a class="button" href="{{.DoneAction.URL}}"{{if and .ReturnAppURL (eq .DoneAction.URL .WhatsAppLink)}} data-return-app-link data-app-link="{{.ReturnAppURL}}" data-web-fallback="{{.ReturnFallbackURL}}"{{end}}>{{.DoneAction.Label}}</a></p>{{end}}
     {{if .Actions}}<p class="actions muted">{{range .Actions}}{{if eq .Kind "close"}}<button type="button" class="button" onclick="window.close(); return false;">{{.Label}}</button>{{else if .URL}}<a href="{{.URL}}">{{.Label}}</a>{{end}}{{end}}</p>{{end}}
   {{else if .Expired}}
     <h1>{{.Title}}</h1>
@@ -200,7 +185,7 @@
             {{else if eq .Kind "close"}}
               <button type="button" class="button" onclick="window.close(); return false;">{{.Label}}</button>
             {{else}}
-              <button type="submit" name="action" value="{{.Name}}"{{if .FeeBPS}} data-fee-bps="{{.FeeBPS}}" data-fee-fixed="{{.FeeFixed}}" data-fee-cap="{{.FeeCap}}"{{if .FeeSkip}} data-fee-skip="1"{{end}}{{end}}>{{.Label}}</button>
+              <button type="submit" name="action" value="{{.Name}}"{{if .FeeBPS}} data-fee-bps="{{.FeeBPS}}" data-fee-fixed="{{.FeeFixed}}" data-fee-cap="{{.FeeCap}}"{{if .FeeSkip}} data-fee-skip="1"{{end}}{{end}}{{if eq .Name "back"}} formnovalidate{{end}}>{{.Label}}</button>
             {{end}}
           {{end}}
         </div>
@@ -258,11 +243,12 @@
       </div>
     {{end}}{{end}}
   {{end}}
-  {{if .ReturnClose}}<p class="muted"><button type="button" class="button" onclick="window.close(); return false;">Close browser</button></p>{{else if .WhatsAppLink}}<p class="muted">Open <a href="{{.WhatsAppLink}}">{{if .ReturnLabel}}{{.ReturnLabel}}{{else}}WhatsApp{{end}}</a> to return to your Xego chat.</p>{{end}}
+  {{if .ReturnClose}}<p class="muted"><button type="button" class="button" onclick="window.close(); return false;">Close browser</button></p>{{else if .WhatsAppLink}}<p class="muted">Open <a href="{{.WhatsAppLink}}"{{if .ReturnAppURL}} data-return-app-link data-app-link="{{.ReturnAppURL}}" data-web-fallback="{{.ReturnFallbackURL}}"{{end}}>{{if .ReturnLabel}}{{.ReturnLabel}}{{else}}WhatsApp{{end}}</a> to return to your Xego chat.</p>{{end}}
   <p class="muted">Xego completes every payment only after it is verified on our side.</p>
 {{end}}
 </main>
 {{if $billChooser}}<script src="/static/webflow-bills.js" defer></script>{{end}}
+<script src="/static/webflow-return.js" defer></script>
 <script src="/static/webflow-scan.js" defer></script>
 <script src="/static/webflow-location.js" defer></script>
 <script src="/static/webflow-onepage.js" defer></script>
