@@ -45,6 +45,20 @@ type webFlowOption struct {
 	// Group labels an optgroup when the field's Group flag is set (cascading
 	// selects); options must be built consecutively per group.
 	Group string
+	// Kind and Keywords are optional presentation hints. Bill-category cards
+	// use Kind to choose an icon and Keywords to power the on-page filter.
+	Kind     string
+	Keywords string
+}
+
+// webFlowSavedBill is one saved bill on the Airtime/Data/Bills chooser.
+type webFlowSavedBill struct {
+	Action       string
+	BillerName   string
+	CustomerID   string
+	CategoryName string
+	ItemName     string
+	Kind         string
 }
 
 type webFlowField struct {
@@ -126,19 +140,26 @@ type webFlowStepLabel struct {
 
 // webFlowPage is the data for the shared webflow.html template.
 type webFlowPage struct {
-	AppName      string
-	FlowType     string
-	Token        string
-	Title        string
-	Intro        string
-	Error        string
-	Fields       []webFlowField
-	Review       []webFlowLine
-	Actions      []webFlowAction
-	WhatsAppLink string
-	ReturnLabel  string
-	ReturnClose  bool
-	BaseURL      string
+	AppName  string
+	FlowType string
+	Token    string
+	Title    string
+	Intro    string
+	Error    string
+	Fields   []webFlowField
+	Review   []webFlowLine
+	Actions  []webFlowAction
+	// Bill chooser presentation: only populated for the first step of the
+	// Airtime/Data/Bills flow, where categories render as cards instead of a
+	// select.
+	IsBillChooser       bool
+	BillCategories      []webFlowOption
+	QuickBillCategories []webFlowOption
+	SavedBills          []webFlowSavedBill
+	WhatsAppLink        string
+	ReturnLabel         string
+	ReturnClose         bool
+	BaseURL             string
 	// Step is the flow step this page actually represents. A render-time
 	// auto-skip advances the flow past a step the customer never sees, so the
 	// stepper follows this rather than the caller's pre-skip flow row.

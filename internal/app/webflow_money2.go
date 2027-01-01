@@ -473,14 +473,20 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 		}
 		opts := make([]webFlowOption, 0, len(cats))
 		for _, cat := range cats {
-			label := cat.Name
-			if strings.TrimSpace(cat.Description) != "" && !strings.EqualFold(cat.Description, cat.Name) {
-				// keep label short
+			kind := billCategoryKind(cat.Name)
+			opt := webFlowOption{
+				Value: strconv.Itoa(cat.ID), Label: cat.Name, Description: cat.Description,
+				Kind: kind, Keywords: billCategoryKeywords(cat.Name, cat.Description, kind),
 			}
-			opts = append(opts, webFlowOption{Value: strconv.Itoa(cat.ID), Label: label, Description: cat.Description})
+			opts = append(opts, opt)
+			if kind == "airtime" || kind == "data" {
+				page.QuickBillCategories = append(page.QuickBillCategories, opt)
+			}
 		}
-		page.Title = "Airtime/Data/Bills"
-		page.Intro = "Choose a category."
+		page.Title = "Airtime / Data / Bills"
+		page.Intro = "Choose a category to continue."
+		page.IsBillChooser = true
+		page.BillCategories = opts
 		field := webFlowField{Name: "bill_category", Label: "Category", Type: "select", Required: true, Options: opts}
 		if v := flow.Payload["bill_category_id"]; v != "" {
 			field.Value = v
@@ -489,6 +495,14 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 		page.Actions = []webFlowAction{{Name: "next", Label: "Continue"}}
 		if saved, err := a.store.ListSavedBills(r.Context(), user.ID, 5); err == nil {
 			for _, bill := range saved {
+				page.SavedBills = append(page.SavedBills, webFlowSavedBill{
+					Action:       "pay_saved_bill:" + bill.ID.String(),
+					BillerName:   firstNonEmpty(bill.BillerName, "Saved bill"),
+					CustomerID:   bill.CustomerID,
+					CategoryName: bill.CategoryName,
+					ItemName:     bill.ItemName,
+					Kind:         billCategoryKind(firstNonEmpty(bill.CategoryName, bill.BillerName)),
+				})
 				page.Actions = append(page.Actions, webFlowAction{
 					Name:  "pay_saved_bill:" + bill.ID.String(),
 					Label: "Pay " + firstNonEmpty(bill.BillerName, "saved bill") + " — " + bill.CustomerID,
@@ -856,6 +870,47 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 		return nil, nil
 	}
 	return a.wfPageWithError(flow, page, "This flow has finished. Reopen it from WhatsApp."), nil
+}
+
+// billCategoryKind maps a provider category name to the small set of icon
+// kinds the Airtime/Data/Bills chooser renders. Unknown categories fall back
+// to the generic "other" icon.
+func billCategoryKind(name string) string {
+	n := strings.ToLower(strings.TrimSpace(name))
+	switch {
+	case strings.Contains(n, "airtime"), strings.Contains(n, "air time"):
+		return "airtime"
+	case strings.Contains(n, "data"):
+		return "data"
+	case strings.Contains(n, "electric"):
+		return "electricity"
+	case strings.Contains(n, "cable"), strings.Contains(n, "tv"):
+		return "cable"
+	case strings.Contains(n, "internet"), strings.Contains(n, "broadband"), strings.Contains(n, "wifi"):
+		return "internet"
+	case strings.Contains(n, "education"), strings.Contains(n, "school"):
+		return "education"
+	case strings.Contains(n, "govt"), strings.Contains(n, "government"), strings.Contains(n, "tax"):
+		return "govt"
+	default:
+		return "other"
+	}
+}
+
+// billCategoryKeywords enriches a category's own name/description with the
+// everyday terms customers search for (network names, prepaid/postpaid, etc.).
+func billCategoryKeywords(name, description, kind string) string {
+	extra := map[string]string{
+		"airtime":     "top-up topup recharge mtn airtel glo 9mobile",
+		"data":        "bundles internet mobile mtn airtel glo 9mobile",
+		"electricity": "power prepaid postpaid ekedc ikedc",
+		"cable":       "dstv gotv startimes showmax",
+		"internet":    "broadband fiber fibre spectranet smile starlink",
+		"education":   "school fees waec jamb",
+		"govt":        "taxes government levy remita",
+		"other":       "utilities",
+	}
+	return strings.ToLower(strings.TrimSpace(strings.Join([]string{name, description, extra[kind]}, " ")))
 }
 
 // =========================================================================

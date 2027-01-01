@@ -1,11 +1,118 @@
-{{define "webflow.html"}}{{$stepped := and .Shell (not .Done) (not .Expired)}}{{$multi := gt (len .Steps) 1}}
+{{define "webflow.html"}}{{$stepped := and .Shell (not .Done) (not .Expired)}}{{$multi := gt (len .Steps) 1}}{{$billChooser := and (eq .FlowType "data") (or (eq .Step "") (eq .Step "category")) (not .Done) (not .Expired) .IsBillChooser}}
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{.Title}} · {{.AppName}}</title>
 <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/static/styles.css"></head>
-<body class="receipt-body public-body"><main class="receipt{{if $stepped}} wf{{end}}" data-flow="1">
+<body class="receipt-body public-body{{if $billChooser}} bill-chooser-body{{end}}"><main class="receipt{{if $stepped}} wf{{end}}{{if $billChooser}} bill-chooser{{end}}" data-flow="1">
+{{if $billChooser}}
+  <svg class="bill-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="bi-arrow-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="bi-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="bi-chevron-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+    <symbol id="bi-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></symbol>
+    <symbol id="bi-airtime" viewBox="0 0 24 24"><path d="M5 20v-5"/><path d="M9.5 20V11"/><path d="M14 20V7"/><path d="M18.5 20V4"/></symbol>
+    <symbol id="bi-data" viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6 12.5a10 10 0 0 1 12 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="bi-electricity" viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M8.5 14.5a6 6 0 1 1 7 0c-.7.6-1 1.4-1 2.5h-5c0-1.1-.3-1.9-1-2.5z"/></symbol>
+    <symbol id="bi-cable" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/><path d="M8 2l4 3 4-3"/></symbol>
+    <symbol id="bi-internet" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><ellipse cx="12" cy="12" rx="4" ry="9"/></symbol>
+    <symbol id="bi-education" viewBox="0 0 24 24"><path d="M3 9l9-4 9 4-9 4-9-4z"/><path d="M7 11v4c2 2 8 2 10 0v-4"/><path d="M21 9v6"/></symbol>
+    <symbol id="bi-govt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h4"/></symbol>
+    <symbol id="bi-other" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"/><path d="M5 10h14v9H5z"/><path d="M9 19v-5h6v5"/></symbol>
+  </svg>
+  <header class="bill-header">
+    <div class="bill-header__inner">
+      {{if .WhatsAppLink}}<a class="bill-back" href="{{.WhatsAppLink}}"><svg class="bill-svg" aria-hidden="true"><use href="#bi-arrow-left"></use></svg><span>Back</span></a>{{else}}<span class="bill-back bill-back--muted" aria-hidden="true"><svg class="bill-svg"><use href="#bi-arrow-left"></use></svg><span>Back</span></span>{{end}}
+      <div class="bill-header__title">
+        <h1>Airtime / Data / Bills</h1>
+        <span>Secure web form</span>
+      </div>
+      <span class="bill-secure"><svg class="bill-svg" aria-hidden="true"><use href="#bi-lock"></use></svg><span>Secure</span></span>
+    </div>
+  </header>
+  <div class="bill-page">
+    <section class="bill-intro" aria-labelledby="bill-prompt">
+      <h2 id="bill-prompt">What do you want to pay for?</h2>
+      <p>Choose a category to continue.</p>
+    </section>
+    {{if .Error}}<p class="bill-error" role="alert">{{.Error}}</p>{{end}}
+    {{if .QuickBillCategories}}
+    <section class="bill-section" aria-labelledby="bill-quick-title">
+      <h3 id="bill-quick-title">Quick picks</h3>
+      <div class="bill-quick-grid">
+        {{range .QuickBillCategories}}
+        <button class="bill-quick-card" type="submit" name="bill_category" value="{{.Value}}">
+          <span class="bill-quick-main">
+            <span class="bill-icon bill-icon--{{.Kind}}"><svg class="bill-svg" aria-hidden="true"><use href="#bi-{{.Kind}}"></use></svg></span>
+            <span class="bill-quick-text">
+              <strong>{{.Label}}</strong>
+              <small>{{if eq .Kind "airtime"}}Buy airtime/top-up{{else if eq .Kind "data"}}Buy data bundles{{else}}{{.Description}}{{end}}</small>
+            </span>
+          </span>
+          <svg class="bill-svg bill-chevron" aria-hidden="true"><use href="#bi-chevron-right"></use></svg>
+        </button>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+    {{if .BillCategories}}
+    <section class="bill-section" aria-labelledby="bill-all-title">
+      <h3 id="bill-all-title">All categories</h3>
+      <div class="bill-cat-grid">
+        {{range .BillCategories}}
+        <button class="bill-cat-card" type="submit" name="bill_category" value="{{.Value}}">
+          <span class="bill-icon bill-icon--{{.Kind}}"><svg class="bill-svg" aria-hidden="true"><use href="#bi-{{.Kind}}"></use></svg></span>
+          <span class="bill-cat-label">{{.Label}}</span>
+        </button>
+        {{end}}
+      </div>
+    </section>
+    <section class="bill-search-panel" aria-labelledby="bill-search-title">
+      <label class="bill-search-title" for="bill-cat-search" id="bill-search-title">Find a category</label>
+      <div class="bill-search-field">
+        <svg class="bill-svg bill-search-icon" aria-hidden="true"><use href="#bi-search"></use></svg>
+        <input id="bill-cat-search" type="search" placeholder="Search categories..." data-bill-search autocomplete="off">
+      </div>
+      <div class="bill-search-meta">
+        <span>Matching categories</span>
+        <span data-bill-count>{{len .BillCategories}} categories</span>
+      </div>
+      <ul class="bill-match-list" data-bill-list>
+        {{range .BillCategories}}
+        <li class="bill-match-row" data-bill-row data-cat-name="{{.Keywords}}">
+          <button type="submit" name="bill_category" value="{{.Value}}">
+            <span>{{.Label}}</span>
+            <svg class="bill-svg bill-chevron" aria-hidden="true"><use href="#bi-chevron-right"></use></svg>
+          </button>
+        </li>
+        {{end}}
+      </ul>
+      <p class="bill-empty" data-bill-empty hidden>No matching categories found.</p>
+    </section>
+    {{end}}
+    {{if .SavedBills}}
+    <section class="bill-section" aria-labelledby="bill-saved-title">
+      <h3 id="bill-saved-title">Saved bills</h3>
+      <div class="bill-saved-list">
+        {{range .SavedBills}}
+        <div class="bill-saved-row">
+          <div class="bill-saved-info">
+            <span class="bill-saved-icon"><svg class="bill-svg" aria-hidden="true"><use href="#bi-{{.Kind}}"></use></svg></span>
+            <span class="bill-saved-text">
+              <strong>{{.BillerName}}{{if .CustomerID}} {{.CustomerID}}{{end}}</strong>
+              <span>{{if .ItemName}}{{.ItemName}}{{else}}{{.CategoryName}}{{end}}</span>
+            </span>
+          </div>
+          <button class="bill-pay-again" type="submit" name="action" value="{{.Action}}">Pay again</button>
+        </div>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+    {{if .WhatsAppLink}}<div class="bill-footer"><a class="bill-cancel" href="{{.WhatsAppLink}}">Cancel / Back to chat</a></div>{{end}}
+  </div>
+{{else}}
   <header class="public-head">
     <span class="public-head-lead" aria-hidden="true"></span>
     <span class="public-head-title">{{.AppName}}</span>
@@ -149,7 +256,9 @@
   {{end}}
   {{if .ReturnClose}}<p class="muted"><button type="button" class="button" onclick="window.close(); return false;">Close browser</button></p>{{else if .WhatsAppLink}}<p class="muted">Open <a href="{{.WhatsAppLink}}">{{if .ReturnLabel}}{{.ReturnLabel}}{{else}}WhatsApp{{end}}</a> to return to your Xego chat.</p>{{end}}
   <p class="muted">Xego completes every payment only after it is verified on our side.</p>
+{{end}}
 </main>
+{{if $billChooser}}<script src="/static/webflow-bills.js" defer></script>{{end}}
 <script src="/static/webflow-scan.js" defer></script>
 <script src="/static/webflow-location.js" defer></script>
 <script src="/static/webflow-onepage.js" defer></script>
