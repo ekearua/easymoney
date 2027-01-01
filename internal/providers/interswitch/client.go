@@ -55,8 +55,9 @@ const (
 // documented production host. Override with INTERSWITCH_TRANSFER_BASE_URL when
 // needed.
 const (
-	testTransferHost = "https://qa.interswitchng.com/quicktellerservice/api/v5"
-	liveTransferHost = "https://interswitchng.com/quicktellerservice/api/v5"
+	testTransferHost    = "https://qa.interswitchng.com/quicktellerservice/api/v5"
+	sandboxTransferHost = "https://sandbox.interswitchng.com/quicktellerservice/api/v5"
+	liveTransferHost    = "https://interswitchng.com/quicktellerservice/api/v5"
 )
 
 // Interswitch Payouts API hosts. This is the newer payouts service (lookup,

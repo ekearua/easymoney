@@ -207,6 +207,37 @@ func (c *Client) vtuBaseURL() string {
 	return testTransferHost
 }
 
+// doAuthorizedVTUDiscovery performs a read-only VTU/Quickteller discovery GET.
+// In TEST mode with no explicit transfer base URL override, it falls back to the
+// alternate known sandbox host when the primary host fails (e.g. QA rejects a
+// passport-sandbox token, or the sandbox host does not serve a v5 rail).
+func (c *Client) doAuthorizedVTUDiscovery(ctx context.Context, path string, target any) error {
+	base := c.vtuBaseURL()
+	err := c.doAuthorizedOn(ctx, base, http.MethodGet, path, nil, target)
+	if err == nil {
+		return nil
+	}
+	if strings.TrimSpace(c.transferBaseURL) != "" || strings.EqualFold(c.mode, "LIVE") {
+		return err
+	}
+	alt := sandboxTransferHost
+	switch {
+	case strings.EqualFold(base, sandboxTransferHost):
+		alt = testTransferHost
+	case strings.EqualFold(base, testTransferHost):
+		alt = sandboxTransferHost
+	default:
+		return err
+	}
+	if alt == "" || strings.EqualFold(alt, base) {
+		return err
+	}
+	if retryErr := c.doAuthorizedOn(ctx, alt, http.MethodGet, path, nil, target); retryErr == nil {
+		return nil
+	}
+	return err
+}
+
 func normalizeVTURechargeResult(resp vtuRechargeResponse) (status, message string) {
 	code := strings.TrimSpace(resp.ResponseCode)
 	group := strings.ToUpper(strings.TrimSpace(resp.ResponseCodeGrouping))
@@ -437,7 +468,7 @@ type vtuOptionsResponse struct {
 // typically under the "Mobile/Recharge" category (commonly id 4).
 func (c *Client) GetVTUCategories(ctx context.Context) ([]VTUCategory, error) {
 	var resp vtuCategoriesResponse
-	if err := c.doAuthorizedOn(ctx, c.vtuBaseURL(), http.MethodGet, "/services/categories", nil, &resp); err != nil {
+	if err := c.doAuthorizedVTUDiscovery(ctx, "/services/categories", &resp); err != nil {
 		return nil, err
 	}
 	return resp.BillerCategories, nil
@@ -447,7 +478,7 @@ func (c *Client) GetVTUCategories(ctx context.Context) ([]VTUCategory, error) {
 func (c *Client) GetVTUBillers(ctx context.Context, categoryID int) ([]VTUBiller, error) {
 	path := "/services?categoryId=" + strconv.Itoa(categoryID)
 	var resp vtuServicesResponse
-	if err := c.doAuthorizedOn(ctx, c.vtuBaseURL(), http.MethodGet, path, nil, &resp); err != nil {
+	if err := c.doAuthorizedVTUDiscovery(ctx, path, &resp); err != nil {
 		return nil, err
 	}
 	for _, cat := range resp.BillerList.Category {
@@ -467,7 +498,7 @@ func (c *Client) GetVTUBillers(ctx context.Context, categoryID int) ([]VTUBiller
 func (c *Client) GetVTUPaymentItems(ctx context.Context, serviceID int) ([]VTUPaymentItem, error) {
 	path := "/services/options?serviceid=" + strconv.Itoa(serviceID)
 	var resp vtuOptionsResponse
-	if err := c.doAuthorizedOn(ctx, c.vtuBaseURL(), http.MethodGet, path, nil, &resp); err != nil {
+	if err := c.doAuthorizedVTUDiscovery(ctx, path, &resp); err != nil {
 		return nil, err
 	}
 	return resp.PaymentItems, nil
