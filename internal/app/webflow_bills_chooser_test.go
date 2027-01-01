@@ -40,9 +40,41 @@ func TestWebflowBillChooserRendersRedesignedPage(t *testing.T) {
 		"bill-chooser", "What do you want to pay for?", "Quick picks", "All categories",
 		"Find a category", "Saved bills", "Pay again", "data-bill-search", "webflow-bills.js",
 		`name="bill_category" value="3"`, `value="pay_saved_bill:abc"`,
+		`<form id="wf-bill-chooser" class="bill-page" method="post" action="/w/test-token">`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("rendered bill chooser missing %q", want)
 		}
+	}
+	formStart := strings.Index(out, `<form id="wf-bill-chooser"`)
+	if formStart < 0 {
+		t.Fatal("chooser POST form was not rendered")
+	}
+	formEnd := strings.Index(out[formStart:], "</form>")
+	for _, control := range []string{`name="bill_category" value="3"`, `value="pay_saved_bill:abc"`} {
+		controlIndex := strings.Index(out, control)
+		if formEnd < 0 || controlIndex < formStart || controlIndex >= formStart+formEnd {
+			t.Errorf("chooser control %q is outside the chooser POST form", control)
+		}
+	}
+}
+
+func TestMaskSavedBillCustomerID(t *testing.T) {
+	tests := []struct {
+		name       string
+		customerID string
+		want       string
+	}{
+		{name: "phone number", customerID: "08031234567", want: "0803•••4567"},
+		{name: "short identifier", customerID: "12345678", want: "••••5678"},
+		{name: "very short identifier", customerID: "1234", want: "••34"},
+		{name: "trims surrounding space", customerID: "  123456789  ", want: "1234•6789"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := maskSavedBillCustomerID(tt.customerID); got != tt.want {
+				t.Errorf("maskSavedBillCustomerID(%q) = %q, want %q", tt.customerID, got, tt.want)
+			}
+		})
 	}
 }

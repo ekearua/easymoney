@@ -498,7 +498,7 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 				page.SavedBills = append(page.SavedBills, webFlowSavedBill{
 					Action:       "pay_saved_bill:" + bill.ID.String(),
 					BillerName:   firstNonEmpty(bill.BillerName, "Saved bill"),
-					CustomerID:   bill.CustomerID,
+					CustomerID:   maskSavedBillCustomerID(bill.CustomerID),
 					CategoryName: bill.CategoryName,
 					ItemName:     bill.ItemName,
 					Kind:         billCategoryKind(firstNonEmpty(bill.CategoryName, bill.BillerName)),
@@ -911,6 +911,22 @@ func billCategoryKeywords(name, description, kind string) string {
 		"other":       "utilities",
 	}
 	return strings.ToLower(strings.TrimSpace(strings.Join([]string{name, description, extra[kind]}, " ")))
+}
+
+// maskSavedBillCustomerID keeps the identifier recognizable without
+// displaying its full value in the saved-bill list.
+func maskSavedBillCustomerID(customerID string) string {
+	runes := []rune(strings.TrimSpace(customerID))
+	if len(runes) <= 4 {
+		if len(runes) <= 2 {
+			return strings.Repeat("•", len(runes))
+		}
+		return strings.Repeat("•", len(runes)-2) + string(runes[len(runes)-2:])
+	}
+	if len(runes) <= 8 {
+		return strings.Repeat("•", len(runes)-4) + string(runes[len(runes)-4:])
+	}
+	return string(runes[:4]) + strings.Repeat("•", len(runes)-8) + string(runes[len(runes)-4:])
 }
 
 // =========================================================================

@@ -31,7 +31,7 @@
       <span class="bill-secure"><svg class="bill-svg" aria-hidden="true"><use href="#bi-lock"></use></svg><span>Secure</span></span>
     </div>
   </header>
-  <div class="bill-page">
+  <form id="wf-bill-chooser" class="bill-page" method="post" action="/w/{{.Token}}">
     <section class="bill-intro" aria-labelledby="bill-prompt">
       <h2 id="bill-prompt">What do you want to pay for?</h2>
       <p>Choose a category to continue.</p>
@@ -69,30 +69,34 @@
       </div>
     </section>
     <section class="bill-search-panel" aria-labelledby="bill-search-title">
-      <label class="bill-search-title" for="bill-cat-search" id="bill-search-title">Find a category</label>
-      <div class="bill-search-field">
-        <svg class="bill-svg bill-search-icon" aria-hidden="true"><use href="#bi-search"></use></svg>
-        <input id="bill-cat-search" type="search" placeholder="Search categories..." data-bill-search autocomplete="off">
+      <div class="bill-search-group">
+        <label class="bill-search-title" for="bill-cat-search" id="bill-search-title">Find a category</label>
+        <div class="bill-search-field">
+          <svg class="bill-svg bill-search-icon" aria-hidden="true"><use href="#bi-search"></use></svg>
+          <input id="bill-cat-search" type="search" placeholder="Search categories..." data-bill-search autocomplete="off">
+        </div>
       </div>
-      <div class="bill-search-meta">
-        <span>Matching categories</span>
-        <span data-bill-count>{{len .BillCategories}} categories</span>
+      <div class="bill-results-group">
+        <div class="bill-search-meta">
+          <span>Matching categories</span>
+          <span data-bill-count>{{len .BillCategories}} categories</span>
+        </div>
+        <ul class="bill-match-list" data-bill-list>
+          {{range .BillCategories}}
+          <li class="bill-match-row" data-bill-row data-cat-name="{{.Keywords}}">
+            <button type="submit" name="bill_category" value="{{.Value}}">
+              <span>{{.Label}}</span>
+              <svg class="bill-svg bill-chevron" aria-hidden="true"><use href="#bi-chevron-right"></use></svg>
+            </button>
+          </li>
+          {{end}}
+        </ul>
+        <p class="bill-empty" data-bill-empty hidden>No matching categories found.</p>
       </div>
-      <ul class="bill-match-list" data-bill-list>
-        {{range .BillCategories}}
-        <li class="bill-match-row" data-bill-row data-cat-name="{{.Keywords}}">
-          <button type="submit" name="bill_category" value="{{.Value}}">
-            <span>{{.Label}}</span>
-            <svg class="bill-svg bill-chevron" aria-hidden="true"><use href="#bi-chevron-right"></use></svg>
-          </button>
-        </li>
-        {{end}}
-      </ul>
-      <p class="bill-empty" data-bill-empty hidden>No matching categories found.</p>
     </section>
     {{end}}
     {{if .SavedBills}}
-    <section class="bill-section" aria-labelledby="bill-saved-title">
+    <section class="bill-saved-panel" aria-labelledby="bill-saved-title">
       <h3 id="bill-saved-title">Saved bills</h3>
       <div class="bill-saved-list">
         {{range .SavedBills}}
@@ -111,7 +115,7 @@
     </section>
     {{end}}
     {{if .WhatsAppLink}}<div class="bill-footer"><a class="bill-cancel" href="{{.WhatsAppLink}}">Cancel / Back to chat</a></div>{{end}}
-  </div>
+  </form>
 {{else}}
   <header class="public-head">
     <span class="public-head-lead" aria-hidden="true"></span>

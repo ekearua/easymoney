@@ -2164,7 +2164,13 @@ a.admin-queue-footer:hover { text-decoration: underline; }
 }
 
 /* ===== Airtime / Data / Bills — category chooser ===== */
-.bill-chooser-body { background: var(--pub-soft, #F6F6F6); }
+.receipt-body.public-body.bill-chooser-body {
+  display: block;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 0;
+  background: var(--pub-soft, #F6F6F6);
+}
 .public-body main.bill-chooser {
   display: block;
   width: 100%;
@@ -2259,10 +2265,12 @@ a.admin-queue-footer:hover { text-decoration: underline; }
 .bill-chooser .bill-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
   max-width: 896px;
   margin: 0 auto;
-  padding: 24px 24px 40px;
+  padding: 16px 16px 24px;
+  border: 0;
+  background: transparent;
 }
 .bill-chooser .bill-intro { display: flex; flex-direction: column; gap: 4px; }
 .bill-chooser .bill-intro h2 {
@@ -2295,22 +2303,22 @@ a.admin-queue-footer:hover { text-decoration: underline; }
 .bill-chooser .bill-section h3 {
   margin: 0;
   color: var(--pub-ink, #000000);
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.3;
 }
 .bill-chooser .bill-quick-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 8px;
 }
 .bill-chooser .bill-quick-card[type="submit"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 72px;
-  padding: 20px 24px;
+  min-height: 64px;
+  padding: 16px;
   border: 1px solid var(--pub-line, #D2D2D2);
   border-radius: 12px;
   background: var(--pub-surface, #FFFFFF);
@@ -2324,7 +2332,7 @@ a.admin-queue-footer:hover { text-decoration: underline; }
   border-color: var(--pub-orange, #FA6501);
   background: var(--pub-soft, #F6F6F6);
 }
-.bill-chooser .bill-quick-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.bill-chooser .bill-quick-main { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .bill-chooser .bill-quick-text { display: flex; flex-direction: column; min-width: 0; }
 .bill-chooser .bill-quick-text strong {
   color: var(--pub-ink, #000000);
@@ -2356,18 +2364,26 @@ a.admin-queue-footer:hover { text-decoration: underline; }
   background: var(--pub-warm, #FFF7F0);
   color: var(--pub-orange, #FA6501);
 }
+.bill-chooser .bill-icon--data,
+.bill-chooser .bill-icon--cable,
+.bill-chooser .bill-icon--internet,
+.bill-chooser .bill-icon--education {
+  border-color: var(--pub-line, #D2D2D2);
+  background: var(--pub-soft, #F6F6F6);
+  color: var(--pub-blue, #0327C2);
+}
 .bill-chooser .bill-cat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 8px;
 }
 .bill-chooser .bill-cat-card[type="submit"] {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  min-height: 104px;
-  padding: 16px;
+  gap: 4px;
+  min-height: 88px;
+  padding: 12px;
   border: 1px solid var(--pub-line, #D2D2D2);
   border-radius: 12px;
   background: var(--pub-surface, #FFFFFF);
@@ -2384,20 +2400,27 @@ a.admin-queue-footer:hover { text-decoration: underline; }
 .bill-chooser .bill-cat-card .bill-icon { width: 36px; height: 36px; }
 .bill-chooser .bill-cat-label {
   color: var(--pub-ink, #000000);
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
 }
 .bill-chooser .bill-search-panel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px;
+  gap: 12px;
+  padding: 16px;
   border: 1px solid var(--pub-line, #D2D2D2);
   border-radius: 12px;
   background: var(--pub-surface, #FFFFFF);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
 }
+.bill-chooser .bill-search-group,
+.bill-chooser .bill-results-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bill-chooser .bill-results-group { gap: 8px; }
 .bill-chooser .bill-search-title {
   display: block;
   margin: 0;
@@ -2478,6 +2501,23 @@ a.admin-queue-footer:hover { text-decoration: underline; }
   outline-offset: -3px;
 }
 .bill-chooser .bill-saved-list { display: flex; flex-direction: column; gap: 8px; }
+.bill-chooser .bill-saved-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--pub-line, #D2D2D2);
+  border-radius: 12px;
+  background: var(--pub-surface, #FFFFFF);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+.bill-chooser .bill-saved-panel h3 {
+  margin: 0;
+  color: var(--pub-ink, #000000);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
 .bill-chooser .bill-saved-row {
   display: flex;
   align-items: center;
@@ -2557,20 +2597,35 @@ a.admin-queue-footer:hover { text-decoration: underline; }
   .bill-chooser .bill-header__title span,
   .bill-chooser .bill-secure { display: none; }
   .public-body .bill-chooser .bill-header__title h1 { font-size: 16px; }
-  .bill-chooser .bill-page { gap: 16px; padding: 16px 16px 24px; }
   .bill-chooser .bill-intro h2 { font-size: 24px; }
   .bill-chooser .bill-intro p { font-size: 14px; }
-  .bill-chooser .bill-section h3 { font-size: 16px; }
-  .bill-chooser .bill-quick-grid { gap: 8px; }
-  .bill-chooser .bill-quick-card[type="submit"] { min-height: 64px; padding: 16px; }
   .bill-chooser .bill-quick-text small { display: none; }
   .bill-chooser .bill-quick-card .bill-chevron { display: none; }
-  .bill-chooser .bill-cat-grid { gap: 8px; }
-  .bill-chooser .bill-cat-card[type="submit"] { min-height: 88px; padding: 12px; gap: 4px; }
-  .bill-chooser .bill-cat-label { font-size: 12px; }
-  .bill-chooser .bill-search-panel { padding: 16px; gap: 12px; }
   .bill-chooser .bill-search-title { font-size: 16px; }
   .bill-chooser .bill-search-field input { font-size: 14px; }
   .bill-chooser .bill-saved-row { flex-direction: column; align-items: flex-start; }
   .bill-chooser .bill-pay-again[type="submit"] { align-self: flex-start; }
+}
+@media (min-width: 641px) {
+  .bill-chooser .bill-header__inner { gap: 8px; }
+  .bill-chooser .bill-page { gap: 32px; padding: 24px 24px 40px; }
+  .bill-chooser .bill-section h3,
+  .bill-chooser .bill-saved-panel h3 { font-size: 20px; }
+  .bill-chooser .bill-quick-grid,
+  .bill-chooser .bill-cat-grid { gap: 16px; }
+  .bill-chooser .bill-quick-card[type="submit"] { min-height: 72px; padding: 24px; }
+  .bill-chooser .bill-quick-main { flex-direction: row; align-items: center; gap: 12px; }
+  .bill-chooser .bill-cat-card[type="submit"] { min-height: 104px; padding: 16px; gap: 8px; }
+  .bill-chooser .bill-cat-label { font-size: 16px; }
+  .bill-chooser .bill-search-panel { gap: 16px; padding: 24px; }
+  .bill-chooser .bill-results-group { gap: 4px; }
+  .bill-chooser .bill-saved-panel { padding: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bill-chooser *,
+  .bill-chooser *::before,
+  .bill-chooser *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
