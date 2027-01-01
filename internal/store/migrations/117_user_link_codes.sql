@@ -1,4 +1,4 @@
-﻿-- Cross-platform linking code: a logged-in account can show a one-time code,
+-- Cross-platform linking code: a logged-in account can show a one-time code,
 -- and another account/channel can enter it to merge into the showing account.
 -- This supports users who onboarded on non-WhatsApp channels (no WA anchor).
 
