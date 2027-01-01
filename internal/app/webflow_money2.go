@@ -1051,7 +1051,8 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 		if billerCategoryID, parseErr := strconv.Atoi(flow.Payload["bill_biller_category_id"]); parseErr == nil && billerCategoryID > 0 {
 			catID = billerCategoryID
 		}
-		order, err := a.bills.CreateOrder(r.Context(), user, flow.Channel, user.WhatsAppNumber, store.BillOrderView{
+		recipient := billPaymentRecipient(flow)
+		order, err := a.bills.CreateOrder(r.Context(), user, flow.Channel, recipient, store.BillOrderView{
 			CategoryID: catID, CategoryName: flow.Payload["bill_category_name"],
 			BillerID: billerID, BillerName: flow.Payload["bill_biller_name"],
 			ItemID: flow.Payload["bill_item_code"], ItemName: flow.Payload["bill_item_name"],
@@ -1063,7 +1064,7 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 		if err != nil {
 			return a.wfPageWithError(flow, page, "The bill order could not be created: "+err.Error()), nil
 		}
-		payment, _, err := a.bills.CreatePaymentForOrder(r.Context(), user, order, method, flow.Channel, user.WhatsAppNumber)
+		payment, _, err := a.bills.CreatePaymentForOrder(r.Context(), user, order, method, flow.Channel, recipient)
 		if err != nil {
 			return a.wfAllowancePageError(flow, page, err), nil
 		}
@@ -1080,6 +1081,10 @@ func (a *App) wfDataSubmit(w http.ResponseWriter, r *http.Request, flow store.We
 		return nil, nil
 	}
 	return a.wfPageWithError(flow, page, "This flow has finished. Reopen it from WhatsApp."), nil
+}
+
+func billPaymentRecipient(flow store.WebFlow) string {
+	return strings.TrimSpace(flow.Payload["bill_customer_id"])
 }
 
 // billCategoryKind maps a provider category name to the small set of icon
