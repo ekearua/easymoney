@@ -244,7 +244,7 @@ func (s *Store) transitionBillOrderTx(ctx context.Context, tx pgx.Tx, id uuid.UU
 		return from, fmt.Errorf("invalid bill order transition %s -> %s", from, to)
 	}
 	payload, _ := json.Marshal(detail)
-	if _, err := tx.Exec(ctx, `UPDATE bill_orders SET status=$2, updated_at=now(), fulfilled_at=CASE WHEN $2='fulfilled' THEN COALESCE($4, now()) ELSE fulfilled_at END WHERE id=$1`, id, to, payload, now); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE bill_orders SET status=$2, updated_at=now(), fulfilled_at=CASE WHEN $2='fulfilled' THEN COALESCE($3, now()) ELSE fulfilled_at END WHERE id=$1`, id, to, now); err != nil {
 		return from, err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO bill_order_events (bill_order_id, from_status, to_status, source, detail) VALUES ($1,$2,$3,$4,$5::jsonb)`, id, from, to, source, string(payload)); err != nil {
