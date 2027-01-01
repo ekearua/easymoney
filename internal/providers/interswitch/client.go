@@ -51,13 +51,12 @@ const (
 
 // Quickteller Service v5 hosts (transfers, name-enquiry, airtime/data recharge,
 // and related transactions) live on their own host, distinct from the API/requery
-// and checkout hosts. TEST defaults to the QA host. LIVE defaults to the
-// documented production host. Override with INTERSWITCH_TRANSFER_BASE_URL when
-// needed.
+// and checkout hosts. TEST defaults to the QA host. LIVE defaults to the Orion
+// production host. Override with INTERSWITCH_TRANSFER_BASE_URL when needed.
 const (
 	testTransferHost    = "https://qa.interswitchng.com/quicktellerservice/api/v5"
 	sandboxTransferHost = "https://sandbox.interswitchng.com/quicktellerservice/api/v5"
-	liveTransferHost    = "https://interswitchng.com/quicktellerservice/api/v5"
+	liveTransferHost    = "https://orion.interswitchng.com/quicktellerservice/api/v5"
 )
 
 // Interswitch Payouts API hosts. This is the newer payouts service (lookup,

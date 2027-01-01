@@ -293,4 +293,29 @@ func TestTokenURLUsesPassportHostPerMode(t *testing.T) {
 	}
 }
 
+func TestTransferBaseURLUsesQuicktellerHostPerMode(t *testing.T) {
+	tests := []struct {
+		name string
+		mode string
+		want string
+	}{
+		{name: "test uses QA", mode: "TEST", want: testTransferHost},
+		{name: "live uses Orion", mode: "LIVE", want: "https://orion.interswitchng.com/quicktellerservice/api/v5"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := New(Options{Mode: tt.mode})
+			if client.transferBaseURL != tt.want {
+				t.Fatalf("transfer base URL = %q, want %q", client.transferBaseURL, tt.want)
+			}
+		})
+	}
+
+	override := "https://quickteller.example.test/api/v5"
+	client := New(Options{Mode: "LIVE", TransferBaseURL: override})
+	if client.transferBaseURL != override {
+		t.Fatalf("explicit transfer base URL = %q, want %q", client.transferBaseURL, override)
+	}
+}
+
 func srv() string { return "https://api.example.com" }
