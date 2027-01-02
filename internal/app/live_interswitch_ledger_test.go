@@ -15,7 +15,7 @@ package app
 //	TEST_DATABASE_URL=postgres://... \
 //	INTERSWITCH_SANDBOX_SMOKE=1 \
 //	INTERSWITCH_QUICKTELLER_CLIENT_ID=... INTERSWITCH_QUICKTELLER_CLIENT_SECRET=... \
-//	INTERSWITCH_MERCHANT_CODE=MX... INTERSWITCH_PAY_ITEM_ID=... \
+//	INTERSWITCH_QUICKTELLER_MERCHANT_CODE=MX... INTERSWITCH_QUICKTELLER_PAY_ITEM_ID=... \
 //	ISW_PAID_REF=<txn reference actually paid at the gateway> \
 //	go test ./internal/app/ -run TestLiveInterswitchPaymentLedger -v
 
@@ -47,11 +47,11 @@ func TestLiveInterswitchPaymentLedger(t *testing.T) {
 	base := os.Getenv("TEST_DATABASE_URL")
 	clientID := os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_ID")
 	clientSecret := os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET")
-	merchantCode := os.Getenv("INTERSWITCH_MERCHANT_CODE")
-	payItemID := os.Getenv("INTERSWITCH_PAY_ITEM_ID")
+	merchantCode := os.Getenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE")
+	payItemID := os.Getenv("INTERSWITCH_QUICKTELLER_PAY_ITEM_ID")
 	paidRef := os.Getenv("ISW_PAID_REF")
 	if base == "" || clientID == "" || clientSecret == "" || merchantCode == "" || payItemID == "" || paidRef == "" {
-		t.Skip("set TEST_DATABASE_URL plus INTERSWITCH_QUICKTELLER_CLIENT_ID/SECRET, INTERSWITCH_MERCHANT_CODE, INTERSWITCH_PAY_ITEM_ID, and ISW_PAID_REF (a reference actually paid at the sandbox)")
+		t.Skip("set TEST_DATABASE_URL plus INTERSWITCH_QUICKTELLER_CLIENT_ID/SECRET, INTERSWITCH_QUICKTELLER_MERCHANT_CODE, INTERSWITCH_QUICKTELLER_PAY_ITEM_ID, and ISW_PAID_REF (a reference actually paid at the sandbox)")
 	}
 	mode := "TEST"
 	paidAmount := int64(50_000) // kobo; matches the real ₦500 gateway transaction we requery

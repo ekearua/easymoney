@@ -76,8 +76,8 @@ template; delete the line instead of trusting it.
 ### 3.1 Interswitch LIVE checkout
 - [ ] LIVE payment-collections credentials: `INTERSWITCH_QUICKTELLER_CLIENT_ID`,
       `INTERSWITCH_QUICKTELLER_CLIENT_SECRET` (despite the env var name, this
-      pair is for receiving payments), plus `INTERSWITCH_MERCHANT_CODE`,
-      `INTERSWITCH_PAY_ITEM_ID`.
+      pair is for receiving payments), plus `INTERSWITCH_QUICKTELLER_MERCHANT_CODE`,
+      `INTERSWITCH_QUICKTELLER_PAY_ITEM_ID`.
 - [ ] `INTERSWITCH_CHECKOUT_MODE=LIVE`.
 - [ ] `INTERSWITCH_BASE_URL` = the provisioned live host (webpay surface), not
       `sandbox.interswitchng.com`.

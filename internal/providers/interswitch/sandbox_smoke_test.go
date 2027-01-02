@@ -16,7 +16,7 @@ package interswitch
 // smoke gate is set so a plain `go test ./...` never touches the network:
 //
 //	INTERSWITCH_SANDBOX_SMOKE=1 \
-//	INTERSWITCH_MERCHANT_CODE=MX... INTERSWITCH_PAY_ITEM_ID=... \
+//	INTERSWITCH_QUICKTELLER_MERCHANT_CODE=MX... INTERSWITCH_QUICKTELLER_PAY_ITEM_ID=... \
 //	go test ./internal/providers/interswitch/ -run TestSandboxCheckoutPageSmoke -v
 //
 // Interswitch's documented demo sandbox merchant (MX6072 / 9405967) is used
@@ -45,7 +45,7 @@ import (
 //
 //	INTERSWITCH_SANDBOX_SMOKE=1 \
 //	INTERSWITCH_QUICKTELLER_CLIENT_ID=... INTERSWITCH_QUICKTELLER_CLIENT_SECRET=... \
-//	INTERSWITCH_MERCHANT_CODE=MX... \
+//	INTERSWITCH_QUICKTELLER_MERCHANT_CODE=MX... \
 //	go test ./internal/providers/interswitch/ -run TestSandboxRequerySmoke -v
 func TestSandboxRequerySmoke(t *testing.T) {
 	if os.Getenv("INTERSWITCH_SANDBOX_SMOKE") != "1" {
@@ -53,9 +53,9 @@ func TestSandboxRequerySmoke(t *testing.T) {
 	}
 	clientID := strings.TrimSpace(os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_ID"))
 	clientSecret := strings.TrimSpace(os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET"))
-	merchantCode := strings.TrimSpace(os.Getenv("INTERSWITCH_MERCHANT_CODE"))
+	merchantCode := strings.TrimSpace(os.Getenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE"))
 	if clientID == "" || clientSecret == "" || merchantCode == "" {
-		t.Skip("set INTERSWITCH_QUICKTELLER_CLIENT_ID, INTERSWITCH_QUICKTELLER_CLIENT_SECRET, and INTERSWITCH_MERCHANT_CODE to requery the sandbox")
+		t.Skip("set INTERSWITCH_QUICKTELLER_CLIENT_ID, INTERSWITCH_QUICKTELLER_CLIENT_SECRET, and INTERSWITCH_QUICKTELLER_MERCHANT_CODE to requery the sandbox")
 	}
 	mode := strings.ToUpper(strings.TrimSpace(os.Getenv("INTERSWITCH_CHECKOUT_MODE")))
 	if mode == "" {
@@ -95,13 +95,13 @@ func TestSandboxCheckoutPageSmoke(t *testing.T) {
 	if os.Getenv("INTERSWITCH_SANDBOX_SMOKE") != "1" {
 		t.Skip("set INTERSWITCH_SANDBOX_SMOKE=1 to post the checkout form to the Interswitch sandbox")
 	}
-	merchantCode := strings.TrimSpace(os.Getenv("INTERSWITCH_MERCHANT_CODE"))
-	payItemID := strings.TrimSpace(os.Getenv("INTERSWITCH_PAY_ITEM_ID"))
+	merchantCode := strings.TrimSpace(os.Getenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE"))
+	payItemID := strings.TrimSpace(os.Getenv("INTERSWITCH_QUICKTELLER_PAY_ITEM_ID"))
 	if merchantCode == "" || payItemID == "" {
 		// Interswitch's documented sandbox demo merchant, used in its Web
 		// Checkout guide. Safe to post to in TEST mode.
 		merchantCode, payItemID = "MX6072", "9405967"
-		t.Logf("no INTERSWITCH_MERCHANT_CODE/PAY_ITEM_ID set; using Interswitch's demo sandbox merchant %s/%s", merchantCode, payItemID)
+		t.Logf("no INTERSWITCH_QUICKTELLER_MERCHANT_CODE/PAY_ITEM_ID set; using Interswitch's demo sandbox merchant %s/%s", merchantCode, payItemID)
 	}
 	mode := strings.ToUpper(strings.TrimSpace(os.Getenv("INTERSWITCH_CHECKOUT_MODE")))
 	if mode == "" {
@@ -169,7 +169,7 @@ func TestSandboxCheckoutPageSmoke(t *testing.T) {
 	}
 	// The reported defect: an empty 200 page (content-length 0).
 	if len(strings.TrimSpace(string(body))) == 0 {
-		t.Fatalf("gateway returned an EMPTY 200 page (content-length 0): the checkout form was rejected before rendering — check that INTERSWITCH_MERCHANT_CODE/INTERSWITCH_PAY_ITEM_ID are provisioned for Web Checkout on this host and that the amount is within the pay item's configured range")
+		t.Fatalf("gateway returned an EMPTY 200 page (content-length 0): the checkout form was rejected before rendering — check that INTERSWITCH_QUICKTELLER_MERCHANT_CODE/INTERSWITCH_QUICKTELLER_PAY_ITEM_ID are provisioned for Web Checkout on this host and that the amount is within the pay item's configured range")
 	}
 
 	// Interswitch's current generic error page ("Oops, something went wrong /

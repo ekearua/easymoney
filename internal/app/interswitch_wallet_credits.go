@@ -12,7 +12,7 @@ import (
 )
 
 func (a *App) standingCreditsRequireProviderVerification() bool {
-	return a != nil && a.cfg.InterswitchWalletsEnabled && a.interswitch != nil && strings.TrimSpace(a.cfg.InterswitchMerchantCode) != ""
+	return a != nil && a.cfg.InterswitchWalletsEnabled && a.interswitch != nil && strings.TrimSpace(a.cfg.InterswitchPaymentMerchantCode) != ""
 }
 
 // applyStandingCreditMirror records the bank-transfer credit as pending and, in
@@ -37,7 +37,7 @@ func (a *App) verifyAndApplyStandingCredit(ctx context.Context, userID uuid.UUID
 	if reference = strings.TrimSpace(reference); reference == "" || amountKobo <= 0 {
 		return false, nil
 	}
-	transaction, err := a.interswitch.CustomerWalletTransaction(ctx, a.cfg.InterswitchMerchantCode, reference)
+	transaction, err := a.interswitch.CustomerWalletTransaction(ctx, a.cfg.InterswitchPaymentMerchantCode, reference)
 	if err != nil {
 		// The webhook can arrive before the transaction lookup is visible; leave
 		// the recorded credit pending so reconciliation can retry without risking

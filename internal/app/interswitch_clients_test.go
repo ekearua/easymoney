@@ -45,10 +45,15 @@ func TestNewInterswitchClientsKeepCredentialPairsSeparate(t *testing.T) {
 		InterswitchBaseURL:             server.URL,
 		InterswitchTokenURL:            server.URL + "/passport/oauth/token",
 		InterswitchTransferBaseURL:     server.URL,
-		InterswitchMerchantCode:        "M1000",
+		InterswitchPaymentMerchantCode: "M1000",
+		InterswitchPaymentPayItemID:    "pi",
 		InterswitchCheckoutMode:        "TEST",
 	})
 
+	payPage := payment.NewPayPage("pair-test", "payer@example.com", 50_000, "https://example.com/payments/return")
+	if payPage.MerchantCode != "M1000" || payPage.PayItemID != "pi" {
+		t.Fatalf("payment page merchant/pay item = %q/%q, want M1000/pi", payPage.MerchantCode, payPage.PayItemID)
+	}
 	if _, err := payment.Verify(context.Background(), "pair-test", 50_000); err != nil {
 		t.Fatalf("payment requery: %v", err)
 	}

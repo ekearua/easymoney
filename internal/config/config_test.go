@@ -53,7 +53,7 @@ func TestProductionRequiresAtLeastOnePaymentProvider(t *testing.T) {
 	t.Setenv("PAYMENT_PROVIDER", "interswitch")
 	t.Setenv("DATA_PROVIDER", "interswitch")
 	t.Setenv("INTERSWITCH_CLIENT_ID", "")
-	t.Setenv("INTERSWITCH_MERCHANT_CODE", "")
+	t.Setenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE", "")
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "")
@@ -83,8 +83,11 @@ func TestLoadKeepsInterswitchCredentialPairsSeparate(t *testing.T) {
 	clearAmbientProviderEnv(t)
 	t.Setenv("INTERSWITCH_CLIENT_ID", "quickteller-id")
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "quickteller-secret")
+	t.Setenv("INTERSWITCH_MERCHANT_CODE", "quickteller-merchant")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payments-id")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payments-secret")
+	t.Setenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE", "payments-merchant")
+	t.Setenv("INTERSWITCH_QUICKTELLER_PAY_ITEM_ID", "payments-payitem")
 
 	cfg, err := Load()
 	if err != nil {
@@ -93,8 +96,14 @@ func TestLoadKeepsInterswitchCredentialPairsSeparate(t *testing.T) {
 	if cfg.InterswitchClientID != "quickteller-id" || cfg.InterswitchClientSecret != "quickteller-secret" {
 		t.Fatalf("Quickteller credentials = %q/%q", cfg.InterswitchClientID, cfg.InterswitchClientSecret)
 	}
+	if cfg.InterswitchMerchantCode != "quickteller-merchant" {
+		t.Fatalf("Quickteller merchant = %q", cfg.InterswitchMerchantCode)
+	}
 	if cfg.InterswitchPaymentClientID != "payments-id" || cfg.InterswitchPaymentClientSecret != "payments-secret" {
 		t.Fatalf("payment-collections credentials = %q/%q", cfg.InterswitchPaymentClientID, cfg.InterswitchPaymentClientSecret)
+	}
+	if cfg.InterswitchPaymentMerchantCode != "payments-merchant" || cfg.InterswitchPaymentPayItemID != "payments-payitem" {
+		t.Fatalf("payment-collections merchant/pay item = %q/%q", cfg.InterswitchPaymentMerchantCode, cfg.InterswitchPaymentPayItemID)
 	}
 }
 
@@ -106,6 +115,7 @@ func TestProductionRequiresBothInterswitchCredentialPairs(t *testing.T) {
 	}{
 		{"missing_payment_client_id", "INTERSWITCH_QUICKTELLER_CLIENT_ID", "INTERSWITCH_QUICKTELLER_CLIENT_ID"},
 		{"missing_payment_client_secret", "INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "INTERSWITCH_QUICKTELLER_CLIENT_SECRET"},
+		{"missing_payment_merchant_code", "INTERSWITCH_QUICKTELLER_MERCHANT_CODE", "INTERSWITCH_QUICKTELLER_MERCHANT_CODE"},
 		{"missing_quickteller_client_id", "INTERSWITCH_CLIENT_ID", "INTERSWITCH_CLIENT_ID"},
 		{"missing_quickteller_client_secret", "INTERSWITCH_CLIENT_SECRET", "INTERSWITCH_CLIENT_SECRET"},
 	}
@@ -161,7 +171,7 @@ func TestProductionRejectsInterswitchPaymentSecretWithoutClientID(t *testing.T) 
 	t.Setenv("PAYMENT_PROVIDER", "interswitch")
 	t.Setenv("DATA_PROVIDER", "vtpass")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "cs_test_ok")
-	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
+	t.Setenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
 	t.Setenv("WHATSAPP_APP_SECRET", "app")
@@ -184,7 +194,7 @@ func TestProductionRejectsDemoCodeInChat(t *testing.T) {
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
-	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
+	t.Setenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("INTERSWITCH_WALLETS_ENABLED", "true")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
@@ -209,7 +219,7 @@ func TestProductionRequiresTOTPKey(t *testing.T) {
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
-	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
+	t.Setenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
 	t.Setenv("WHATSAPP_APP_SECRET", "app")
@@ -233,7 +243,7 @@ func TestProductionRejectsMalformedTOTPKey(t *testing.T) {
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
-	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
+	t.Setenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
 	t.Setenv("WHATSAPP_APP_SECRET", "app")
@@ -258,7 +268,7 @@ func TestProductionRequiresDataEncryptionKey(t *testing.T) {
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
-	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
+	t.Setenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
 	t.Setenv("WHATSAPP_APP_SECRET", "app")
@@ -280,7 +290,7 @@ func TestProductionRejectsMalformedDataEncryptionKey(t *testing.T) {
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
-	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
+	t.Setenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
 	t.Setenv("WHATSAPP_APP_SECRET", "app")
@@ -344,7 +354,7 @@ func setProductionBaseEnv(t *testing.T) {
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
 	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
-	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
+	t.Setenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("INTERSWITCH_WALLETS_ENABLED", "true")
 	t.Setenv("INTERSWITCH_CHECKOUT_MODE", "LIVE")
@@ -431,7 +441,7 @@ func TestValidateProductionRails(t *testing.T) {
 		InterswitchClientSecret:        "client-secret",
 		InterswitchPaymentClientID:     "payment-client-id",
 		InterswitchPaymentClientSecret: "payment-client-secret",
-		InterswitchMerchantCode:        "merchant-code",
+		InterswitchPaymentMerchantCode: "merchant-code",
 		InterswitchWebhookSecret:       "webhook-secret",
 		BankTransferMode:               "interswitch",
 		PayoutProvider:                 "interswitch",
@@ -831,7 +841,7 @@ func TestValidateProductionDojahRails(t *testing.T) {
 		InterswitchClientSecret:        "client-secret",
 		InterswitchPaymentClientID:     "payment-client-id",
 		InterswitchPaymentClientSecret: "payment-client-secret",
-		InterswitchMerchantCode:        "merchant-code",
+		InterswitchPaymentMerchantCode: "merchant-code",
 		InterswitchWebhookSecret:       "webhook-secret",
 		InterswitchTransferBaseURL:     "https://live.transfer.example.com",
 		DataProvider:                   "vtpass",

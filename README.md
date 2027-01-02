@@ -348,7 +348,7 @@ The service validates `X-Telegram-Bot-Api-Secret-Token` before accepting Telegra
 ### Interswitch Web Checkout
 
 - Use a TEST-mode integration for the demo and set `INTERSWITCH_CHECKOUT_MODE=TEST`.
-- Complete the merchant, pay item, and webhook secret fields in `.env` (`INTERSWITCH_MERCHANT_CODE`, `INTERSWITCH_PAY_ITEM_ID`, `INTERSWITCH_WEBHOOK_SECRET`).
+- Complete the merchant, pay item, and webhook secret fields in `.env` (`INTERSWITCH_QUICKTELLER_MERCHANT_CODE`, `INTERSWITCH_QUICKTELLER_PAY_ITEM_ID`, `INTERSWITCH_WEBHOOK_SECRET`).
 - Webhook URL: `https://<host>/webhooks/interswitch` — Interswitch POSTs signed JSON events (`TRANSACTION.CREATED`, `TRANSACTION.UPDATED`, `TRANSACTION.COMPLETED`) here. The body is authenticated with an HMAC-SHA512 digest sent in the `X-Interswitch-Signature` header, recomputed with the dashboard webhook secret (`INTERSWITCH_WEBHOOK_SECRET`, distinct from `INTERSWITCH_CLIENT_SECRET`). A missing or invalid signature is rejected with `401`. Configure the webhook in the Quickteller Business dashboard (Developer Tools → Webhooks → Transactions) and reply to the event with an empty `200` (Interswitch retries up to 5× on non-200).
 - Return URL: `https://<host>/payments/return` — the customer-facing redirect after checkout.
 

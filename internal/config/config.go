@@ -56,8 +56,9 @@ type Config struct {
 	InterswitchClientSecret          string // Quickteller services; INTERSWITCH_CLIENT_SECRET
 	InterswitchPaymentClientID       string // payment collections (checkout requery, DVA, wallets, refunds); INTERSWITCH_QUICKTELLER_CLIENT_ID
 	InterswitchPaymentClientSecret   string // payment collections; INTERSWITCH_QUICKTELLER_CLIENT_SECRET
-	InterswitchMerchantCode          string
-	InterswitchPayItemID             string
+	InterswitchMerchantCode          string // Quickteller services merchant code; INTERSWITCH_MERCHANT_CODE
+	InterswitchPaymentMerchantCode   string // payment collections merchant code; INTERSWITCH_QUICKTELLER_MERCHANT_CODE
+	InterswitchPaymentPayItemID      string // payment collections pay item; INTERSWITCH_QUICKTELLER_PAY_ITEM_ID
 	InterswitchBaseURL               string // API/requery host (gettransaction.json)
 	InterswitchVirtualAccountBaseURL string // optional DVA create/status API host (defaults per mode)
 	InterswitchMerchantWalletBaseURL string // Merchant Wallet API base URL (defaults to the hosted merchant-wallet service)
@@ -611,7 +612,8 @@ func Load() (Config, error) {
 		InterswitchPaymentClientID:       strings.TrimSpace(os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_ID")),
 		InterswitchPaymentClientSecret:   os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET"),
 		InterswitchMerchantCode:          strings.TrimSpace(os.Getenv("INTERSWITCH_MERCHANT_CODE")),
-		InterswitchPayItemID:             strings.TrimSpace(os.Getenv("INTERSWITCH_PAY_ITEM_ID")),
+		InterswitchPaymentMerchantCode:   strings.TrimSpace(os.Getenv("INTERSWITCH_QUICKTELLER_MERCHANT_CODE")),
+		InterswitchPaymentPayItemID:      strings.TrimSpace(os.Getenv("INTERSWITCH_QUICKTELLER_PAY_ITEM_ID")),
 		InterswitchBaseURL:               strings.TrimRight(env("INTERSWITCH_BASE_URL", "https://sandbox.interswitchng.com"), "/"),
 		InterswitchVirtualAccountBaseURL: strings.TrimRight(os.Getenv("INTERSWITCH_VIRTUAL_ACCOUNT_BASE_URL"), "/"),
 		InterswitchMerchantWalletBaseURL: strings.TrimRight(env("INTERSWITCH_MERCHANT_WALLET_BASE_URL", "https://merchant-wallet.k8.isw.la/merchant-wallet"), "/"),
@@ -1183,8 +1185,8 @@ func Load() (Config, error) {
 			if cfg.InterswitchPaymentClientSecret == "" {
 				return Config{}, errors.New("INTERSWITCH_QUICKTELLER_CLIENT_SECRET is required in production for Interswitch payment collections")
 			}
-			if cfg.InterswitchMerchantCode == "" {
-				return Config{}, errors.New("INTERSWITCH_MERCHANT_CODE is required in production when interswitch is enabled")
+			if cfg.InterswitchPaymentMerchantCode == "" {
+				return Config{}, errors.New("INTERSWITCH_QUICKTELLER_MERCHANT_CODE is required in production when interswitch is enabled")
 			}
 			if cfg.InterswitchWebhookSecret == "" {
 				return Config{}, errors.New("INTERSWITCH_WEBHOOK_SECRET is required in production when interswitch is enabled")
@@ -1311,8 +1313,8 @@ func validateProductionRails(cfg Config) error {
 	if strings.EqualFold(cfg.PaymentProvider, "interswitch") && !cfg.InterswitchWalletsEnabled {
 		return errors.New("INTERSWITCH_WALLETS_ENABLED=true is required in production")
 	}
-	if cfg.InterswitchWalletsEnabled && (cfg.InterswitchPaymentClientID == "" || cfg.InterswitchPaymentClientSecret == "" || cfg.InterswitchMerchantCode == "" || cfg.InterswitchWebhookSecret == "") {
-		return errors.New("INTERSWITCH_QUICKTELLER_CLIENT_ID, INTERSWITCH_QUICKTELLER_CLIENT_SECRET, INTERSWITCH_MERCHANT_CODE, and INTERSWITCH_WEBHOOK_SECRET are required when Interswitch wallets are enabled")
+	if cfg.InterswitchWalletsEnabled && (cfg.InterswitchPaymentClientID == "" || cfg.InterswitchPaymentClientSecret == "" || cfg.InterswitchPaymentMerchantCode == "" || cfg.InterswitchWebhookSecret == "") {
+		return errors.New("INTERSWITCH_QUICKTELLER_CLIENT_ID, INTERSWITCH_QUICKTELLER_CLIENT_SECRET, INTERSWITCH_QUICKTELLER_MERCHANT_CODE, and INTERSWITCH_WEBHOOK_SECRET are required when Interswitch wallets are enabled")
 	}
 	if cfg.DataProvider == "interswitch" || strings.EqualFold(cfg.PayoutProvider, "interswitch") {
 		if cfg.InterswitchClientID == "" || cfg.InterswitchClientSecret == "" {

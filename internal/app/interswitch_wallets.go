@@ -26,7 +26,7 @@ func (a *App) provisionInterswitchWallet(ctx context.Context, user store.User, d
 	if err == nil && account.ProvisioningStatus != "not_started" {
 		return errors.New("provider wallet creation is already pending or needs operator review")
 	}
-	if strings.TrimSpace(a.cfg.InterswitchMerchantCode) == "" {
+	if strings.TrimSpace(a.cfg.InterswitchPaymentMerchantCode) == "" {
 		return errors.New("Interswitch merchant code is not configured")
 	}
 	if !user.EmailVerifiedAt.Valid || strings.TrimSpace(email) == "" {
@@ -64,7 +64,7 @@ func (a *App) provisionInterswitchWallet(ctx context.Context, user store.User, d
 		return errors.New("provider wallet creation is already pending or needs operator review")
 	}
 
-	wallet, err := a.interswitch.CreateMerchantWallet(ctx, interswitchWalletCreateRequest(user, displayName, email, mobile, pin, a.cfg.InterswitchMerchantCode))
+	wallet, err := a.interswitch.CreateMerchantWallet(ctx, interswitchWalletCreateRequest(user, displayName, email, mobile, pin, a.cfg.InterswitchPaymentMerchantCode))
 	if err != nil {
 		_ = a.store.MarkStandingWalletProvisioningUnknown(ctx, user.ID, err.Error())
 		return fmt.Errorf("create Interswitch wallet: %w", err)

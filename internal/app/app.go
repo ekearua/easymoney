@@ -161,8 +161,8 @@ func newInterswitchClients(cfg config.Config) (payment, quickteller *interswitch
 		ClientID:              cfg.InterswitchPaymentClientID,
 		ClientSecret:          cfg.InterswitchPaymentClientSecret,
 		WebhookSecret:         cfg.InterswitchWebhookSecret,
-		MerchantCode:          cfg.InterswitchMerchantCode,
-		PayItemID:             cfg.InterswitchPayItemID,
+		MerchantCode:          cfg.InterswitchPaymentMerchantCode,
+		PayItemID:             cfg.InterswitchPaymentPayItemID,
 		BaseURL:               cfg.InterswitchBaseURL,
 		VirtualAccountBaseURL: cfg.InterswitchVirtualAccountBaseURL,
 		WalletBaseURL:         cfg.InterswitchMerchantWalletBaseURL,
@@ -185,6 +185,8 @@ func newInterswitchClients(cfg config.Config) (payment, quickteller *interswitch
 	quicktellerOptions.ClientID = cfg.InterswitchClientID
 	quicktellerOptions.ClientSecret = cfg.InterswitchClientSecret
 	quicktellerOptions.TokenURL = cfg.InterswitchTokenURL
+	quicktellerOptions.MerchantCode = cfg.InterswitchMerchantCode
+	quicktellerOptions.PayItemID = ""
 	quickteller = interswitchprovider.New(quicktellerOptions)
 	return payment, quickteller
 }

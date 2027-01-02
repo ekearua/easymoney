@@ -14,7 +14,7 @@ import (
 )
 
 func (a *App) customerWalletOpsEnabled() bool {
-	return a != nil && a.cfg.InterswitchWalletsEnabled && a.interswitch != nil && strings.TrimSpace(a.cfg.InterswitchMerchantCode) != ""
+	return a != nil && a.cfg.InterswitchWalletsEnabled && a.interswitch != nil && strings.TrimSpace(a.cfg.InterswitchPaymentMerchantCode) != ""
 }
 
 func (a *App) reconcilePendingWalletOperations(ctx context.Context) {
@@ -34,7 +34,7 @@ func (a *App) reconcilePendingWalletOperations(ctx context.Context) {
 }
 
 func (a *App) reconcileWalletOperation(ctx context.Context, operation store.InterswitchWalletOperation) error {
-	tx, err := a.interswitch.CustomerWalletTransaction(ctx, a.cfg.InterswitchMerchantCode, operation.Reference)
+	tx, err := a.interswitch.CustomerWalletTransaction(ctx, a.cfg.InterswitchPaymentMerchantCode, operation.Reference)
 	if err != nil {
 		// Not visible yet or lookup unavailable: keep pending/unknown for a later
 		// conservative reconciliation pass.
