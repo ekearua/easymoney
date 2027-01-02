@@ -162,11 +162,17 @@ func TestHostedFieldsTemplateMountsEveryConfiguredField(t *testing.T) {
 		selectors = append(selectors, field.Selector)
 	}
 	for _, selector := range selectors {
-		if !strings.HasPrefix(selector, "#") {
-			t.Fatalf("selector %q is not an id selector", selector)
-		}
-		if !strings.Contains(rendered, `id="`+strings.TrimPrefix(selector, "#")+`"`) {
-			t.Fatalf("no element matches the configured selector %q", selector)
+		switch {
+		case strings.HasPrefix(selector, "#"):
+			if !strings.Contains(rendered, `id="`+strings.TrimPrefix(selector, "#")+`"`) {
+				t.Fatalf("no element matches the configured selector %q", selector)
+			}
+		case strings.HasPrefix(selector, "."):
+			if !strings.Contains(rendered, `class="`+strings.TrimPrefix(selector, ".")+`"`) {
+				t.Fatalf("no element matches the configured selector %q", selector)
+			}
+		default:
+			t.Fatalf("selector %q is not a supported id or class selector", selector)
 		}
 	}
 

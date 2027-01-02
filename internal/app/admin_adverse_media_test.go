@@ -27,6 +27,7 @@ func TestAdminAdverseMediaTemplate(t *testing.T) {
 		"collectionFeeKobo": func(p store.PaymentView) int64 { return 0 },
 		"date":              func(any) string { return "2026-10-09" },
 		"join":              func(items []string, sep string) string { return strings.Join(items, sep) },
+		"hasPrefix":         strings.HasPrefix,
 	}).ParseFS(web.Assets, "templates/admin_adverse_media.html", "templates/nav.html")
 	if err != nil {
 		t.Fatalf("parse templates: %v", err)

@@ -205,7 +205,7 @@ var wfFlowLayouts = map[string]wfFlowLayout{
 	// fields and payment-method buttons together — so the stepper hides.
 	// The maps keep every legacy step key rendering for in-flight flows
 	// minted before the cut; those flows walk the same nodes as before.
-	service.WebFlowPay:              {[]string{"Pay"}, map[string]int{"": 0, "merchant": 0, "item": 0, "qty": 0, "custom_fields": 0, "amount": 0, "review": 0, "checkout": 0, "done": 0}},
+	service.WebFlowPay:              {[]string{"Pay"}, map[string]int{"": 0, "merchant": 0, "item": 0, "qty": 0, "custom_fields": 0, "amount": 0, "review": 0, "wallet_pin": 0, "checkout": 0, "done": 0}},
 	service.WebFlowPayInvoice:       {[]string{"Pay"}, map[string]int{"": 0, "amount": 0, "review": 0, "checkout": 0, "done": 0}},
 	service.WebFlowThriftContribute: {[]string{"Pay"}, map[string]int{"": 0, "group": 0, "review": 0, "checkout": 0, "done": 0}},
 	service.WebFlowData:             {[]string{"Product", "Provider", "Plan", "Details", "Review"}, map[string]int{"": 0, "product": 0, "category": 0, "biller": 1, "provider": 1, "validity": 2, "item": 2, "network": 1, "plan": 2, "customer": 3, "phone": 3, "review": 4, "checkout": 4, "done": 4}},

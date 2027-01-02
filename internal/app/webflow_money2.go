@@ -455,6 +455,9 @@ func (a *App) wfThriftContributeSubmit(w http.ResponseWriter, r *http.Request, f
 
 func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (webFlowPage, error) {
 	page := a.wfPage(flow)
+	if flow.Step == "checkout" || flow.Step == "done" {
+		return a.wfCheckoutPage(r, flow), nil
+	}
 	if a.bills == nil {
 		page.Title = "Airtime/Data/Bills unavailable"
 		page.Intro = "Bill payments are not configured right now."
@@ -662,8 +665,6 @@ func (a *App) wfDataStep(r *http.Request, flow store.WebFlow, user store.User) (
 		page.Actions = a.wfMethodButtons(r, flow, true)
 		page.Actions = append(page.Actions, webFlowAction{Name: "back", Label: "Back to details"})
 		return page, nil
-	case "checkout", "done":
-		return a.wfCheckoutPage(r, flow), nil
 	}
 	return page, fmt.Errorf("unknown data/bill step %q", flow.Step)
 }

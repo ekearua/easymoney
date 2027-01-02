@@ -33,6 +33,7 @@ func parseAdminTemplate(t *testing.T, path, name string) *template.Template {
 		"inc":         func(i int) int { return i + 1 },
 		"join":        func(items []string, sep string) string { return strings.Join(items, sep) },
 		"date":        func(any) string { return "" },
+		"hasPrefix":   strings.HasPrefix,
 	}).ParseFS(web.Assets, path, "templates/nav.html")
 	if err != nil {
 		t.Fatalf("parse %s: %v", path, err)

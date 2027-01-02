@@ -1,6 +1,8 @@
 package app
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -159,11 +161,35 @@ func (a *App) interswitchCheckout(w http.ResponseWriter, r *http.Request) {
 		payment.AmountKobo,
 		a.cfg.BaseURL+"/payments/return",
 	)
+	var scriptNonce string
+	if a.cfg.InterswitchInlineCheckout {
+		rawNonce := make([]byte, 18)
+		if _, err := rand.Read(rawNonce); err != nil {
+			a.logger.ErrorContext(r.Context(), "generate checkout script nonce", "error", err)
+			http.Error(w, "secure checkout is unavailable", http.StatusInternalServerError)
+			return
+		}
+		scriptNonce = base64.RawURLEncoding.EncodeToString(rawNonce)
+	}
 	// The global CSP only allows form posts to 'self', which would block the
 	// browser from posting this form to the Interswitch gateway. Scope this
 	// page's policy to also allow the configured gateway origin.
 	if gatewayURL, err := url.Parse(page.Action); err == nil && gatewayURL.Scheme != "" && gatewayURL.Host != "" {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: blob:; form-action 'self' "+gatewayURL.Scheme+"://"+gatewayURL.Host)
+		gatewayOrigin := gatewayURL.Scheme + "://" + gatewayURL.Host
+		if a.cfg.InterswitchInlineCheckout {
+			sdkOrigin := "https://newwebpay-sandbox.interswitchng.com"
+			if page.Mode == "LIVE" {
+				sdkOrigin = "https://newwebpay.interswitchng.com"
+			}
+			w.Header().Set("Content-Security-Policy",
+				"default-src 'self'; style-src 'self'; script-src 'self' "+sdkOrigin+" 'nonce-"+scriptNonce+
+					"'; connect-src 'self' https://*.interswitchng.com"+
+					"; frame-src 'self' https://*.interswitchng.com"+
+					"; img-src 'self' data: blob:; font-src 'self'; base-uri 'self'; object-src 'none';"+
+					" frame-ancestors 'none'; form-action 'self' "+gatewayOrigin)
+		} else {
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: blob:; form-action 'self' "+gatewayOrigin)
+		}
 	}
 	templateName := "interswitch_checkout.html"
 	if a.cfg.InterswitchInlineCheckout {
@@ -171,7 +197,7 @@ func (a *App) interswitchCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 	a.renderStatus(w, templateName, map[string]any{
 		"AppName": a.cfg.AppName, "Payment": payment, "Page": page, "BaseURL": a.cfg.BaseURL,
-		"WhatsAppDeepLink": a.whatsappDeepLink(), "FlowToken": flowToken,
+		"WhatsAppDeepLink": a.whatsappDeepLink(), "FlowToken": flowToken, "CSPNonce": scriptNonce,
 	}, http.StatusOK)
 }
 

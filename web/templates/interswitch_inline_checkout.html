@@ -6,7 +6,7 @@
   <title>Secure payment - {{.Payment.MerchantName}}</title>
   <link rel="preload" href="/static/fonts/Montserrat-Variable.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/static/styles.css">
-  <script src="https://newwebpay-{{if eq .Page.Mode "LIVE"}}{{else}}sandbox-{{end}}interswitchng.com/inline-checkout.js"></script>
+  <script src="{{if eq .Page.Mode "LIVE"}}https://newwebpay.interswitchng.com{{else}}https://newwebpay-sandbox.interswitchng.com{{end}}/inline-checkout.js"></script>
 </head>
 <body class="receipt-body public-body"><main class="receipt">
   <header class="public-head">
@@ -20,26 +20,39 @@
       <h1>{{.Payment.MerchantName}}</h1>
       <p class="public-amount">{{money .Payment.AmountKobo}}</p>
     </div>
-    <p class="public-note">Complete your payment without leaving this page.</p>
-    <button id="pay-btn" type="button">Pay now</button>
-    {{if .WhatsAppDeepLink}}<p class="public-actions"><a class="button public-btn--secondary" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
+      <p class="public-note">Complete your payment without leaving this page.</p>
+      <button id="pay-btn" type="button">Pay now</button>
+      <p id="pay-status" role="status" aria-live="polite" hidden>Secure checkout is unavailable right now. Please try again or go back to WhatsApp.</p>
+      {{if .WhatsAppDeepLink}}<p class="public-actions"><a class="button public-btn--secondary" href="{{.WhatsAppDeepLink}}">Back to WhatsApp</a></p>{{end}}
   </div>
 </main>
-<script>
+<script nonce="{{.CSPNonce}}">
 (function(){
   var btn = document.getElementById('pay-btn');
+  var status = document.getElementById('pay-status');
+  function showUnavailable(){
+    status.hidden = false;
+  }
   btn.addEventListener('click', function(){
-    window.webpayCheckout({
-      merchant_code: "{{.Page.MerchantCode}}",
-      pay_item_id: "{{.Page.PayItemID}}",
-      txn_ref: "{{.Page.TxnRef}}",
-      amount: {{.Page.Amount}},
-      currency: {{.Page.Currency}},
-      cust_email: "{{.Page.CustomerEmail}}",
-      mode: "{{.Page.Mode}}",
-      site_redirect_url: "{{.Page.SiteRedirectURL}}",
-      onComplete: function(response){ console.log("Payment complete:", response); window.location.href = "{{.Page.SiteRedirectURL}}?txnref={{.Page.TxnRef}}"; }
-    });
+    if (typeof window.webpayCheckout !== 'function') {
+      showUnavailable();
+      return;
+    }
+    try {
+      window.webpayCheckout({
+        merchant_code: "{{.Page.MerchantCode}}",
+        pay_item_id: "{{.Page.PayItemID}}",
+        txn_ref: "{{.Page.TxnRef}}",
+        amount: {{.Page.Amount}},
+        currency: {{.Page.Currency}},
+        cust_email: "{{.Page.CustomerEmail}}",
+        mode: "{{.Page.Mode}}",
+        site_redirect_url: "{{.Page.SiteRedirectURL}}",
+        onComplete: function(response){ console.log("Payment complete:", response); window.location.href = "{{.Page.SiteRedirectURL}}?txnref={{.Page.TxnRef}}"; }
+      });
+    } catch (error) {
+      showUnavailable();
+    }
   });
 })();
 </script>

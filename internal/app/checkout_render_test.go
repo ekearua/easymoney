@@ -181,9 +181,61 @@ func TestCheckoutRenderToggle(t *testing.T) {
 	if strings.Contains(body, "/static/hosted_fields.js") {
 		t.Fatalf("legacy mode unexpectedly rendered the Hosted Fields page")
 	}
+
+	a.cfg.InterswitchInlineCheckout = true
+	body, csp := renderCheckoutWithCSP(t, client, srv.URL+path)
+	const sdkOrigin = "https://newwebpay-sandbox.interswitchng.com"
+	if !strings.Contains(csp, "script-src 'self' "+sdkOrigin) {
+		t.Fatalf("inline checkout CSP does not allow the Interswitch SDK origin: %q", csp)
+	}
+	nonceDirective := "'nonce-"
+	nonceStart := strings.Index(csp, nonceDirective)
+	if nonceStart < 0 {
+		t.Fatalf("inline checkout CSP does not authorize a nonce: %q", csp)
+	}
+	nonceStart += len(nonceDirective)
+	nonceEnd := strings.IndexByte(csp[nonceStart:], '\'')
+	if nonceEnd < 0 {
+		t.Fatalf("inline checkout CSP nonce is malformed: %q", csp)
+	}
+	nonce := csp[nonceStart : nonceStart+nonceEnd]
+	if nonce == "" || !strings.Contains(body, `nonce="`+nonce+`"`) {
+		t.Fatalf("inline checkout bootstrap script is missing the CSP nonce")
+	}
+	for _, expected := range []string{
+		sdkOrigin + "/inline-checkout.js",
+		`id="pay-btn"`,
+		"window.webpayCheckout",
+		`id="pay-status"`,
+		"Secure checkout is unavailable right now",
+	} {
+		if !strings.Contains(body, expected) {
+			t.Fatalf("inline checkout response is missing %q", expected)
+		}
+	}
+	if strings.Contains(csp, "'unsafe-inline'") {
+		t.Fatalf("inline checkout CSP should authorize its bootstrap script with a nonce: %q", csp)
+	}
+
+	a.interswitch = interswitch.New(interswitch.Options{
+		MerchantCode: "M1000", PayItemID: "pi",
+		BaseURL: "https://sandbox.interswitchng.com", Mode: "LIVE",
+	})
+	body, csp = renderCheckoutWithCSP(t, client, srv.URL+path)
+	const liveSDKOrigin = "https://newwebpay.interswitchng.com"
+	if !strings.Contains(csp, "script-src 'self' "+liveSDKOrigin) ||
+		!strings.Contains(body, liveSDKOrigin+"/inline-checkout.js") ||
+		strings.Contains(body, sdkOrigin+"/inline-checkout.js") {
+		t.Fatalf("live inline checkout must authorize and load the production SDK origin; CSP=%q", csp)
+	}
 }
 
 func renderCheckout(t *testing.T, client *http.Client, url string) string {
+	body, _ := renderCheckoutWithCSP(t, client, url)
+	return body
+}
+
+func renderCheckoutWithCSP(t *testing.T, client *http.Client, url string) (string, string) {
 	t.Helper()
 	resp, err := client.Get(url)
 	if err != nil {
@@ -194,7 +246,7 @@ func renderCheckout(t *testing.T, client *http.Client, url string) string {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET %s: %d %s", url, resp.StatusCode, strings.TrimSpace(string(raw[:min(len(raw), 200)])))
 	}
-	return string(raw)
+	return string(raw), resp.Header.Get("Content-Security-Policy")
 }
 
 func min(a, b int) int {

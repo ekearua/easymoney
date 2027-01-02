@@ -292,6 +292,54 @@ func TestMerchantBulkHandlersScopeToMerchant(t *testing.T) {
 		return string(raw)
 	}
 
+	tokenA, err := randomToken(32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokenB, err := randomToken(32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linkA, err := repository.CreateBulkIntakeLink(ctx, merchantA.ID, uuid.Nil,
+		"scope-a-"+uuid.NewString(), store.HashBulkIntakeToken(tokenA), tokenA[:8], time.Hour, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linkB, err := repository.CreateBulkIntakeLink(ctx, merchantB.ID, uuid.Nil,
+		"scope-b-"+uuid.NewString(), store.HashBulkIntakeToken(tokenB), tokenB[:8], time.Hour, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linksAResponse := get(clientA, "/merchant/records/intake-links")
+	linksABody := body(linksAResponse)
+	if linksAResponse.StatusCode != http.StatusOK || !strings.Contains(linksABody, linkA.Label) || strings.Contains(linksABody, linkB.Label) {
+		t.Fatalf("merchant A intake links: status=%d has-own=%v has-foreign=%v", linksAResponse.StatusCode,
+			strings.Contains(linksABody, linkA.Label), strings.Contains(linksABody, linkB.Label))
+	}
+	linksBResponse := get(clientB, "/merchant/records/intake-links")
+	linksBBody := body(linksBResponse)
+	if linksBResponse.StatusCode != http.StatusOK || !strings.Contains(linksBBody, linkB.Label) || strings.Contains(linksBBody, linkA.Label) {
+		t.Fatalf("merchant B intake links: status=%d has-own=%v has-foreign=%v", linksBResponse.StatusCode,
+			strings.Contains(linksBBody, linkB.Label), strings.Contains(linksBBody, linkA.Label))
+	}
+	formAResponse := get(clientA, "/r/"+tokenA)
+	formABody := body(formAResponse)
+	if formAResponse.StatusCode != http.StatusOK || !strings.Contains(formABody, merchantA.Name) || strings.Contains(formABody, merchantB.Name) {
+		t.Fatalf("merchant A public form title: status=%d contains-own=%v contains-other=%v", formAResponse.StatusCode,
+			strings.Contains(formABody, merchantA.Name), strings.Contains(formABody, merchantB.Name))
+	}
+	foreignRevoke := post(clientA, "/merchant/records/intake-links/"+linkB.ID.String()+"/revoke", url.Values{
+		"csrf_token": {csrfA},
+	})
+	foreignRevoke.Body.Close()
+	if foreignRevoke.StatusCode != http.StatusSeeOther {
+		t.Fatalf("cross-merchant intake link revoke: status=%d, want guarded redirect", foreignRevoke.StatusCode)
+	}
+	stillActiveB, err := repository.ListBulkIntakeLinks(ctx, merchantB.ID, 10)
+	if err != nil || len(stillActiveB) == 0 || stillActiveB[0].Status != "active" {
+		t.Fatalf("merchant A affected merchant B intake link: links=%+v err=%v", stillActiveB, err)
+	}
+
 	// A creates a location; the radius defaults to the configured one.
 	create := post(clientA, "/merchant/bulk/centers", url.Values{
 		"csrf_token": {csrfA}, "name": {"Scoping spot"},
