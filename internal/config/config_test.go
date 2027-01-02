@@ -55,6 +55,8 @@ func TestProductionRequiresAtLeastOnePaymentProvider(t *testing.T) {
 	t.Setenv("INTERSWITCH_CLIENT_ID", "")
 	t.Setenv("INTERSWITCH_MERCHANT_CODE", "")
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
 	t.Setenv("WHATSAPP_APP_SECRET", "app")
@@ -63,8 +65,8 @@ func TestProductionRequiresAtLeastOnePaymentProvider(t *testing.T) {
 	t.Setenv("WHATSAPP_GRAPH_VERSION", "v25.0")
 	t.Setenv("DATA_ENCRYPTION_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 	_, err := Load()
-	if err == nil || !strings.Contains(err.Error(), "INTERSWITCH_CLIENT_ID") {
-		t.Fatalf("expected INTERSWITCH_CLIENT_ID validation, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "INTERSWITCH_QUICKTELLER_CLIENT_ID") {
+		t.Fatalf("expected INTERSWITCH_QUICKTELLER_CLIENT_ID validation, got %v", err)
 	}
 }
 
@@ -74,6 +76,48 @@ func TestProductionAllowsInterswitchOnly(t *testing.T) {
 	_, err := Load()
 	if err != nil {
 		t.Fatalf("interswitch-only config should be valid in production, got %v", err)
+	}
+}
+
+func TestLoadKeepsInterswitchCredentialPairsSeparate(t *testing.T) {
+	clearAmbientProviderEnv(t)
+	t.Setenv("INTERSWITCH_CLIENT_ID", "quickteller-id")
+	t.Setenv("INTERSWITCH_CLIENT_SECRET", "quickteller-secret")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payments-id")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payments-secret")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.InterswitchClientID != "quickteller-id" || cfg.InterswitchClientSecret != "quickteller-secret" {
+		t.Fatalf("Quickteller credentials = %q/%q", cfg.InterswitchClientID, cfg.InterswitchClientSecret)
+	}
+	if cfg.InterswitchPaymentClientID != "payments-id" || cfg.InterswitchPaymentClientSecret != "payments-secret" {
+		t.Fatalf("payment-collections credentials = %q/%q", cfg.InterswitchPaymentClientID, cfg.InterswitchPaymentClientSecret)
+	}
+}
+
+func TestProductionRequiresBothInterswitchCredentialPairs(t *testing.T) {
+	cases := []struct {
+		name string
+		key  string
+		want string
+	}{
+		{"missing_payment_client_id", "INTERSWITCH_QUICKTELLER_CLIENT_ID", "INTERSWITCH_QUICKTELLER_CLIENT_ID"},
+		{"missing_payment_client_secret", "INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "INTERSWITCH_QUICKTELLER_CLIENT_SECRET"},
+		{"missing_quickteller_client_id", "INTERSWITCH_CLIENT_ID", "INTERSWITCH_CLIENT_ID"},
+		{"missing_quickteller_client_secret", "INTERSWITCH_CLIENT_SECRET", "INTERSWITCH_CLIENT_SECRET"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setProductionBaseEnv(t)
+			t.Setenv(tc.key, "")
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected %s validation, got %v", tc.want, err)
+			}
+		})
 	}
 }
 
@@ -110,13 +154,13 @@ func TestInterswitchVTUItemAmountUnitValidation(t *testing.T) {
 	}
 }
 
-func TestProductionRejectsInterswitchSecretWithoutClientID(t *testing.T) {
+func TestProductionRejectsInterswitchPaymentSecretWithoutClientID(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ADMIN_PASSWORD_HASH", "hash")
 	t.Setenv("PAYMENT_PROVIDER", "interswitch")
 	t.Setenv("DATA_PROVIDER", "vtpass")
-	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "cs_test_ok")
 	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
@@ -127,8 +171,8 @@ func TestProductionRejectsInterswitchSecretWithoutClientID(t *testing.T) {
 	t.Setenv("DATA_ENCRYPTION_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 	t.Setenv("BASE_URL", "https://example.com")
 	_, err := Load()
-	if err == nil || !strings.Contains(err.Error(), "INTERSWITCH_CLIENT_ID") {
-		t.Fatalf("expected INTERSWITCH_CLIENT_ID validation, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "INTERSWITCH_QUICKTELLER_CLIENT_ID") {
+		t.Fatalf("expected INTERSWITCH_QUICKTELLER_CLIENT_ID validation, got %v", err)
 	}
 }
 
@@ -138,6 +182,8 @@ func TestProductionRejectsDemoCodeInChat(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD_HASH", "hash")
 	t.Setenv("INTERSWITCH_CLIENT_ID", "cid_test_ok")
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
 	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("INTERSWITCH_WALLETS_ENABLED", "true")
@@ -161,6 +207,8 @@ func TestProductionRequiresTOTPKey(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD_HASH", "hash")
 	t.Setenv("INTERSWITCH_CLIENT_ID", "cid_test_ok")
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
 	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
@@ -182,6 +230,9 @@ func TestProductionRejectsMalformedTOTPKey(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ADMIN_PASSWORD_HASH", "hash")
 	t.Setenv("INTERSWITCH_CLIENT_ID", "cid_test_ok")
+	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
 	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
@@ -204,6 +255,9 @@ func TestProductionRequiresDataEncryptionKey(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ADMIN_PASSWORD_HASH", "hash")
 	t.Setenv("INTERSWITCH_CLIENT_ID", "cid_test_ok")
+	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
 	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
@@ -223,6 +277,9 @@ func TestProductionRejectsMalformedDataEncryptionKey(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ADMIN_PASSWORD_HASH", "hash")
 	t.Setenv("INTERSWITCH_CLIENT_ID", "cid_test_ok")
+	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
 	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("WHATSAPP_VERIFY_TOKEN", "verify")
@@ -277,6 +334,7 @@ func TestCheckoutRenderEnv(t *testing.T) {
 // production deployment (every secondary rail defaults to a real provider).
 func setProductionBaseEnv(t *testing.T) {
 	t.Helper()
+	clearAmbientProviderEnv(t)
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ADMIN_PASSWORD_HASH", "hash")
@@ -284,6 +342,8 @@ func setProductionBaseEnv(t *testing.T) {
 	t.Setenv("DATA_PROVIDER", "vtpass")
 	t.Setenv("INTERSWITCH_CLIENT_ID", "cid_test_ok")
 	t.Setenv("INTERSWITCH_CLIENT_SECRET", "cs_test_ok")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_ID", "payment-cid")
+	t.Setenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET", "payment-cs")
 	t.Setenv("INTERSWITCH_MERCHANT_CODE", "M1000")
 	t.Setenv("INTERSWITCH_WEBHOOK_SECRET", "wh_test_ok")
 	t.Setenv("INTERSWITCH_WALLETS_ENABLED", "true")
@@ -364,22 +424,24 @@ func TestProductionRequiresLiveRails(t *testing.T) {
 
 func TestValidateProductionRails(t *testing.T) {
 	live := Config{
-		PaymentProvider:            "interswitch",
-		InterswitchCheckoutMode:    "LIVE",
-		InterswitchWalletsEnabled:  true,
-		InterswitchClientID:        "client-id",
-		InterswitchClientSecret:    "client-secret",
-		InterswitchMerchantCode:    "merchant-code",
-		InterswitchWebhookSecret:   "webhook-secret",
-		BankTransferMode:           "interswitch",
-		PayoutProvider:             "interswitch",
-		RefundProvider:             "interswitch",
-		InterswitchTransferBaseURL: "https://live.transfer.example.com",
-		DataProvider:               "vtpass",
-		IdentityProvider:           "ninbvnportal",
-		NINBVNPortalKey:            "nin-key",
-		ScreeningProvider:          "http",
-		ScreeningAPIBase:           "https://screen.example.com",
+		PaymentProvider:                "interswitch",
+		InterswitchCheckoutMode:        "LIVE",
+		InterswitchWalletsEnabled:      true,
+		InterswitchClientID:            "client-id",
+		InterswitchClientSecret:        "client-secret",
+		InterswitchPaymentClientID:     "payment-client-id",
+		InterswitchPaymentClientSecret: "payment-client-secret",
+		InterswitchMerchantCode:        "merchant-code",
+		InterswitchWebhookSecret:       "webhook-secret",
+		BankTransferMode:               "interswitch",
+		PayoutProvider:                 "interswitch",
+		RefundProvider:                 "interswitch",
+		InterswitchTransferBaseURL:     "https://live.transfer.example.com",
+		DataProvider:                   "vtpass",
+		IdentityProvider:               "ninbvnportal",
+		NINBVNPortalKey:                "nin-key",
+		ScreeningProvider:              "http",
+		ScreeningAPIBase:               "https://screen.example.com",
 	}
 	if err := validateProductionRails(live); err != nil {
 		t.Fatalf("fully live config rejected: %v", err)
@@ -398,6 +460,10 @@ func TestValidateProductionRails(t *testing.T) {
 			c.InterswitchVTUItemAmountUnit = ""
 		}, "INTERSWITCH_VTU_ITEM_AMOUNT_UNIT"},
 		{"missing_nin_key", func(c *Config) { c.NINBVNPortalKey = "" }, "NINBVNPORTAL_API_KEY"},
+		{"missing_payment_client_id", func(c *Config) { c.InterswitchPaymentClientID = "" }, "INTERSWITCH_QUICKTELLER_CLIENT_ID"},
+		{"missing_payment_client_secret", func(c *Config) { c.InterswitchPaymentClientSecret = "" }, "INTERSWITCH_QUICKTELLER_CLIENT_SECRET"},
+		{"missing_quickteller_client_id", func(c *Config) { c.InterswitchClientID = "" }, "INTERSWITCH_CLIENT_ID"},
+		{"missing_quickteller_client_secret", func(c *Config) { c.InterswitchClientSecret = "" }, "INTERSWITCH_CLIENT_SECRET"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -758,22 +824,24 @@ func TestProductionRequiresDojahCredentials(t *testing.T) {
 // DOJAH_APP_ID / DOJAH_SECRET_KEY / DOJAH_BASE_URL requirement.
 func TestValidateProductionDojahRails(t *testing.T) {
 	live := Config{
-		PaymentProvider:            "interswitch",
-		InterswitchCheckoutMode:    "LIVE",
-		InterswitchWalletsEnabled:  true,
-		InterswitchClientID:        "client-id",
-		InterswitchClientSecret:    "client-secret",
-		InterswitchMerchantCode:    "merchant-code",
-		InterswitchWebhookSecret:   "webhook-secret",
-		InterswitchTransferBaseURL: "https://live.transfer.example.com",
-		DataProvider:               "vtpass",
-		IdentityProvider:           "ninbvnportal",
-		NINBVNPortalKey:            "nin-key",
-		ScreeningProvider:          "dojah",
-		DojahAppID:                 "app-id-1",
-		DojahSecretKey:             "secret-key",
-		DojahBaseURL:               "https://api.dojah.io",
-		DojahMatchThreshold:        0.85,
+		PaymentProvider:                "interswitch",
+		InterswitchCheckoutMode:        "LIVE",
+		InterswitchWalletsEnabled:      true,
+		InterswitchClientID:            "client-id",
+		InterswitchClientSecret:        "client-secret",
+		InterswitchPaymentClientID:     "payment-client-id",
+		InterswitchPaymentClientSecret: "payment-client-secret",
+		InterswitchMerchantCode:        "merchant-code",
+		InterswitchWebhookSecret:       "webhook-secret",
+		InterswitchTransferBaseURL:     "https://live.transfer.example.com",
+		DataProvider:                   "vtpass",
+		IdentityProvider:               "ninbvnportal",
+		NINBVNPortalKey:                "nin-key",
+		ScreeningProvider:              "dojah",
+		DojahAppID:                     "app-id-1",
+		DojahSecretKey:                 "secret-key",
+		DojahBaseURL:                   "https://api.dojah.io",
+		DojahMatchThreshold:            0.85,
 	}
 	if err := validateProductionRails(live); err != nil {
 		t.Fatalf("fully live dojah config rejected: %v", err)

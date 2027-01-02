@@ -74,8 +74,10 @@ template; delete the line instead of trusting it.
 ## 3. Provisioning checklist
 
 ### 3.1 Interswitch LIVE checkout
-- [ ] LIVE credentials: `INTERSWITCH_CLIENT_ID`, `INTERSWITCH_CLIENT_SECRET`,
-      `INTERSWITCH_MERCHANT_CODE`, `INTERSWITCH_PAY_ITEM_ID`.
+- [ ] LIVE payment-collections credentials: `INTERSWITCH_QUICKTELLER_CLIENT_ID`,
+      `INTERSWITCH_QUICKTELLER_CLIENT_SECRET` (despite the env var name, this
+      pair is for receiving payments), plus `INTERSWITCH_MERCHANT_CODE`,
+      `INTERSWITCH_PAY_ITEM_ID`.
 - [ ] `INTERSWITCH_CHECKOUT_MODE=LIVE`.
 - [ ] `INTERSWITCH_BASE_URL` = the provisioned live host (webpay surface), not
       `sandbox.interswitchng.com`.
@@ -85,11 +87,12 @@ template; delete the line instead of trusting it.
 
 ### 3.2 Transfer rails (payouts, refunds, name enquiry)
 - [ ] `INTERSWITCH_TRANSFER_BASE_URL` = provisioned live Quickteller v5 host.
-- [ ] QA-provisioned credential pair that the v5 `passport/oauth/token` host
-      accepts. Interswitch's public sandbox answers OAuth `401 Bad credentials`
-      for the v5 rails even when the same pair works for web-checkout/requery
-      (see §5 smoke results); a live transfer rail therefore requires QA
-      provisioning and, if the token host differs, `INTERSWITCH_TOKEN_URL`.
+- [ ] Quickteller-services credentials `INTERSWITCH_CLIENT_ID`,
+      `INTERSWITCH_CLIENT_SECRET` accepted by the v5 `passport/oauth/token`
+      host. These are separate from the payment-collections pair in §3.1;
+      Interswitch's public sandbox answers OAuth `401 Bad credentials` for the
+      v5 rails even when the payment pair works for web-checkout/requery (see
+      §5 smoke results). If the token host differs, set `INTERSWITCH_TOKEN_URL`.
 - [ ] `INTERSWITCH_SOURCE_ACCOUNT`, `INTERSWITCH_TERMINAL_ID`,
       `INTERSWITCH_INITIATING_ENTITY_CODE`, sender identity vars.
 
@@ -531,7 +534,7 @@ Recorded results (2026-09-14, merchant `MX286980`, `sandbox.interswitchng.com`):
 | --- | --- | --- |
 | `TestSandboxCheckoutPageSmoke` | PASS | Rendered checkout page (8686 bytes), no responseCode. |
 | `TestSandboxRequerySmoke` | PASS | Missing-ref requery answered `status "pending"`; HMAC signature accepted. |
-| `TestSandboxTransferRailSmoke` | BLOCKED | v5 OAuth on the public sandbox returns `401 Bad credentials` even with a working web-checkout pair; needs QA-provisioned creds + `INTERSWITCH_TOKEN_URL`. |
+| `TestSandboxTransferRailSmoke` | BLOCKED | v5 OAuth on the public sandbox returns `401 Bad credentials` even with a working web-checkout pair; needs QA-provisioned Quickteller creds (`INTERSWITCH_CLIENT_ID/SECRET`) + `INTERSWITCH_TOKEN_URL`. |
 | `TestSandboxNameEnquirySmoke` | SKIP | Needs `INTERSWITCH_ENQUIRY_ACCOUNT`/`INTERSWITCH_ENQUIRY_BANK` for a real probe. |
 
 The transfer-rail block is a sandbox-side provisioning gap, **not** a code

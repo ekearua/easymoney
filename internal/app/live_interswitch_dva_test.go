@@ -17,7 +17,7 @@ package app
 //
 //	TEST_DATABASE_URL=postgres://... \
 //	INTERSWITCH_SANDBOX_SMOKE=1 \
-//	INTERSWITCH_CLIENT_ID=... INTERSWITCH_CLIENT_SECRET=... \
+//	INTERSWITCH_QUICKTELLER_CLIENT_ID=... INTERSWITCH_QUICKTELLER_CLIENT_SECRET=... \
 //	INTERSWITCH_MERCHANT_CODE=MX... INTERSWITCH_PAY_ITEM_ID=... \
 //	go test ./internal/app/ -run TestLiveInterswitchDVATransfer -v
 
@@ -44,12 +44,12 @@ func TestLiveInterswitchDVATransfer(t *testing.T) {
 		t.Skip("set INTERSWITCH_SANDBOX_SMOKE=1 to mint a real sandbox virtual account")
 	}
 	base := os.Getenv("TEST_DATABASE_URL")
-	clientID := os.Getenv("INTERSWITCH_CLIENT_ID")
-	clientSecret := os.Getenv("INTERSWITCH_CLIENT_SECRET")
+	clientID := os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_ID")
+	clientSecret := os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET")
 	merchantCode := os.Getenv("INTERSWITCH_MERCHANT_CODE")
 	payItemID := os.Getenv("INTERSWITCH_PAY_ITEM_ID")
 	if base == "" || clientID == "" || clientSecret == "" || merchantCode == "" || payItemID == "" {
-		t.Skip("set TEST_DATABASE_URL plus INTERSWITCH_CLIENT_ID/SECRET/MERCHANT_CODE/PAY_ITEM_ID")
+		t.Skip("set TEST_DATABASE_URL plus INTERSWITCH_QUICKTELLER_CLIENT_ID/SECRET, INTERSWITCH_MERCHANT_CODE, and INTERSWITCH_PAY_ITEM_ID")
 	}
 
 	ctx := context.Background()

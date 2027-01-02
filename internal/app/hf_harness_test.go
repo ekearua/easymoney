@@ -6,7 +6,7 @@ package app
 // asserts the SDK mounts its secure-field iframes.
 //
 //	TEST_DATABASE_URL=postgres://... INTERSWITCH_HARNESS=1 \
-//	INTERSWITCH_CLIENT_ID=... INTERSWITCH_CLIENT_SECRET=... \
+//	INTERSWITCH_QUICKTELLER_CLIENT_ID=... INTERSWITCH_QUICKTELLER_CLIENT_SECRET=... \
 //	go test ./internal/app/ -run TestHostedFieldsHarness -v
 
 import (
@@ -68,8 +68,8 @@ func TestHostedFieldsHarness(t *testing.T) {
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	gateway := interswitch.New(interswitch.Options{
-		ClientID:     os.Getenv("INTERSWITCH_CLIENT_ID"),
-		ClientSecret: os.Getenv("INTERSWITCH_CLIENT_SECRET"),
+		ClientID:     os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_ID"),
+		ClientSecret: os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET"),
 		MerchantCode: "MX286980",
 		PayItemID:    "Default_Payable_MX286980",
 		BaseURL:      "https://sandbox.interswitchng.com",

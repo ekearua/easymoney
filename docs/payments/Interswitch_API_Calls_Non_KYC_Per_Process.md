@@ -11,16 +11,21 @@
 
 ---
 
-## Cross-cutting: OAuth Access Token
+## Cross-cutting: OAuth Access Tokens
 
-Used by Bearer-authenticated direct API calls (virtual accounts, standing VAs, merchant/customer wallets, transfers/name enquiry/transaction query, refunds, VTU). A `401` triggers one refresh/retry.
+Two OAuth clients are used because payment collections and Quickteller services are provisioned with different credentials:
+
+- **Payment collections** (`INTERSWITCH_QUICKTELLER_CLIENT_ID/SECRET`): virtual accounts, standing VAs, merchant/customer wallets, refunds, and card requery legacy auth. Token URL defaults per mode or can be overridden with `INTERSWITCH_PAYMENT_TOKEN_URL`.
+- **Quickteller services** (`INTERSWITCH_CLIENT_ID/SECRET`): transfers, name enquiry, transaction query, Payouts API, and VTU/bills. Token URL defaults per mode or can be overridden with `INTERSWITCH_TOKEN_URL`.
+
+Used by Bearer-authenticated direct API calls. A `401` triggers one refresh/retry per client.
 
 | Field | Details |
 |---|---|
 | **Call** | Acquire OAuth access token |
 | **Process / Trigger** | On-demand when `TokenManager.AccessToken` is needed; token cached and refreshed before expiry (~5-minute safety margin). |
 | **Method / Endpoint** | `POST {tokenBaseURL}/passport/oauth/token` |
-| **Host / Base URL** | Derived: sandbox API host uses `https://passport-sandbox.interswitchng.com`; otherwise `{baseURL}/passport/oauth/token` unless overridden (`TokenURL`). |
+| **Host / Base URL** | Derived: sandbox API host uses `https://passport-sandbox.interswitchng.com`; otherwise `{baseURL}/passport/oauth/token` unless overridden (`INTERSWITCH_PAYMENT_TOKEN_URL` for payment collections, `INTERSWITCH_TOKEN_URL` for Quickteller services). |
 | **Authentication / Headers** | HTTP Basic `Authorization: Basic base64(client_id:client_secret)`; `Content-Type: application/x-www-form-urlencoded`. |
 | **Key Request** | Form fields: `grant_type=client_credentials`, `scope=profile`. |
 | **Key Response** | `access_token`, `token_type`, `expires_in`, `merchant_code`, `terminalId`, `env`. Terminal ID (token/config fallback) may be used by authorized calls. |
@@ -503,7 +508,7 @@ VTU calls use Quickteller v5 base resolution (`vtuBaseURL()` / transfer base) an
 | Dynamic virtual-account collection and status confirmation | `virtualAccountBaseURL` (`INTERSWITCH_VIRTUAL_ACCOUNT_BASE_URL`) | TEST default: `https://sandbox.interswitchng.com`; LIVE default: `https://api.interswitchng.com`; explicit override available. |
 | Hosted checkout page (Web Checkout form action) | `checkoutBaseURL` / mode-derived | TEST: `https://newwebpay-sandbox.interswitchng.com`; LIVE: `https://newwebpay.interswitchng.com`. |
 | Quickteller v5 (transfers, name enquiry, tx query, VTU) | `transferBaseURL` / mode-derived | TEST: `https://qa.interswitchng.com/quicktellerservice/api/v5`; LIVE: `https://interswitchng.com/quicktellerservice/api/v5`. |
-| OAuth token | `tokenURL` / derived | Sandbox API host -> `https://passport-sandbox.interswitchng.com/passport/oauth/token`; else `{baseURL}/passport/oauth/token` unless overridden. |
+| OAuth token | `tokenURL` / `paymentTokenURL` | Sandbox API host -> `https://passport-sandbox.interswitchng.com/passport/oauth/token`; else `{baseURL}/passport/oauth/token` unless overridden per credential set. |
 | Merchant Wallet API | `walletBaseURL` | Default `https://merchant-wallet.k8.isw.la/merchant-wallet` unless overridden. |
 | Hosted Fields SDK (browser) | `HostedFieldsSDKURL` / mode-derived | TEST: `https://hostedifelds.qa.interswitchng.com/sdk.js`; LIVE: `https://hostedfields.interswitchng.com/sdk.js`. |
 
@@ -511,7 +516,8 @@ VTU calls use Quickteller v5 base resolution (`vtuBaseURL()` / transfer base) an
 
 | Scheme | Where Used | Details |
 |---|---|---|
-| **OAuth Bearer** | Direct JSON APIs on `baseURL`, `virtualAccountBaseURL`, `transferBaseURL`, `walletBaseURL` | `Authorization: Bearer <access_token>` from `POST /passport/oauth/token` (client credentials), with token cache/refresh and `401` retry. |
+| **OAuth Bearer (payment collections)** | Direct JSON APIs on `baseURL`, `virtualAccountBaseURL`, `walletBaseURL` (refunds, DVA, standing VA, wallets) | `Authorization: Bearer <access_token>` from `POST /passport/oauth/token`, using `INTERSWITCH_QUICKTELLER_CLIENT_ID/SECRET`, with token cache/refresh and `401` retry. |
+| **OAuth Bearer (Quickteller services)** | Quickteller v5 APIs on `transferBaseURL`, plus Payouts API | `Authorization: Bearer <access_token>` from `POST /passport/oauth/token`, using `INTERSWITCH_CLIENT_ID/SECRET`, with token cache/refresh and `401` retry. |
 | **Legacy InterswitchAuth (HMAC-SHA1)** | Transaction requery (`gettransaction.json`), bank-codes directory | `Authorization: InterswitchAuth base64(clientID)`, `Timestamp`, `Nonce`, `Signature`, `SignatureMethod: SHA1`. |
 | **Inbound Webhook Signature (HMAC-SHA512)** | Platform webhook receiver | `X-Interswitch-Signature` = HMAC-SHA512(raw body, webhook secret), hex-encoded; validated before trust/processing. |
 

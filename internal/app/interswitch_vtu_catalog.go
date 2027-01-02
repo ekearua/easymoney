@@ -18,7 +18,7 @@ var nonPlanCodeCharacters = regexp.MustCompile(`[^A-Z0-9]+`)
 // MTN=4444,AIRTEL=1234. Dynamic-price items are intentionally not sold as fixed
 // bundles by the current data-order flow.
 func (a *App) SyncInterswitchDataPlans(ctx context.Context) error {
-	if !strings.EqualFold(a.cfg.DataProvider, "interswitch") || a.interswitch == nil {
+	if !strings.EqualFold(a.cfg.DataProvider, "interswitch") || a.quickteller == nil {
 		return fmt.Errorf("sync Interswitch data plans requires DATA_PROVIDER=interswitch")
 	}
 	if a.cfg.InterswitchVTUItemAmountUnit != "minor" && a.cfg.InterswitchVTUItemAmountUnit != "major" {
@@ -32,7 +32,7 @@ func (a *App) SyncInterswitchDataPlans(ctx context.Context) error {
 		return fmt.Errorf("INTERSWITCH_VTU_SERVICE_IDS must map at least one network to a Quickteller service ID")
 	}
 
-	categories, err := a.interswitch.GetVTUCategories(ctx)
+	categories, err := a.quickteller.GetVTUCategories(ctx)
 	if err != nil {
 		return fmt.Errorf("load Quickteller VTU categories: %w", err)
 	}
@@ -46,7 +46,7 @@ func (a *App) SyncInterswitchDataPlans(ctx context.Context) error {
 	if categoryID == 0 {
 		return fmt.Errorf("Quickteller Mobile/Recharge category was not found")
 	}
-	billers, err := a.interswitch.GetVTUBillers(ctx, categoryID)
+	billers, err := a.quickteller.GetVTUBillers(ctx, categoryID)
 	if err != nil {
 		return fmt.Errorf("load Quickteller Mobile/Recharge billers: %w", err)
 	}
@@ -65,7 +65,7 @@ func (a *App) SyncInterswitchDataPlans(ctx context.Context) error {
 		if _, ok := billerIDs[serviceID]; !ok {
 			return fmt.Errorf("Quickteller service ID %d for %s was not returned under category %d", serviceID, network, categoryID)
 		}
-		items, err := a.interswitch.GetVTUPaymentItems(ctx, serviceID)
+		items, err := a.quickteller.GetVTUPaymentItems(ctx, serviceID)
 		if err != nil {
 			return fmt.Errorf("load Quickteller payment items for %s service %d: %w", network, serviceID, err)
 		}
@@ -91,7 +91,7 @@ func (a *App) SyncInterswitchDataPlans(ctx context.Context) error {
 			if err != nil || amountKobo <= 0 {
 				return fmt.Errorf("Quickteller fixed-price item %s for %s has invalid amount %q for configured unit %q", paymentCode, network, item.Amount, a.cfg.InterswitchVTUItemAmountUnit)
 			}
-			if err := a.interswitch.ValidateDataPlan(interswitchDataPlanCode(network, paymentCode), paymentCode, amountKobo); err != nil {
+			if err := a.quickteller.ValidateDataPlan(interswitchDataPlanCode(network, paymentCode), paymentCode, amountKobo); err != nil {
 				return fmt.Errorf("Quickteller fixed-price item for %s: %w", network, err)
 			}
 			if _, exists := seenCodes[paymentCode]; exists {

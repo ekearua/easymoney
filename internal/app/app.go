@@ -72,6 +72,7 @@ type App struct {
 	logger                *slog.Logger
 	store                 *store.Store
 	interswitch           *interswitchprovider.Client
+	quickteller           *interswitchprovider.Client
 	unionbank             *unionbankprovider.Client
 	telegram              *telegram.Client
 	instagram             *instagram.Client
@@ -150,6 +151,44 @@ type App struct {
 	chatAI       ports.ChatAI
 }
 
+// newInterswitchClients builds the two Interswitch clients. Payment collections
+// authenticate with the INTERSWITCH_QUICKTELLER_CLIENT_ID/SECRET pair (checkout
+// requery, DVA, wallets, refunds), while Quickteller services authenticate with
+// the existing INTERSWITCH_CLIENT_ID/SECRET pair (transfers, bills/VTU, Payouts
+// API). The two pairs are deliberately kept separate.
+func newInterswitchClients(cfg config.Config) (payment, quickteller *interswitchprovider.Client) {
+	options := interswitchprovider.Options{
+		ClientID:              cfg.InterswitchPaymentClientID,
+		ClientSecret:          cfg.InterswitchPaymentClientSecret,
+		WebhookSecret:         cfg.InterswitchWebhookSecret,
+		MerchantCode:          cfg.InterswitchMerchantCode,
+		PayItemID:             cfg.InterswitchPayItemID,
+		BaseURL:               cfg.InterswitchBaseURL,
+		VirtualAccountBaseURL: cfg.InterswitchVirtualAccountBaseURL,
+		WalletBaseURL:         cfg.InterswitchMerchantWalletBaseURL,
+		TokenURL:              cfg.InterswitchPaymentTokenURL,
+		CheckoutBaseURL:       cfg.InterswitchCheckoutBaseURL,
+		Mode:                  cfg.InterswitchCheckoutMode,
+		TerminalID:            cfg.InterswitchTerminalID,
+		HostedFieldsSDKURL:    cfg.InterswitchHostedFieldsSDKURL,
+		TransferBaseURL:       cfg.InterswitchTransferBaseURL,
+		PayoutsBaseURL:        cfg.InterswitchPayoutsBaseURL,
+		PayoutsWalletID:       cfg.InterswitchPayoutsWalletID,
+		PayoutsWalletPIN:      cfg.InterswitchPayoutsWalletPIN,
+		SenderName:            cfg.InterswitchSenderName,
+		SenderPhone:           cfg.InterswitchSenderPhone,
+		SenderEmail:           cfg.InterswitchSenderEmail,
+		InitiatingEntityCode:  cfg.InterswitchInitiatingEntityCode,
+	}
+	payment = interswitchprovider.New(options)
+	quicktellerOptions := options
+	quicktellerOptions.ClientID = cfg.InterswitchClientID
+	quicktellerOptions.ClientSecret = cfg.InterswitchClientSecret
+	quicktellerOptions.TokenURL = cfg.InterswitchTokenURL
+	quickteller = interswitchprovider.New(quicktellerOptions)
+	return payment, quickteller
+}
+
 // New creates all application dependencies.
 func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, error) {
 	logger = slog.New(logging.WithRequestID(logger.Handler()))
@@ -169,31 +208,10 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	// MLPPA five-year boundary the config validates.
 	repository.AMLRecordRetention = cfg.AMLRecordRetention
 	// Interswitch is the sole payment gateway: card checkout (Hosted Fields /
-	// legacy redirect form), bank-transfer DVA collection, NIP payouts,
-	// refunds, and VTU data all ride on the same client.
-	interswitchClient := interswitchprovider.New(interswitchprovider.Options{
-		ClientID:              cfg.InterswitchClientID,
-		ClientSecret:          cfg.InterswitchClientSecret,
-		WebhookSecret:         cfg.InterswitchWebhookSecret,
-		MerchantCode:          cfg.InterswitchMerchantCode,
-		PayItemID:             cfg.InterswitchPayItemID,
-		BaseURL:               cfg.InterswitchBaseURL,
-		VirtualAccountBaseURL: cfg.InterswitchVirtualAccountBaseURL,
-		WalletBaseURL:         cfg.InterswitchMerchantWalletBaseURL,
-		TokenURL:              cfg.InterswitchTokenURL,
-		CheckoutBaseURL:       cfg.InterswitchCheckoutBaseURL,
-		Mode:                  cfg.InterswitchCheckoutMode,
-		TerminalID:            cfg.InterswitchTerminalID,
-		HostedFieldsSDKURL:    cfg.InterswitchHostedFieldsSDKURL,
-		TransferBaseURL:       cfg.InterswitchTransferBaseURL,
-		PayoutsBaseURL:        cfg.InterswitchPayoutsBaseURL,
-		PayoutsWalletID:       cfg.InterswitchPayoutsWalletID,
-		PayoutsWalletPIN:      cfg.InterswitchPayoutsWalletPIN,
-		SenderName:            cfg.InterswitchSenderName,
-		SenderPhone:           cfg.InterswitchSenderPhone,
-		SenderEmail:           cfg.InterswitchSenderEmail,
-		InitiatingEntityCode:  cfg.InterswitchInitiatingEntityCode,
-	})
+	// legacy redirect form), bank-transfer DVA collection, refunds, and wallets
+	// use the payment-collection credentials; NIP payouts and VTU/bills use the
+	// separate Quickteller-services credentials.
+	interswitchClient, quicktellerClient := newInterswitchClients(cfg)
 	// Union Bank VAS is an optional bank-transfer DVA provider. It shares the
 	// bank_transfer rail with Interswitch; BANK_TRANSFER_MODE chooses which
 	// gateway serves that rail while card checkout stays on Interswitch.
@@ -261,7 +279,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	case "", "vtpass":
 		dataProvider = vtpass.NewWithTimeout(cfg.VTPassBaseURL, cfg.VTPassAPIKey, cfg.VTPassPublicKey, cfg.VTPassSecretKey, cfg.VTPassTimeout)
 	case "interswitch":
-		dataProvider = interswitchClient
+		dataProvider = quicktellerClient
 	default:
 		repository.Close()
 		return nil, fmt.Errorf("unsupported DATA_PROVIDER %q", cfg.DataProvider)
@@ -275,7 +293,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	if dataProviderName == "interswitch" {
 		dataService.SetInterswitchReferencePrefix(cfg.InterswitchVTUReferencePrefix)
 	}
-	billService := service.NewBillService(repository, paymentService, interswitchClient)
+	billService := service.NewBillService(repository, paymentService, quicktellerClient)
 	billService.SetProviderName("interswitch")
 	billService.SetInterswitchReferencePrefix(cfg.InterswitchVTUReferencePrefix)
 	billService.SetItemAmountUnit(cfg.InterswitchVTUItemAmountUnit)
@@ -570,7 +588,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	convo.SetAIRateLimiter(rateLimiter, cfg.AIMaxRPM)
 	// Settlement payouts and refunds ride the Interswitch NIP single transfer /
 	// refund API (the only supported real rails).
-	payoutProvider := ports.PayoutProvider(interswitchClient)
+	payoutProvider := ports.PayoutProvider(quicktellerClient)
 	refundProvider := ports.RefundProvider(interswitchClient)
 	// G2: payment-time counterparty screening for money-out rails. The
 	// deterministic simulator is the default so the hold/interdiction
@@ -622,7 +640,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	// Wallet cash-out: Interswitch NIP transfers from a customer's wallet to a
 	// bank account entered per transfer. The Interswitch client also performs
 	// the name enquiry shown before the customer confirms.
-	walletPayoutsService := service.NewWalletPayoutService(cfg, repository, payoutProvider, interswitchClient, logger,
+	walletPayoutsService := service.NewWalletPayoutService(cfg, repository, payoutProvider, quicktellerClient, logger,
 		service.WithWalletPayoutScreener(paymentScreener))
 	convo.SetWalletPayoutService(walletPayoutsService)
 	bulkConcurrency := cfg.BulkWorkerConcurrency
@@ -635,7 +653,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	programPursesService := service.NewProgramPursesService(repository, logger)
 	convo.SetProgramPursesService(programPursesService)
 	app := &App{
-		cfg: cfg, logger: logger, store: repository, interswitch: interswitchClient, unionbank: unionBankClient,
+		cfg: cfg, logger: logger, store: repository, interswitch: interswitchClient, quickteller: quicktellerClient, unionbank: unionBankClient,
 		telegram: telegramClient, instagram: instagramClient, facebookmessenger: facebookMessengerClient, tiktok: tiktokClient, x: xClient,
 		whatsapp: whatsappClient, payments: paymentService,
 		data:         dataService,
@@ -665,7 +683,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 			Stage1Template: cfg.BulkStage1Template,
 			BaseURL:        cfg.BaseURL,
 			LocationTTL:    cfg.BulkLocationTTL,
-		}, payoutProvider, interswitchClient),
+		}, payoutProvider, quicktellerClient),
 		programPurses:   programPursesService,
 		agentRemittance: service.NewAgentRemittanceService(cfg, repository, sanctionsScreener),
 		bulkSlots:       make(chan struct{}, bulkConcurrency),

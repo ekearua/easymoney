@@ -52,15 +52,18 @@ type Config struct {
 	SMTPPassword        string
 	SMTPFrom            string
 
-	InterswitchClientID              string
-	InterswitchClientSecret          string
+	InterswitchClientID              string // Quickteller services (transfers, bills/VTU, Payouts API, KYC); INTERSWITCH_CLIENT_ID
+	InterswitchClientSecret          string // Quickteller services; INTERSWITCH_CLIENT_SECRET
+	InterswitchPaymentClientID       string // payment collections (checkout requery, DVA, wallets, refunds); INTERSWITCH_QUICKTELLER_CLIENT_ID
+	InterswitchPaymentClientSecret   string // payment collections; INTERSWITCH_QUICKTELLER_CLIENT_SECRET
 	InterswitchMerchantCode          string
 	InterswitchPayItemID             string
 	InterswitchBaseURL               string // API/requery host (gettransaction.json)
 	InterswitchVirtualAccountBaseURL string // optional DVA create/status API host (defaults per mode)
 	InterswitchMerchantWalletBaseURL string // Merchant Wallet API base URL (defaults to the hosted merchant-wallet service)
 	InterswitchWalletsEnabled        bool   // provisions Interswitch customer wallets during browser onboarding
-	InterswitchTokenURL              string // optional; OAuth token issuer (derived from BaseURL/passport host by default)
+	InterswitchTokenURL              string // optional; OAuth token issuer for Quickteller services (derived from BaseURL/passport host by default)
+	InterswitchPaymentTokenURL       string // optional; OAuth token issuer for payment collections (derived from passport host by default)
 	InterswitchCheckoutBaseURL       string // optional; hosted payment-page host (defaults per checkout mode)
 	InterswitchCheckoutMode          string // "TEST" or "LIVE"; defaults to LIVE in production, TEST otherwise
 	InterswitchInlineCheckout        bool
@@ -605,6 +608,8 @@ func Load() (Config, error) {
 		SMTPFrom:                         strings.TrimSpace(os.Getenv("SMTP_FROM")),
 		InterswitchClientID:              strings.TrimSpace(os.Getenv("INTERSWITCH_CLIENT_ID")),
 		InterswitchClientSecret:          os.Getenv("INTERSWITCH_CLIENT_SECRET"),
+		InterswitchPaymentClientID:       strings.TrimSpace(os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_ID")),
+		InterswitchPaymentClientSecret:   os.Getenv("INTERSWITCH_QUICKTELLER_CLIENT_SECRET"),
 		InterswitchMerchantCode:          strings.TrimSpace(os.Getenv("INTERSWITCH_MERCHANT_CODE")),
 		InterswitchPayItemID:             strings.TrimSpace(os.Getenv("INTERSWITCH_PAY_ITEM_ID")),
 		InterswitchBaseURL:               strings.TrimRight(env("INTERSWITCH_BASE_URL", "https://sandbox.interswitchng.com"), "/"),
@@ -612,6 +617,7 @@ func Load() (Config, error) {
 		InterswitchMerchantWalletBaseURL: strings.TrimRight(env("INTERSWITCH_MERCHANT_WALLET_BASE_URL", "https://merchant-wallet.k8.isw.la/merchant-wallet"), "/"),
 		InterswitchWalletsEnabled:        envBool("INTERSWITCH_WALLETS_ENABLED", false),
 		InterswitchTokenURL:              strings.TrimRight(os.Getenv("INTERSWITCH_TOKEN_URL"), "/"),
+		InterswitchPaymentTokenURL:       strings.TrimRight(os.Getenv("INTERSWITCH_PAYMENT_TOKEN_URL"), "/"),
 		InterswitchCheckoutBaseURL:       strings.TrimRight(os.Getenv("INTERSWITCH_CHECKOUT_BASE_URL"), "/"),
 		InterswitchCheckoutMode:          strings.ToUpper(strings.TrimSpace(os.Getenv("INTERSWITCH_CHECKOUT_MODE"))),
 		InterswitchInlineCheckout:        envBool("INTERSWITCH_INLINE_CHECKOUT", false),
@@ -1170,18 +1176,18 @@ func Load() (Config, error) {
 		}
 		// Require keys for configured payment providers.
 		hasAnyProvider := false
-		if strings.EqualFold(cfg.PaymentProvider, "interswitch") || cfg.InterswitchClientSecret != "" || cfg.InterswitchWalletsEnabled {
-			if cfg.InterswitchClientID == "" {
-				return Config{}, errors.New("INTERSWITCH_CLIENT_ID is required in production when interswitch is enabled")
+		if strings.EqualFold(cfg.PaymentProvider, "interswitch") || cfg.InterswitchPaymentClientSecret != "" || cfg.InterswitchWalletsEnabled {
+			if cfg.InterswitchPaymentClientID == "" {
+				return Config{}, errors.New("INTERSWITCH_QUICKTELLER_CLIENT_ID is required in production for Interswitch payment collections")
+			}
+			if cfg.InterswitchPaymentClientSecret == "" {
+				return Config{}, errors.New("INTERSWITCH_QUICKTELLER_CLIENT_SECRET is required in production for Interswitch payment collections")
 			}
 			if cfg.InterswitchMerchantCode == "" {
 				return Config{}, errors.New("INTERSWITCH_MERCHANT_CODE is required in production when interswitch is enabled")
 			}
 			if cfg.InterswitchWebhookSecret == "" {
 				return Config{}, errors.New("INTERSWITCH_WEBHOOK_SECRET is required in production when interswitch is enabled")
-			}
-			if cfg.InterswitchWalletsEnabled && cfg.InterswitchClientSecret == "" {
-				return Config{}, errors.New("INTERSWITCH_CLIENT_SECRET is required in production when Interswitch wallets are enabled")
 			}
 			hasAnyProvider = true
 		}
@@ -1198,7 +1204,7 @@ func Load() (Config, error) {
 			hasAnyProvider = true
 		}
 		if !hasAnyProvider {
-			return Config{}, errors.New("at least one payment provider (INTERSWITCH_CLIENT_ID) is required in production")
+			return Config{}, errors.New("at least one payment provider (INTERSWITCH_QUICKTELLER_CLIENT_ID) is required in production")
 		}
 		if cfg.TelegramEnabled {
 			for name, value := range map[string]string{
@@ -1305,8 +1311,13 @@ func validateProductionRails(cfg Config) error {
 	if strings.EqualFold(cfg.PaymentProvider, "interswitch") && !cfg.InterswitchWalletsEnabled {
 		return errors.New("INTERSWITCH_WALLETS_ENABLED=true is required in production")
 	}
-	if cfg.InterswitchWalletsEnabled && (cfg.InterswitchClientID == "" || cfg.InterswitchClientSecret == "" || cfg.InterswitchMerchantCode == "" || cfg.InterswitchWebhookSecret == "") {
-		return errors.New("INTERSWITCH_CLIENT_ID, INTERSWITCH_CLIENT_SECRET, INTERSWITCH_MERCHANT_CODE, and INTERSWITCH_WEBHOOK_SECRET are required when Interswitch wallets are enabled")
+	if cfg.InterswitchWalletsEnabled && (cfg.InterswitchPaymentClientID == "" || cfg.InterswitchPaymentClientSecret == "" || cfg.InterswitchMerchantCode == "" || cfg.InterswitchWebhookSecret == "") {
+		return errors.New("INTERSWITCH_QUICKTELLER_CLIENT_ID, INTERSWITCH_QUICKTELLER_CLIENT_SECRET, INTERSWITCH_MERCHANT_CODE, and INTERSWITCH_WEBHOOK_SECRET are required when Interswitch wallets are enabled")
+	}
+	if cfg.DataProvider == "interswitch" || strings.EqualFold(cfg.PayoutProvider, "interswitch") {
+		if cfg.InterswitchClientID == "" || cfg.InterswitchClientSecret == "" {
+			return errors.New("INTERSWITCH_CLIENT_ID and INTERSWITCH_CLIENT_SECRET are required in production for Quickteller services")
+		}
 	}
 	if cfg.UnionBankEnabled || cfg.BankTransferMode == "unionbank" {
 		if cfg.UnionBankBaseURL == "" {
@@ -1374,8 +1385,9 @@ func validateProductionRails(cfg Config) error {
 	if cfg.DojahMatchThreshold < 0 || cfg.DojahMatchThreshold > 1 {
 		return fmt.Errorf("DOJAH_MATCH_THRESHOLD must be between 0 and 1, got %g", cfg.DojahMatchThreshold)
 	}
-	// Payout/refund rails use the configured Quickteller/Interswitch credentials
-	// and per-mode defaults; no additional source-account env var is required here.
+	// Payouts use the Quickteller credentials (INTERSWITCH_CLIENT_ID/SECRET),
+	// refunds use payment-collection credentials (INTERSWITCH_QUICKTELLER_CLIENT_ID/SECRET),
+	// and hosts default per mode; no additional source-account env var is required here.
 	return nil
 }
 
